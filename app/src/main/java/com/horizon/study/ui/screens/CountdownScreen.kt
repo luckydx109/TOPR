@@ -122,18 +122,19 @@ fun CountdownScreen(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Countdown",
+                    text = "TOPR",
                     color = palette.textPrimary,
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = (-0.8).sp,
+                    fontSize = 27.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.5).sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, d MMM")),
+                    text = LocalDate.now().format(DateTimeFormatter.ofPattern("EEE, d MMM")),
                     color = palette.textTertiary,
-                    fontSize = 13.sp,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1
                 )
             }
@@ -445,10 +446,10 @@ private fun HeroCountdownCard(
             Text(
                 text = b.days.toString(),
                 color = palette.textPrimary,
-                fontSize = 78.sp,
-                fontWeight = FontWeight.ExtraLight,
-                letterSpacing = (-3).sp,
-                lineHeight = 80.sp,
+                fontSize = 76.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = (-2.5).sp,
+                lineHeight = 78.sp,
                 style = TextStyle(fontFeatureSettings = "tnum"),
                 maxLines = 1
             )
@@ -458,10 +459,10 @@ private fun HeroCountdownCard(
                     b.days == 1L -> "DAY REMAINING"
                     else -> "DAYS REMAINING"
                 },
-                color = palette.textTertiary,
+                color = palette.accentBright.takeIf { palette.isDark } ?: palette.accent,
                 fontSize = 11.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 1.6.sp
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.4.sp
             )
 
             Spacer(Modifier.height(16.dp))
@@ -476,9 +477,9 @@ private fun HeroCountdownCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 TimeUnitBlock(value = b.hours, label = "HRS")
-                Text(":", color = palette.textTertiary, fontSize = 18.sp, fontWeight = FontWeight.Light)
+                Text(":", color = palette.textTertiary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 TimeUnitBlock(value = b.minutes, label = "MIN")
-                Text(":", color = palette.textTertiary, fontSize = 18.sp, fontWeight = FontWeight.Light)
+                Text(":", color = palette.textTertiary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 TimeUnitBlock(value = b.seconds, label = "SEC")
             }
         }
@@ -542,8 +543,8 @@ private fun TimeUnitBlock(value: Long, label: String) {
         Text(
             text = String.format("%02d", value),
             color = palette.textPrimary,
-            fontSize = 21.sp,
-            fontWeight = FontWeight.Medium,
+            fontSize = 22.sp,
+            fontWeight = FontWeight.Bold,
             style = TextStyle(fontFeatureSettings = "tnum"),
             maxLines = 1
         )
@@ -551,7 +552,7 @@ private fun TimeUnitBlock(value: Long, label: String) {
             text = label,
             color = palette.textTertiary,
             fontSize = 9.5.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Bold,
             letterSpacing = 0.8.sp
         )
     }
@@ -596,7 +597,7 @@ private fun SecondaryCountdownRow(
                     text = item.title,
                     color = palette.textPrimary,
                     fontSize = 15.5.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -605,6 +606,7 @@ private fun SecondaryCountdownRow(
                     text = dateLabel,
                     color = palette.textTertiary,
                     fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -615,15 +617,15 @@ private fun SecondaryCountdownRow(
                     text = "${b.days}d",
                     color = palette.textPrimary,
                     fontSize = 22.sp,
-                    fontWeight = FontWeight.Light,
+                    fontWeight = FontWeight.Bold,
                     style = TextStyle(fontFeatureSettings = "tnum"),
                     maxLines = 1
                 )
                 Text(
                     text = String.format("%02d:%02d:%02d", b.hours, b.minutes, b.seconds),
-                    color = accent,
+                    color = palette.accentBright.takeIf { palette.isDark } ?: accent,
                     fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.Bold,
                     style = TextStyle(fontFeatureSettings = "tnum"),
                     maxLines = 1
                 )

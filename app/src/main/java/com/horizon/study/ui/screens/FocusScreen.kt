@@ -245,16 +245,9 @@ fun FocusScreen(
                 Text(
                     text = "Focus",
                     color = palette.textPrimary,
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = (-0.8).sp
-                )
-                Text(
-                    text = "Stay present, one session at a time",
-                    color = palette.textTertiary,
-                    fontSize = 13.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.6).sp
                 )
             }
         }
@@ -323,8 +316,8 @@ fun FocusScreen(
                             text = formattedTime,
                             color = palette.textPrimary,
                             fontSize = if (formattedTime.length > 5) 42.sp else 54.sp,
-                            fontWeight = FontWeight.ExtraLight,
-                            letterSpacing = (-1.5).sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = (-1.2).sp,
                             style = TextStyle(fontFeatureSettings = "tnum"),
                             maxLines = 1
                         )

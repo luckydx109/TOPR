@@ -6,8 +6,10 @@
     android:background="@drawable/widget_bg_dark"
     android:gravity="center"
     android:orientation="vertical"
-    android:paddingHorizontal="20dp"
-    android:paddingVertical="18dp">
+    android:paddingLeft="20dp"
+    android:paddingTop="18dp"
+    android:paddingRight="20dp"
+    android:paddingBottom="18dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -28,9 +30,10 @@
                 android:ellipsize="end"
                 android:fontFamily="sans-serif-medium"
                 android:maxLines="1"
-                android:text="Upcoming Goal"
+                android:text="Final Exams"
                 android:textColor="#F2FFFFFF"
-                android:textSize="16sp" />
+                android:textSize="16sp"
+                android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/widget_target_date"
@@ -38,10 +41,10 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
                 android:ellipsize="end"
-                android:fontFamily="sans-serif"
+                android:fontFamily="sans-serif-medium"
                 android:maxLines="1"
                 android:text="Feb 08, 2027 · 09:00 AM"
-                android:textColor="#99FFFFFF"
+                android:textColor="#A6FFFFFF"
                 android:textSize="12sp" />
         </LinearLayout>
 
@@ -51,11 +54,11 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="10dp"
             android:fontFamily="sans-serif-medium"
-            android:fontFeatureSettings="tnum"
             android:maxLines="1"
             android:text="32%"
-            android:textColor="#B8FFFFFF"
-            android:textSize="13sp" />
+            android:textColor="#CCA7F3D0"
+            android:textSize="13sp"
+            android:textStyle="bold" />
     </LinearLayout>
 
     <LinearLayout
@@ -69,26 +72,25 @@
             android:id="@+id/widget_days"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:fontFamily="sans-serif-thin"
-            android:fontFeatureSettings="tnum"
+            android:fontFamily="sans-serif-medium"
             android:includeFontPadding="false"
-            android:letterSpacing="-0.04"
             android:maxLines="1"
             android:text="46"
             android:textColor="#FFFFFFFF"
-            android:textSize="74sp" />
+            android:textSize="70sp"
+            android:textStyle="bold" />
 
         <TextView
             android:id="@+id/widget_days_unit"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="0dp"
+            android:layout_marginTop="2dp"
             android:fontFamily="sans-serif-medium"
-            android:letterSpacing="0.18"
             android:maxLines="1"
             android:text="DAYS REMAINING"
-            android:textColor="#99FFFFFF"
-            android:textSize="11sp" />
+            android:textColor="#B3A7F3D0"
+            android:textSize="11sp"
+            android:textStyle="bold" />
 
         <Chronometer
             android:id="@+id/widget_chrono"
@@ -97,23 +99,34 @@
             android:layout_marginTop="8dp"
             android:countDown="true"
             android:fontFamily="sans-serif-medium"
-            android:fontFeatureSettings="tnum"
             android:includeFontPadding="false"
-            android:letterSpacing="0.12"
             android:maxLines="1"
-            android:textColor="#E6BAE6FD"
-            android:textSize="20sp" />
+            android:textColor="#E6B7EED6"
+            android:textSize="19sp"
+            android:textStyle="bold" />
     </LinearLayout>
 
     <ProgressBar
-        android:id="@+id/widget_progress"
+        android:id="@+id/widget_progress_dark"
         style="?android:attr/progressBarStyleHorizontal"
         android:layout_width="match_parent"
-        android:layout_height="5dp"
+        android:layout_height="6dp"
         android:layout_marginTop="10dp"
         android:max="10000"
         android:progress="3200"
-        android:progressDrawable="@drawable/widget_progress_dark" />
+        android:progressDrawable="@drawable/widget_progress_dark"
+        android:visibility="visible" />
+
+    <ProgressBar
+        android:id="@+id/widget_progress_light"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="6dp"
+        android:layout_marginTop="10dp"
+        android:max="10000"
+        android:progress="3200"
+        android:progressDrawable="@drawable/widget_progress_light"
+        android:visibility="gone" />
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -127,18 +140,20 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
             android:maxLines="1"
-            android:text="Started Dec 24"
-            android:textColor="#7DFFFFFF"
+            android:text="Start Dec 24"
+            android:textColor="#8CFFFFFF"
             android:textSize="11sp" />
 
         <TextView
             android:id="@+id/widget_end_label"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
             android:maxLines="1"
             android:text="Target Feb 08"
-            android:textColor="#7DFFFFFF"
+            android:textColor="#8CFFFFFF"
             android:textSize="11sp" />
     </LinearLayout>
 

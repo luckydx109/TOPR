@@ -3,6 +3,7 @@ package com.horizon.study.widget
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.horizon.study.service.DailyReviewReminderReceiver
 
 class WidgetBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -12,6 +13,7 @@ class WidgetBootReceiver : BroadcastReceiver() {
             Intent.ACTION_TIME_CHANGED,
             Intent.ACTION_TIMEZONE_CHANGED -> {
                 CountdownWidgetProvider.refreshAll(context)
+                DailyReviewReminderReceiver.scheduleNext(context)
             }
         }
     }

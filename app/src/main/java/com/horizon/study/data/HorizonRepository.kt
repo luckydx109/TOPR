@@ -10,6 +10,7 @@ import com.horizon.study.core.DayActivity
 import com.horizon.study.core.HorizonCore
 import com.horizon.study.core.StreakData
 import com.horizon.study.core.SyllabusProgressSummary
+import com.horizon.study.service.DailyReviewReminderReceiver
 import com.horizon.study.widget.CountdownWidgetProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -37,7 +38,7 @@ class HorizonRepository(private val context: Context) {
         File(appContext.filesDir, "attachments").apply { if (!exists()) mkdirs() }
     }
 
-    private val bitmapCache = object : LruCache<String, Bitmap>(16) {}
+    private val bitmapCache = object : LruCache<String, Bitmap>(20) {}
 
     private val _state = MutableStateFlow(HorizonUiState())
     val state: StateFlow<HorizonUiState> = _state.asStateFlow()
@@ -59,7 +60,6 @@ class HorizonRepository(private val context: Context) {
         val todayCount = sessions.count { it.dateKey == todayKey }
         val timer = prefs.loadTimerSnapshot().copy(completedSessionsToday = todayCount)
 
-        // Ensure default widget countdown points to a valid countdown when possible
         val validDefaultId = settings.defaultWidgetCountdownId?.takeIf { id ->
             countdowns.any { it.id == id }
         } ?: countdowns.firstOrNull { it.isPinnedToWidget }?.id ?: countdowns.firstOrNull()?.id
@@ -122,7 +122,7 @@ class HorizonRepository(private val context: Context) {
         }
     }
 
-    // ---- Syllabus ----
+    // ---- Syllabus (Subject -> Chapter -> Topic -> Optional Subtopic) ----
 
     fun addSubject(name: String, accentIndex: Int = 0) {
         val clean = name.trim()
@@ -218,7 +218,7 @@ class HorizonRepository(private val context: Context) {
 
     fun toggleTopicComplete(id: String, completed: Boolean) {
         scope.launch {
-            db.setTopicCompleted(id, completed)
+            db.setTopicCompletedCascade(id, completed)
             reloadAll()
         }
     }
@@ -231,15 +231,71 @@ class HorizonRepository(private val context: Context) {
         }
     }
 
-    fun upsertTextAttachment(topicId: String, title: String, content: String, existingId: String? = null) {
-        val cleanContent = content.trim()
+    fun addSubtopic(topicId: String, name: String) {
+        val clean = name.trim()
+        if (clean.isEmpty()) return
+        scope.launch {
+            val existing = _state.value.subjects
+                .flatMap { it.chapters }
+                .flatMap { it.topics }
+                .firstOrNull { it.id == topicId }
+                ?.subtopics.orEmpty()
+            val nextOrder = (existing.maxOfOrNull { it.orderIndex } ?: -1) + 1
+            db.upsertSubtopic(UUID.randomUUID().toString(), topicId, clean, false, nextOrder)
+            reloadAll()
+        }
+    }
+
+    fun renameSubtopic(id: String, name: String) {
+        val clean = name.trim()
+        if (clean.isEmpty()) return
+        scope.launch {
+            db.renameSubtopic(id, clean)
+            reloadAll()
+        }
+    }
+
+    fun toggleSubtopicComplete(id: String, completed: Boolean) {
+        scope.launch {
+            db.setSubtopicCompleted(id, completed)
+            reloadAll()
+        }
+    }
+
+    fun deleteSubtopic(id: String) {
+        scope.launch {
+            db.deleteSubtopic(id)
+            pruneOrphanImages()
+            reloadAll()
+        }
+    }
+
+    // ---- Notes Studio Attachments (Works on Topic OR Subtopic!) ----
+
+    fun upsertTextAttachment(ownerId: String, title: String, content: String, existingId: String? = null) {
+        val cleanContent = content
         val cleanTitle = title.trim().ifEmpty { "Note" }
-        if (cleanContent.isEmpty() && title.trim().isEmpty()) return
+        val isEmptyRich = runCatching {
+            if (cleanContent.trimStart().startsWith("{")) {
+                JSONObject(cleanContent).optString("text").isBlank()
+            } else cleanContent.isBlank()
+        }.getOrDefault(cleanContent.isBlank())
+
+        if (isEmptyRich && title.trim().isEmpty()) {
+            if (existingId != null) {
+                scope.launch {
+                    db.deleteAttachment(existingId)
+                    reloadAll()
+                }
+            }
+            return
+        }
+        val attachmentId = existingId ?: UUID.randomUUID().toString()
         scope.launch {
             db.upsertAttachment(
                 TopicAttachment(
-                    id = existingId ?: UUID.randomUUID().toString(),
-                    topicId = topicId,
+                    id = attachmentId,
+                    topicId = ownerId,
                     type = "text",
                     title = cleanTitle,
                     textContent = cleanContent,
@@ -251,7 +307,7 @@ class HorizonRepository(private val context: Context) {
         }
     }
 
-    fun addImageAttachmentFromUri(topicId: String, uri: Uri, title: String = "Image"): Unit {
+    fun addImageAttachmentFromUri(ownerId: String, uri: Uri, title: String = "Image") {
         scope.launch {
             runCatching {
                 val input = appContext.contentResolver.openInputStream(uri) ?: return@runCatching
@@ -259,7 +315,6 @@ class HorizonRepository(private val context: Context) {
                 val fileName = "${UUID.randomUUID()}.png"
                 val outFile = File(attachmentsDir, fileName)
 
-                // Decode with safe downsampling to avoid OOM on very large camera images
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size, bounds)
                 var sampleSize = 1
@@ -281,9 +336,33 @@ class HorizonRepository(private val context: Context) {
                 db.upsertAttachment(
                     TopicAttachment(
                         id = UUID.randomUUID().toString(),
-                        topicId = topicId,
+                        topicId = ownerId,
                         type = "image",
                         title = title.trim().ifEmpty { "Image" },
+                        textContent = "",
+                        imagePath = outFile.absolutePath,
+                        createdAtMs = System.currentTimeMillis()
+                    )
+                )
+                reloadAll()
+            }
+        }
+    }
+
+    fun saveDoodleAttachment(ownerId: String, bitmap: Bitmap, title: String = "Sketch") {
+        scope.launch {
+            runCatching {
+                val fileName = "doodle_${UUID.randomUUID()}.png"
+                val outFile = File(attachmentsDir, fileName)
+                FileOutputStream(outFile).use { fos ->
+                    bitmap.compress(Bitmap.CompressFormat.PNG, 95, fos)
+                }
+                db.upsertAttachment(
+                    TopicAttachment(
+                        id = UUID.randomUUID().toString(),
+                        topicId = ownerId,
+                        type = "doodle",
+                        title = title.trim().ifEmpty { "Sketch" },
                         textContent = "",
                         imagePath = outFile.absolutePath,
                         createdAtMs = System.currentTimeMillis()
@@ -298,7 +377,7 @@ class HorizonRepository(private val context: Context) {
         scope.launch {
             db.deleteAttachment(attachment.id)
             if (attachment.isImage && attachment.imagePath.isNotBlank()) {
-                bitmapCache.remove(attachment.imagePath)
+                bitmapCache.evictAll()
                 runCatching { File(attachment.imagePath).delete() }
             }
             reloadAll()
@@ -331,7 +410,7 @@ class HorizonRepository(private val context: Context) {
         }
     }
 
-    // ---- Daily Reviews (Zero-popup auto-save) ----
+    // ---- Daily Reviews ----
 
     fun saveDailyReviewImmediate(dateKey: String, content: String, mood: Int) {
         val entry = DailyReviewEntry(
@@ -340,7 +419,6 @@ class HorizonRepository(private val context: Context) {
             mood = mood,
             updatedAtMs = System.currentTimeMillis()
         )
-        // Optimistically update in-memory state immediately so Calendar & Manage stay synced
         _state.update { current ->
             val filtered = current.reviews.filterNot { it.dateKey == dateKey }
             val next = if (content.isBlank() && mood == 0) filtered
@@ -382,6 +460,7 @@ class HorizonRepository(private val context: Context) {
         prefs.saveSettings(next)
         _state.update { it.copy(settings = next) }
         refreshWidgets()
+        DailyReviewReminderReceiver.scheduleNext(appContext)
     }
 
     // ---- Rust-powered Aggregations ----
@@ -397,7 +476,14 @@ class HorizonRepository(private val context: Context) {
                                 put("completed", c.isCompleted)
                                 put("topics", JSONArray().apply {
                                     c.topics.forEach { t ->
-                                        put(JSONObject().put("completed", t.isCompleted))
+                                        put(JSONObject().apply {
+                                            put("completed", t.isCompleted)
+                                            put("subtopics", JSONArray().apply {
+                                                t.subtopics.forEach { st ->
+                                                    put(JSONObject().put("completed", st.isCompleted))
+                                                }
+                                            })
+                                        })
                                     }
                                 })
                             })
@@ -434,12 +520,12 @@ class HorizonRepository(private val context: Context) {
         return HorizonCore.computeStreak(todayKey, activeKeys)
     }
 
-    // ---- Backup & Export (validated by Rust core) ----
+    // ---- Backup & Export ----
 
     fun buildBackupJson(): String {
         val s = _state.value
         val root = JSONObject()
-        root.put("schemaVersion", 1)
+        root.put("schemaVersion", 2)
         root.put("exportedAtMs", System.currentTimeMillis())
 
         root.put("countdowns", JSONArray().apply {
@@ -486,6 +572,26 @@ class HorizonRepository(private val context: Context) {
                                                         put("title", note.title)
                                                         put("content", note.textContent)
                                                         put("createdAtMs", note.createdAtMs)
+                                                    })
+                                                }
+                                            })
+                                            put("subtopics", JSONArray().apply {
+                                                tp.subtopics.forEach { st ->
+                                                    put(JSONObject().apply {
+                                                        put("id", st.id)
+                                                        put("name", st.name)
+                                                        put("isCompleted", st.isCompleted)
+                                                        put("orderIndex", st.orderIndex)
+                                                        put("notes", JSONArray().apply {
+                                                            st.attachments.filter { !it.isImage }.forEach { note ->
+                                                                put(JSONObject().apply {
+                                                                    put("id", note.id)
+                                                                    put("title", note.title)
+                                                                    put("content", note.textContent)
+                                                                    put("createdAtMs", note.createdAtMs)
+                                                                })
+                                                            }
+                                                        })
                                                     })
                                                 }
                                             })
@@ -555,35 +661,17 @@ class HorizonRepository(private val context: Context) {
             for (i in 0 until subjects.length()) {
                 val subj = subjects.getJSONObject(i)
                 val sid = subj.optString("id", UUID.randomUUID().toString())
-                db.upsertSubject(
-                    sid,
-                    subj.optString("name", "Subject"),
-                    subj.optInt("accentIndex", 0),
-                    subj.optBoolean("isCompleted", false),
-                    subj.optInt("orderIndex", i)
-                )
+                db.upsertSubject(sid, subj.optString("name", "Subject"), subj.optInt("accentIndex", 0), subj.optBoolean("isCompleted", false), subj.optInt("orderIndex", i))
                 val chapters = subj.optJSONArray("chapters") ?: JSONArray()
                 for (j in 0 until chapters.length()) {
                     val ch = chapters.getJSONObject(j)
                     val cid = ch.optString("id", UUID.randomUUID().toString())
-                    db.upsertChapter(
-                        cid,
-                        sid,
-                        ch.optString("name", "Chapter"),
-                        ch.optBoolean("isCompleted", false),
-                        ch.optInt("orderIndex", j)
-                    )
+                    db.upsertChapter(cid, sid, ch.optString("name", "Chapter"), ch.optBoolean("isCompleted", false), ch.optInt("orderIndex", j))
                     val topics = ch.optJSONArray("topics") ?: JSONArray()
                     for (k in 0 until topics.length()) {
                         val tp = topics.getJSONObject(k)
                         val tid = tp.optString("id", UUID.randomUUID().toString())
-                        db.upsertTopic(
-                            tid,
-                            cid,
-                            tp.optString("name", "Topic"),
-                            tp.optBoolean("isCompleted", false),
-                            tp.optInt("orderIndex", k)
-                        )
+                        db.upsertTopic(tid, cid, tp.optString("name", "Topic"), tp.optBoolean("isCompleted", false), tp.optInt("orderIndex", k))
                         val notes = tp.optJSONArray("notes") ?: JSONArray()
                         for (m in 0 until notes.length()) {
                             val n = notes.getJSONObject(m)
@@ -598,6 +686,27 @@ class HorizonRepository(private val context: Context) {
                                     createdAtMs = n.optLong("createdAtMs", System.currentTimeMillis())
                                 )
                             )
+                        }
+                        val subtopics = tp.optJSONArray("subtopics") ?: JSONArray()
+                        for (p in 0 until subtopics.length()) {
+                            val st = subtopics.getJSONObject(p)
+                            val stId = st.optString("id", UUID.randomUUID().toString())
+                            db.upsertSubtopic(stId, tid, st.optString("name", "Subtopic"), st.optBoolean("isCompleted", false), st.optInt("orderIndex", p))
+                            val stNotes = st.optJSONArray("notes") ?: JSONArray()
+                            for (q in 0 until stNotes.length()) {
+                                val n = stNotes.getJSONObject(q)
+                                db.upsertAttachment(
+                                    TopicAttachment(
+                                        id = n.optString("id", UUID.randomUUID().toString()),
+                                        topicId = stId,
+                                        type = "text",
+                                        title = n.optString("title", "Note"),
+                                        textContent = n.optString("content", ""),
+                                        imagePath = "",
+                                        createdAtMs = n.optLong("createdAtMs", System.currentTimeMillis())
+                                    )
+                                )
+                            }
                         }
                     }
                 }
@@ -644,29 +753,14 @@ class HorizonRepository(private val context: Context) {
         val totalFocusMin = s.focusSessions.sumOf { it.durationMinutes }
         val streak = computeStreak(s)
         return buildString {
-            appendLine("# Horizon Study Summary")
+            appendLine("# TOPR Study Summary")
             appendLine()
             appendLine("- **Syllabus Progress:** ${summary.percent}% (${summary.topicsDone}/${summary.topicsTotal} topics)")
             appendLine("- **Total Focus Time:** ${totalFocusMin / 60}h ${totalFocusMin % 60}m")
             appendLine("- **Current Streak:** ${streak.currentStreak} days (Longest: ${streak.longestStreak})")
             appendLine("- **Daily Reviews Logged:** ${s.reviews.size}")
             appendLine()
-            if (s.countdowns.isNotEmpty()) {
-                appendLine("## Countdowns")
-                val now = System.currentTimeMillis()
-                s.countdowns.forEach { c ->
-                    val b = HorizonCore.computeCountdown(c.startEpochMs, c.targetEpochMs, now)
-                    appendLine("- **${c.title}**: ${b.days}d ${b.hours}h ${b.minutes}m left")
-                }
-                appendLine()
-            }
-            if (s.subjects.isNotEmpty()) {
-                appendLine("## Syllabus")
-                s.subjects.forEach { subj ->
-                    val pct = (subj.progressFraction * 100).toInt()
-                    appendLine("- **${subj.name}** — $pct%")
-                }
-            }
+            appendLine("*Made by luckyXdevelopers*")
         }
     }
 

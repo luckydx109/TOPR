@@ -17,14 +17,27 @@ data class CountdownItem(
 @Immutable
 data class TopicAttachment(
     val id: String,
-    val topicId: String,
-    val type: String, // "text" or "image"
+    val topicId: String, // Owner ID (topic ID or subtopic ID)
+    val type: String, // "text", "image", or "doodle"
     val title: String,
     val textContent: String,
     val imagePath: String,
     val createdAtMs: Long
 ) {
-    val isImage: Boolean get() = type == "image"
+    val isImage: Boolean get() = type == "image" || type == "doodle"
+    val isDoodle: Boolean get() = type == "doodle"
+}
+
+@Immutable
+data class SubtopicItem(
+    val id: String,
+    val topicId: String,
+    val name: String,
+    val isCompleted: Boolean,
+    val orderIndex: Int,
+    val attachments: List<TopicAttachment> = emptyList()
+) {
+    val noteCount: Int get() = attachments.size
 }
 
 @Immutable
@@ -34,8 +47,18 @@ data class TopicItem(
     val name: String,
     val isCompleted: Boolean,
     val orderIndex: Int,
-    val attachments: List<TopicAttachment> = emptyList()
+    val attachments: List<TopicAttachment> = emptyList(),
+    val subtopics: List<SubtopicItem> = emptyList()
 ) {
+    val effectiveCompleted: Boolean
+        get() = if (subtopics.isEmpty()) isCompleted else subtopics.all { it.isCompleted }
+    val completedSubtopicsCount: Int get() = subtopics.count { it.isCompleted }
+    val progressFraction: Float
+        get() = if (subtopics.isEmpty()) {
+            if (isCompleted) 1f else 0f
+        } else {
+            completedSubtopicsCount.toFloat() / subtopics.size.toFloat()
+        }
     val textNoteCount: Int get() = attachments.count { !it.isImage }
     val imageCount: Int get() = attachments.count { it.isImage }
 }
@@ -49,9 +72,10 @@ data class ChapterItem(
     val orderIndex: Int,
     val topics: List<TopicItem> = emptyList()
 ) {
-    val completedTopicsCount: Int get() = topics.count { it.isCompleted }
+    val completedTopicsCount: Int get() = topics.count { it.effectiveCompleted }
     val totalTopicsCount: Int get() = topics.size
-    val effectiveCompleted: Boolean get() = if (topics.isEmpty()) isCompleted else topics.all { it.isCompleted }
+    val effectiveCompleted: Boolean
+        get() = if (topics.isEmpty()) isCompleted else topics.all { it.effectiveCompleted }
     val progressFraction: Float
         get() = if (topics.isEmpty()) {
             if (isCompleted) 1f else 0f
@@ -84,9 +108,9 @@ data class SubjectItem(
 
 @Immutable
 data class DailyReviewEntry(
-    val dateKey: String, // YYYY-MM-DD
+    val dateKey: String,
     val content: String,
-    val mood: Int, // 0 = unset, 1 = low, 2 = steady, 3 = focused, 4 = peak
+    val mood: Int,
     val updatedAtMs: Long
 )
 
@@ -119,14 +143,14 @@ enum class ThemeMode(val key: String, val label: String) {
     DARK("dark", "Dark Glass");
 
     companion object {
-        fun fromKey(key: String?): ThemeMode = entries.firstOrNull { it.key == key } ?: SYSTEM
+        fun fromKey(key: String?): ThemeMode = entries.firstOrNull { it.key == key } ?: DARK
     }
 }
 
 enum class BlurIntensity(val key: String, val label: String, val radiusDp: Float) {
-    SUBTLE("subtle", "Subtle", 18f),
-    STANDARD("standard", "Standard", 34f),
-    RICH("rich", "Rich", 52f);
+    SUBTLE("subtle", "Subtle", 22f),
+    STANDARD("standard", "Standard", 38f),
+    RICH("rich", "Rich", 56f);
 
     companion object {
         fun fromKey(key: String?): BlurIntensity = entries.firstOrNull { it.key == key } ?: STANDARD
@@ -135,7 +159,7 @@ enum class BlurIntensity(val key: String, val label: String, val radiusDp: Float
 
 @Immutable
 data class AppSettings(
-    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val themeMode: ThemeMode = ThemeMode.DARK,
     val accentIndex: Int = 0,
     val blurIntensity: BlurIntensity = BlurIntensity.STANDARD,
     val stdFocusMin: Int = 25,
@@ -149,9 +173,12 @@ data class AppSettings(
     val enableHaptics: Boolean = true,
     val enableSound: Boolean = true,
     val keepScreenOn: Boolean = true,
-    val widgetThemeMode: ThemeMode = ThemeMode.SYSTEM,
+    val widgetThemeMode: ThemeMode = ThemeMode.DARK,
     val widgetGlassOpacity: Float = 0.88f,
-    val defaultWidgetCountdownId: String? = null
+    val defaultWidgetCountdownId: String? = null,
+    val dailyReminderEnabled: Boolean = true,
+    val dailyReminderHour: Int = 22,
+    val dailyReminderMinute: Int = 0
 )
 
 @Immutable

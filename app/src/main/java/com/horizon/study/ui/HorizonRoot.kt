@@ -16,6 +16,7 @@ import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -33,6 +34,7 @@ import com.horizon.study.ui.screens.CountdownScreen
 import com.horizon.study.ui.screens.DailyReviewScreen
 import com.horizon.study.ui.screens.FocusScreen
 import com.horizon.study.ui.screens.ManageScreen
+import com.horizon.study.ui.screens.NotesStudioScreen
 import com.horizon.study.ui.screens.SyllabusScreen
 import com.horizon.study.ui.theme.HorizonMotion
 import com.horizon.study.ui.theme.HorizonTheme
@@ -40,11 +42,22 @@ import com.horizon.study.ui.theme.HorizonTheme
 @Composable
 fun HorizonRoot(
     repository: HorizonRepository,
-    initialTab: Int = 0
+    initialTab: Int = 0,
+    openDailyReviewRequest: Boolean = false,
+    onDailyReviewRequestConsumed: () -> Unit = {}
 ) {
     val state by repository.state.collectAsState()
     var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 3)) }
     var showDailyReview by remember { mutableStateOf(false) }
+    var notesOwnerPair by remember { mutableStateOf<Pair<String, String>?>(null) }
+
+    LaunchedEffect(openDailyReviewRequest) {
+        if (openDailyReviewRequest) {
+            notesOwnerPair = null
+            showDailyReview = true
+            onDailyReviewRequestConsumed()
+        }
+    }
 
     val streak = remember(state.reviews, state.focusSessions) {
         repository.computeStreak(state)
@@ -57,6 +70,12 @@ fun HorizonRoot(
             NavTabItem("Focus", Icons.Rounded.Timer),
             NavTabItem("Manage", Icons.Rounded.Tune)
         )
+    }
+
+    val destinationId = when {
+        notesOwnerPair != null -> 100
+        showDailyReview -> 99
+        else -> selectedTab
     }
 
     HorizonTheme(
@@ -73,25 +92,44 @@ fun HorizonRoot(
                 val listBottomPad = 104.dp
 
                 AnimatedContent(
-                    targetState = if (showDailyReview) 99 else selectedTab,
+                    targetState = destinationId,
                     transitionSpec = {
-                        if (targetState == 99) {
-                            (slideInHorizontally(HorizonMotion.silky(280)) { it / 3 } +
-                                fadeIn(HorizonMotion.silky(200))) togetherWith
-                                fadeOut(HorizonMotion.crisp(160))
-                        } else if (initialState == 99) {
-                            fadeIn(HorizonMotion.silky(200)) togetherWith
-                                (slideOutHorizontally(HorizonMotion.silky(240)) { it / 3 } +
-                                    fadeOut(HorizonMotion.crisp(160)))
+                        if (targetState >= 99) {
+                            (slideInHorizontally(HorizonMotion.silky(240)) { it / 4 } +
+                                fadeIn(HorizonMotion.silky(180))) togetherWith
+                                fadeOut(HorizonMotion.crisp(130))
+                        } else if (initialState >= 99) {
+                            fadeIn(HorizonMotion.silky(180)) togetherWith
+                                (slideOutHorizontally(HorizonMotion.silky(210)) { it / 4 } +
+                                    fadeOut(HorizonMotion.crisp(130)))
                         } else {
-                            fadeIn(HorizonMotion.silky(220)) togetherWith
-                                fadeOut(HorizonMotion.crisp(140))
+                            fadeIn(HorizonMotion.silky(190)) togetherWith
+                                fadeOut(HorizonMotion.crisp(120))
                         }
                     },
-                    label = "root_navigation",
+                    label = "topr_root_nav",
                     modifier = Modifier.fillMaxSize()
                 ) { destination ->
                     when (destination) {
+                        100 -> {
+                            val (ownerId, ownerTitle) = notesOwnerPair!!
+                            val liveAttachments = remember(state.subjects, ownerId) {
+                                state.subjects.flatMap { it.chapters }.flatMap { c ->
+                                    c.topics.flatMap { t ->
+                                        if (t.id == ownerId) t.attachments
+                                        else t.subtopics.firstOrNull { it.id == ownerId }?.attachments.orEmpty()
+                                    }
+                                }
+                            }
+                            NotesStudioScreen(
+                                ownerId = ownerId,
+                                ownerTitle = ownerTitle,
+                                attachments = liveAttachments,
+                                repository = repository,
+                                onClose = { notesOwnerPair = null }
+                            )
+                        }
+
                         99 -> DailyReviewScreen(
                             reviews = state.reviews,
                             focusSessions = state.focusSessions,
@@ -110,7 +148,8 @@ fun HorizonRoot(
                         1 -> SyllabusScreen(
                             subjects = state.subjects,
                             repository = repository,
-                            bottomPadding = listBottomPad
+                            bottomPadding = listBottomPad,
+                            onOpenNotesStudio = { id, title -> notesOwnerPair = id to title }
                         )
 
                         2 -> FocusScreen(
@@ -133,7 +172,7 @@ fun HorizonRoot(
                     }
                 }
 
-                if (!showDailyReview) {
+                if (destinationId < 99) {
                     GlassBottomBar(
                         items = navItems,
                         selectedIndex = selectedTab,

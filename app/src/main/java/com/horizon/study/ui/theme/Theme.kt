@@ -17,17 +17,20 @@ import androidx.compose.ui.unit.sp
 import com.horizon.study.data.BlurIntensity
 import com.horizon.study.data.ThemeMode
 
+/**
+ * Color palette tuned directly from the TOPR emerald forest & brushed-silver logo.
+ */
 object HorizonAccents {
     val palette: List<Color> = listOf(
+        Color(0xFF1EA372), // TOPR Emerald (default)
+        Color(0xFF2DD4BF), // Luminous Mint
+        Color(0xFF7CA899), // Brushed Sage Silver
         Color(0xFF0A84FF), // Glacier Blue
-        Color(0xFF6366F1), // Soft Indigo
-        Color(0xFF14B8A6), // Cool Teal
-        Color(0xFF64748B), // Graphite
-        Color(0xFFE05D7C), // Rose Quartz
+        Color(0xFF6366F1), // Deep Indigo
         Color(0xFFD9822B)  // Warm Amber
     )
 
-    val names: List<String> = listOf("Blue", "Indigo", "Teal", "Graphite", "Rose", "Amber")
+    val names: List<String> = listOf("Emerald", "Mint", "Silver", "Blue", "Indigo", "Amber")
 
     fun forIndex(index: Int): Color = palette[index.coerceIn(0, palette.lastIndex)]
 }
@@ -37,6 +40,7 @@ data class HorizonGlassPalette(
     val isDark: Boolean,
     val accent: Color,
     val accentSoft: Color,
+    val accentBright: Color,
     val bgTop: Color,
     val bgMid: Color,
     val bgBottom: Color,
@@ -47,6 +51,7 @@ data class HorizonGlassPalette(
     val surfaceGlassStrong: Color,
     val surfaceGlassSubtle: Color,
     val borderHighlight: Color,
+    val borderRimGlow: Color,
     val borderSubtle: Color,
     val textPrimary: Color,
     val textSecondary: Color,
@@ -69,119 +74,128 @@ private fun buildGlassPalette(
     blurIntensity: BlurIntensity
 ): HorizonGlassPalette {
     val accent = HorizonAccents.forIndex(accentIndex)
+    val accentBright = Color(0xFF6EE7B7)
     return if (isDark) {
         HorizonGlassPalette(
             isDark = true,
             accent = accent,
-            accentSoft = accent.copy(alpha = 0.22f),
-            bgTop = Color(0xFF070B14),
-            bgMid = Color(0xFF0C1426),
-            bgBottom = Color(0xFF080D18),
-            orbPrimary = accent.copy(alpha = 0.30f),
-            orbSecondary = Color(0xFF4F46E5).copy(alpha = 0.26f),
-            orbTertiary = Color(0xFF0EA5E9).copy(alpha = 0.20f),
-            surfaceGlass = Color(0xFF151E30).copy(alpha = 0.60f),
-            surfaceGlassStrong = Color(0xFF182338).copy(alpha = 0.80f),
-            surfaceGlassSubtle = Color.White.copy(alpha = 0.06f),
-            borderHighlight = Color.White.copy(alpha = 0.18f),
-            borderSubtle = Color.White.copy(alpha = 0.08f),
-            textPrimary = Color(0xFFF4F7FB),
-            textSecondary = Color(0xFFB3C0D4),
-            textTertiary = Color(0xFF7B8AA3),
-            divider = Color.White.copy(alpha = 0.08f),
-            sheetBackground = Color(0xFF0F1729).copy(alpha = 0.96f),
-            barBackground = Color(0xFF121A2B).copy(alpha = 0.80f),
-            success = Color(0xFF30D158),
-            danger = Color(0xFFFF453A),
+            accentSoft = accent.copy(alpha = 0.24f),
+            accentBright = accentBright,
+            // Deep obsidian forest gradient directly sampled from the TOPR logo
+            bgTop = Color(0xFF021610),
+            bgMid = Color(0xFF052E22),
+            bgBottom = Color(0xFF01130E),
+            orbPrimary = Color(0xFF2DA87A).copy(alpha = 0.34f),
+            orbSecondary = Color(0xFF05553C).copy(alpha = 0.45f),
+            orbTertiary = Color(0xFFB7EED6).copy(alpha = 0.14f),
+            surfaceGlass = Color(0xFF072B21).copy(alpha = 0.56f),
+            surfaceGlassStrong = Color(0xFF0A3629).copy(alpha = 0.72f),
+            surfaceGlassSubtle = Color.White.copy(alpha = 0.08f),
+            borderHighlight = Color(0xFFD8F7EA).copy(alpha = 0.28f),
+            borderRimGlow = accent.copy(alpha = 0.34f),
+            borderSubtle = Color.White.copy(alpha = 0.10f),
+            textPrimary = Color(0xFFF3FBF7),
+            textSecondary = Color(0xFFC2DDD1),
+            textTertiary = Color(0xFF88B0A0),
+            divider = Color(0xFFD1FAE5).copy(alpha = 0.10f),
+            sheetBackground = Color(0xFF052118).copy(alpha = 0.97f),
+            barBackground = Color(0xFF06291F).copy(alpha = 0.80f),
+            success = Color(0xFF34D399),
+            danger = Color(0xFFFF5A52),
             blurRadiusDp = blurIntensity.radiusDp
         )
     } else {
         HorizonGlassPalette(
             isDark = false,
-            accent = accent,
-            accentSoft = accent.copy(alpha = 0.13f),
-            bgTop = Color(0xFFF2F6FC),
-            bgMid = Color(0xFFE7EFFA),
-            bgBottom = Color(0xFFEDF1F9),
-            orbPrimary = accent.copy(alpha = 0.24f),
-            orbSecondary = Color(0xFF818CF8).copy(alpha = 0.20f),
-            orbTertiary = Color(0xFF38BDF8).copy(alpha = 0.18f),
-            surfaceGlass = Color.White.copy(alpha = 0.68f),
-            surfaceGlassStrong = Color.White.copy(alpha = 0.86f),
-            surfaceGlassSubtle = Color(0xFF0F172A).copy(alpha = 0.045f),
-            borderHighlight = Color.White.copy(alpha = 0.92f),
-            borderSubtle = Color(0xFF0F172A).copy(alpha = 0.07f),
-            textPrimary = Color(0xFF0F172A),
-            textSecondary = Color(0xFF475569),
-            textTertiary = Color(0xFF7A899E),
-            divider = Color(0xFF0F172A).copy(alpha = 0.07f),
-            sheetBackground = Color(0xFFF7FAFE).copy(alpha = 0.97f),
+            accent = if (accentIndex == 0) Color(0xFF0B7A54) else accent,
+            accentSoft = (if (accentIndex == 0) Color(0xFF0B7A54) else accent).copy(alpha = 0.14f),
+            accentBright = Color(0xFF10A36E),
+            bgTop = Color(0xFFEEF7F3),
+            bgMid = Color(0xFFDCEEE5),
+            bgBottom = Color(0xFFE7F3ED),
+            orbPrimary = Color(0xFF2DA87A).copy(alpha = 0.28f),
+            orbSecondary = Color(0xFF147D5C).copy(alpha = 0.22f),
+            orbTertiary = Color(0xFF9FE6C8).copy(alpha = 0.30f),
+            surfaceGlass = Color.White.copy(alpha = 0.64f),
+            surfaceGlassStrong = Color.White.copy(alpha = 0.82f),
+            surfaceGlassSubtle = Color(0xFF053325).copy(alpha = 0.06f),
+            borderHighlight = Color.White.copy(alpha = 0.95f),
+            borderRimGlow = Color(0xFF2DA87A).copy(alpha = 0.24f),
+            borderSubtle = Color(0xFF053325).copy(alpha = 0.09f),
+            textPrimary = Color(0xFF052219),
+            textSecondary = Color(0xFF234B3E),
+            textTertiary = Color(0xFF4B7566),
+            divider = Color(0xFF053325).copy(alpha = 0.09f),
+            sheetBackground = Color(0xFFF3FAF7).copy(alpha = 0.97f),
             barBackground = Color.White.copy(alpha = 0.78f),
-            success = Color(0xFF1F9D4C),
+            success = Color(0xFF0E8F60),
             danger = Color(0xFFD93025),
             blurRadiusDp = blurIntensity.radiusDp
         )
     }
 }
 
+/**
+ * Slightly heavier, crisp, fast-to-scan typography weights for maximum mobile clarity.
+ */
 private val HorizonTypography = Typography(
     displayLarge = TextStyle(
         fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.ExtraLight,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 68.sp,
         lineHeight = 72.sp,
-        letterSpacing = (-2.5).sp
+        letterSpacing = (-2.2).sp
     ),
     displayMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Light,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 44.sp,
         lineHeight = 48.sp,
-        letterSpacing = (-1.4).sp
+        letterSpacing = (-1.2).sp
     ),
     headlineMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Bold,
         fontSize = 26.sp,
         lineHeight = 32.sp,
-        letterSpacing = (-0.6).sp
+        letterSpacing = (-0.5).sp
     ),
     titleLarge = TextStyle(
         fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Bold,
         fontSize = 20.sp,
         lineHeight = 26.sp,
         letterSpacing = (-0.3).sp
     ),
     titleMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Medium,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 16.sp,
         lineHeight = 22.sp,
-        letterSpacing = (-0.15).sp
+        letterSpacing = (-0.1).sp
     ),
     bodyLarge = TextStyle(
         fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Normal,
+        fontWeight = FontWeight.Medium,
         fontSize = 15.sp,
         lineHeight = 22.sp
     ),
     bodyMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Normal,
+        fontWeight = FontWeight.Medium,
         fontSize = 13.5.sp,
         lineHeight = 19.sp
     ),
     labelMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Medium,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 12.sp,
         lineHeight = 16.sp,
         letterSpacing = 0.2.sp
     ),
     labelSmall = TextStyle(
         fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Medium,
+        fontWeight = FontWeight.Bold,
         fontSize = 10.5.sp,
         lineHeight = 14.sp,
         letterSpacing = 0.5.sp

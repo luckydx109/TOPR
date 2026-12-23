@@ -69,6 +69,20 @@ class HorizonDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, nul
 
         db.execSQL(
             """
+            CREATE TABLE subtopics (
+                id TEXT PRIMARY KEY,
+                topic_id TEXT NOT NULL,
+                name TEXT NOT NULL,
+                is_completed INTEGER NOT NULL DEFAULT 0,
+                order_index INTEGER NOT NULL DEFAULT 0,
+                FOREIGN KEY(topic_id) REFERENCES topics(id) ON DELETE CASCADE
+            )
+            """.trimIndent()
+        )
+
+        // Notes/images/doodles can attach to either a Topic OR an optional Subtopic.
+        db.execSQL(
+            """
             CREATE TABLE attachments (
                 id TEXT PRIMARY KEY,
                 topic_id TEXT NOT NULL,
@@ -76,8 +90,7 @@ class HorizonDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, nul
                 title TEXT NOT NULL,
                 text_content TEXT NOT NULL,
                 image_path TEXT NOT NULL,
-                created_at_ms INTEGER NOT NULL,
-                FOREIGN KEY(topic_id) REFERENCES topics(id) ON DELETE CASCADE
+                created_at_ms INTEGER NOT NULL
             )
             """.trimIndent()
         )
@@ -108,12 +121,51 @@ class HorizonDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, nul
 
         db.execSQL("CREATE INDEX idx_chapters_subject ON chapters(subject_id)")
         db.execSQL("CREATE INDEX idx_topics_chapter ON topics(chapter_id)")
+        db.execSQL("CREATE INDEX idx_subtopics_topic ON subtopics(topic_id)")
         db.execSQL("CREATE INDEX idx_attachments_topic ON attachments(topic_id)")
         db.execSQL("CREATE INDEX idx_focus_date ON focus_sessions(date_key)")
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Schema v1 — future migrations added here cleanly.
+        if (oldVersion < 2) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS subtopics (
+                    id TEXT PRIMARY KEY,
+                    topic_id TEXT NOT NULL,
+                    name TEXT NOT NULL,
+                    is_completed INTEGER NOT NULL DEFAULT 0,
+                    order_index INTEGER NOT NULL DEFAULT 0,
+                    FOREIGN KEY(topic_id) REFERENCES topics(id) ON DELETE CASCADE
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_subtopics_topic ON subtopics(topic_id)")
+
+            // Rebuild attachments without strict FK on topics so subtopics can share the same notes engine.
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS attachments_v2 (
+                    id TEXT PRIMARY KEY,
+                    topic_id TEXT NOT NULL,
+                    type TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    text_content TEXT NOT NULL,
+                    image_path TEXT NOT NULL,
+                    created_at_ms INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                """
+                INSERT OR REPLACE INTO attachments_v2 (id, topic_id, type, title, text_content, image_path, created_at_ms)
+                SELECT id, topic_id, type, title, text_content, image_path, created_at_ms FROM attachments
+                """.trimIndent()
+            )
+            db.execSQL("DROP TABLE attachments")
+            db.execSQL("ALTER TABLE attachments_v2 RENAME TO attachments")
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_attachments_topic ON attachments(topic_id)")
+        }
     }
 
     // ---- Countdowns ----
@@ -140,27 +192,6 @@ class HorizonDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, nul
             }
         }
         return list
-    }
-
-    fun getCountdownById(id: String): CountdownItem? {
-        readableDatabase.rawQuery(
-            "SELECT id, title, category, start_ms, target_ms, accent_index, is_pinned, created_at_ms FROM countdowns WHERE id = ?",
-            arrayOf(id)
-        ).use { c ->
-            if (c.moveToFirst()) {
-                return CountdownItem(
-                    id = c.getString(0),
-                    title = c.getString(1),
-                    category = c.getString(2),
-                    startEpochMs = c.getLong(3),
-                    targetEpochMs = c.getLong(4),
-                    accentIndex = c.getInt(5),
-                    isPinnedToWidget = c.getInt(6) == 1,
-                    createdAtMs = c.getLong(7)
-                )
-            }
-        }
-        return null
     }
 
     fun upsertCountdown(item: CountdownItem) {
@@ -203,11 +234,11 @@ class HorizonDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, nul
         writableDatabase.delete("countdowns", "id = ?", arrayOf(id))
     }
 
-    // ---- Syllabus Hierarchy ----
+    // ---- Syllabus Hierarchy (Subject -> Chapter -> Topic -> Optional Subtopic) ----
 
     fun getFullSyllabus(): List<SubjectItem> {
         val db = readableDatabase
-        val attachmentsByTopic = mutableMapOf<String, MutableList<TopicAttachment>>()
+        val attachmentsByOwner = mutableMapOf<String, MutableList<TopicAttachment>>()
         db.rawQuery(
             "SELECT id, topic_id, type, title, text_content, image_path, created_at_ms FROM attachments ORDER BY created_at_ms DESC",
             null
@@ -222,7 +253,26 @@ class HorizonDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, nul
                     imagePath = c.getString(5),
                     createdAtMs = c.getLong(6)
                 )
-                attachmentsByTopic.getOrPut(a.topicId) { mutableListOf() }.add(a)
+                attachmentsByOwner.getOrPut(a.topicId) { mutableListOf() }.add(a)
+            }
+        }
+
+        val subtopicsByTopic = mutableMapOf<String, MutableList<SubtopicItem>>()
+        db.rawQuery(
+            "SELECT id, topic_id, name, is_completed, order_index FROM subtopics ORDER BY order_index ASC, name COLLATE NOCASE ASC",
+            null
+        ).use { c ->
+            while (c.moveToNext()) {
+                val stId = c.getString(0)
+                val st = SubtopicItem(
+                    id = stId,
+                    topicId = c.getString(1),
+                    name = c.getString(2),
+                    isCompleted = c.getInt(3) == 1,
+                    orderIndex = c.getInt(4),
+                    attachments = attachmentsByOwner[stId] ?: emptyList()
+                )
+                subtopicsByTopic.getOrPut(st.topicId) { mutableListOf() }.add(st)
             }
         }
 
@@ -239,7 +289,8 @@ class HorizonDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, nul
                     name = c.getString(2),
                     isCompleted = c.getInt(3) == 1,
                     orderIndex = c.getInt(4),
-                    attachments = attachmentsByTopic[tid] ?: emptyList()
+                    attachments = attachmentsByOwner[tid] ?: emptyList(),
+                    subtopics = subtopicsByTopic[tid] ?: emptyList()
                 )
                 topicsByChapter.getOrPut(t.chapterId) { mutableListOf() }.add(t)
             }
@@ -298,8 +349,7 @@ class HorizonDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, nul
     }
 
     fun renameSubject(id: String, name: String) {
-        val cv = ContentValues().apply { put("name", name) }
-        writableDatabase.update("subjects", cv, "id = ?", arrayOf(id))
+        writableDatabase.update("subjects", ContentValues().apply { put("name", name) }, "id = ?", arrayOf(id))
     }
 
     fun setSubjectCompletedCascade(subjectId: String, completed: Boolean) {
@@ -313,6 +363,10 @@ class HorizonDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, nul
                 "UPDATE topics SET is_completed = ? WHERE chapter_id IN (SELECT id FROM chapters WHERE subject_id = ?)",
                 arrayOf(flag, subjectId)
             )
+            db.execSQL(
+                "UPDATE subtopics SET is_completed = ? WHERE topic_id IN (SELECT id FROM topics WHERE chapter_id IN (SELECT id FROM chapters WHERE subject_id = ?))",
+                arrayOf(flag, subjectId)
+            )
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
@@ -320,7 +374,22 @@ class HorizonDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, nul
     }
 
     fun deleteSubject(id: String) {
-        writableDatabase.delete("subjects", "id = ?", arrayOf(id))
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.execSQL(
+                "DELETE FROM attachments WHERE topic_id IN (SELECT id FROM topics WHERE chapter_id IN (SELECT id FROM chapters WHERE subject_id = ?))",
+                arrayOf(id)
+            )
+            db.execSQL(
+                "DELETE FROM attachments WHERE topic_id IN (SELECT id FROM subtopics WHERE topic_id IN (SELECT id FROM topics WHERE chapter_id IN (SELECT id FROM chapters WHERE subject_id = ?)))",
+                arrayOf(id)
+            )
+            db.delete("subjects", "id = ?", arrayOf(id))
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
     }
 
     fun upsertChapter(id: String, subjectId: String, name: String, isCompleted: Boolean, orderIndex: Int) {
@@ -335,8 +404,7 @@ class HorizonDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, nul
     }
 
     fun renameChapter(id: String, name: String) {
-        val cv = ContentValues().apply { put("name", name) }
-        writableDatabase.update("chapters", cv, "id = ?", arrayOf(id))
+        writableDatabase.update("chapters", ContentValues().apply { put("name", name) }, "id = ?", arrayOf(id))
     }
 
     fun setChapterCompletedCascade(chapterId: String, completed: Boolean) {
@@ -346,6 +414,10 @@ class HorizonDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, nul
         try {
             db.execSQL("UPDATE chapters SET is_completed = ? WHERE id = ?", arrayOf(flag, chapterId))
             db.execSQL("UPDATE topics SET is_completed = ? WHERE chapter_id = ?", arrayOf(flag, chapterId))
+            db.execSQL(
+                "UPDATE subtopics SET is_completed = ? WHERE topic_id IN (SELECT id FROM topics WHERE chapter_id = ?)",
+                arrayOf(flag, chapterId)
+            )
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
@@ -353,7 +425,19 @@ class HorizonDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, nul
     }
 
     fun deleteChapter(id: String) {
-        writableDatabase.delete("chapters", "id = ?", arrayOf(id))
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.execSQL("DELETE FROM attachments WHERE topic_id IN (SELECT id FROM topics WHERE chapter_id = ?)", arrayOf(id))
+            db.execSQL(
+                "DELETE FROM attachments WHERE topic_id IN (SELECT id FROM subtopics WHERE topic_id IN (SELECT id FROM topics WHERE chapter_id = ?))",
+                arrayOf(id)
+            )
+            db.delete("chapters", "id = ?", arrayOf(id))
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
     }
 
     fun upsertTopic(id: String, chapterId: String, name: String, isCompleted: Boolean, orderIndex: Int) {
@@ -368,17 +452,72 @@ class HorizonDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, nul
     }
 
     fun renameTopic(id: String, name: String) {
-        val cv = ContentValues().apply { put("name", name) }
-        writableDatabase.update("topics", cv, "id = ?", arrayOf(id))
+        writableDatabase.update("topics", ContentValues().apply { put("name", name) }, "id = ?", arrayOf(id))
     }
 
-    fun setTopicCompleted(id: String, completed: Boolean) {
-        val cv = ContentValues().apply { put("is_completed", if (completed) 1 else 0) }
-        writableDatabase.update("topics", cv, "id = ?", arrayOf(id))
+    fun setTopicCompletedCascade(id: String, completed: Boolean) {
+        val flag = if (completed) 1 else 0
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.execSQL("UPDATE topics SET is_completed = ? WHERE id = ?", arrayOf(flag, id))
+            db.execSQL("UPDATE subtopics SET is_completed = ? WHERE topic_id = ?", arrayOf(flag, id))
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
     }
 
     fun deleteTopic(id: String) {
-        writableDatabase.delete("topics", "id = ?", arrayOf(id))
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.execSQL("DELETE FROM attachments WHERE topic_id = ?", arrayOf(id))
+            db.execSQL(
+                "DELETE FROM attachments WHERE topic_id IN (SELECT id FROM subtopics WHERE topic_id = ?)",
+                arrayOf(id)
+            )
+            db.delete("topics", "id = ?", arrayOf(id))
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    fun upsertSubtopic(id: String, topicId: String, name: String, isCompleted: Boolean, orderIndex: Int) {
+        val cv = ContentValues().apply {
+            put("id", id)
+            put("topic_id", topicId)
+            put("name", name)
+            put("is_completed", if (isCompleted) 1 else 0)
+            put("order_index", orderIndex)
+        }
+        writableDatabase.insertWithOnConflict("subtopics", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    fun renameSubtopic(id: String, name: String) {
+        writableDatabase.update("subtopics", ContentValues().apply { put("name", name) }, "id = ?", arrayOf(id))
+    }
+
+    fun setSubtopicCompleted(id: String, completed: Boolean) {
+        writableDatabase.update(
+            "subtopics",
+            ContentValues().apply { put("is_completed", if (completed) 1 else 0) },
+            "id = ?",
+            arrayOf(id)
+        )
+    }
+
+    fun deleteSubtopic(id: String) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.execSQL("DELETE FROM attachments WHERE topic_id = ?", arrayOf(id))
+            db.delete("subtopics", "id = ?", arrayOf(id))
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
     }
 
     fun upsertAttachment(a: TopicAttachment) {
@@ -401,7 +540,7 @@ class HorizonDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, nul
     fun getAllImagePaths(): Set<String> {
         val paths = mutableSetOf<String>()
         readableDatabase.rawQuery(
-            "SELECT image_path FROM attachments WHERE type = 'image' AND image_path != ''",
+            "SELECT image_path FROM attachments WHERE (type = 'image' OR type = 'doodle') AND image_path != ''",
             null
         ).use { c ->
             while (c.moveToNext()) paths.add(c.getString(0))
@@ -486,6 +625,7 @@ class HorizonDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, nul
         db.beginTransaction()
         try {
             db.delete("attachments", null, null)
+            db.delete("subtopics", null, null)
             db.delete("topics", null, null)
             db.delete("chapters", null, null)
             db.delete("subjects", null, null)
@@ -500,6 +640,6 @@ class HorizonDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, nul
 
     companion object {
         private const val DB_NAME = "horizon.db"
-        private const val DB_VERSION = 1
+        private const val DB_VERSION = 2
     }
 }

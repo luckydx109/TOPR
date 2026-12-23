@@ -12,7 +12,7 @@ class PreferencesStore(context: Context) {
 
     fun loadSettings(): AppSettings {
         return AppSettings(
-            themeMode = ThemeMode.fromKey(prefs.getString(KEY_THEME_MODE, ThemeMode.SYSTEM.key)),
+            themeMode = ThemeMode.fromKey(prefs.getString(KEY_THEME_MODE, ThemeMode.DARK.key)),
             accentIndex = prefs.getInt(KEY_ACCENT_INDEX, 0).coerceIn(0, 5),
             blurIntensity = BlurIntensity.fromKey(
                 prefs.getString(KEY_BLUR_INTENSITY, BlurIntensity.STANDARD.key)
@@ -29,10 +29,13 @@ class PreferencesStore(context: Context) {
             enableSound = prefs.getBoolean(KEY_SOUND, true),
             keepScreenOn = prefs.getBoolean(KEY_KEEP_SCREEN_ON, true),
             widgetThemeMode = ThemeMode.fromKey(
-                prefs.getString(KEY_WIDGET_THEME, ThemeMode.SYSTEM.key)
+                prefs.getString(KEY_WIDGET_THEME, ThemeMode.DARK.key)
             ),
             widgetGlassOpacity = prefs.getFloat(KEY_WIDGET_OPACITY, 0.88f).coerceIn(0.45f, 1f),
-            defaultWidgetCountdownId = prefs.getString(KEY_DEFAULT_WIDGET_COUNTDOWN, null)
+            defaultWidgetCountdownId = prefs.getString(KEY_DEFAULT_WIDGET_COUNTDOWN, null),
+            dailyReminderEnabled = prefs.getBoolean(KEY_REMINDER_ENABLED, true),
+            dailyReminderHour = prefs.getInt(KEY_REMINDER_HOUR, 22).coerceIn(0, 23),
+            dailyReminderMinute = prefs.getInt(KEY_REMINDER_MINUTE, 0).coerceIn(0, 59)
         )
     }
 
@@ -55,6 +58,9 @@ class PreferencesStore(context: Context) {
             .putString(KEY_WIDGET_THEME, s.widgetThemeMode.key)
             .putFloat(KEY_WIDGET_OPACITY, s.widgetGlassOpacity)
             .putString(KEY_DEFAULT_WIDGET_COUNTDOWN, s.defaultWidgetCountdownId)
+            .putBoolean(KEY_REMINDER_ENABLED, s.dailyReminderEnabled)
+            .putInt(KEY_REMINDER_HOUR, s.dailyReminderHour)
+            .putInt(KEY_REMINDER_MINUTE, s.dailyReminderMinute)
             .apply()
     }
 
@@ -79,7 +85,7 @@ class PreferencesStore(context: Context) {
     fun getWidgetTheme(appWidgetId: Int): ThemeMode {
         val raw = prefs.getString("$KEY_WIDGET_THEME_PREFIX$appWidgetId", null)
         return if (raw != null) ThemeMode.fromKey(raw)
-        else ThemeMode.fromKey(prefs.getString(KEY_WIDGET_THEME, ThemeMode.SYSTEM.key))
+        else ThemeMode.fromKey(prefs.getString(KEY_WIDGET_THEME, ThemeMode.DARK.key))
     }
 
     fun clearWidget(appWidgetId: Int) {
@@ -136,6 +142,9 @@ class PreferencesStore(context: Context) {
         private const val KEY_WIDGET_THEME = "widget_theme"
         private const val KEY_WIDGET_OPACITY = "widget_opacity"
         private const val KEY_DEFAULT_WIDGET_COUNTDOWN = "default_widget_countdown"
+        private const val KEY_REMINDER_ENABLED = "reminder_enabled"
+        private const val KEY_REMINDER_HOUR = "reminder_hour"
+        private const val KEY_REMINDER_MINUTE = "reminder_minute"
 
         private const val KEY_WIDGET_PREFIX = "widget_cd_"
         private const val KEY_WIDGET_THEME_PREFIX = "widget_th_"

@@ -1,11 +1,13 @@
 <resources>
-    <string name="app_name">Horizon</string>
-    <string name="widget_name">Horizon Countdown</string>
-    <string name="widget_description">Resizable frosted glass countdown showing days remaining and live hours, minutes, and seconds.</string>
+    <string name="app_name">TOPR</string>
+    <string name="widget_name">TOPR Countdown</string>
+    <string name="widget_description">Resizable emerald liquid glass countdown showing days remaining and live hours, minutes, and seconds.</string>
     <string name="widget_empty_title">Select Countdown</string>
     <string name="widget_expired_label">REACHED</string>
     <string name="notification_channel_focus">Focus Timer</string>
     <string name="notification_channel_focus_desc">Active Pomodoro and stopwatch timer controls</string>
     <string name="notification_channel_alerts">Session Alerts</string>
-    <string name="notification_channel_alerts_desc">Subtle notification when a focus or break phase finishes</string>
+    <string name="notification_channel_alerts_desc">Alerts when a focus or break phase finishes</string>
+    <string name="notification_channel_review">Daily Review Reminder</string>
+    <string name="notification_channel_review_desc">Nightly reminder to review your day in TOPR</string>
 </resources>
