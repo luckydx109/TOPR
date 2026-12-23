@@ -1,0 +1,554 @@
+package com.horizon.study.ui.screens
+
+import android.app.Activity
+import android.view.WindowManager
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.horizon.study.core.HorizonCore
+import com.horizon.study.data.AppSettings
+import com.horizon.study.data.FocusSessionRecord
+import com.horizon.study.data.HorizonRepository
+import com.horizon.study.data.TimerSnapshot
+import com.horizon.study.service.FocusTimerService
+import com.horizon.study.ui.components.GlassCard
+import com.horizon.study.ui.components.GlassIconButton
+import com.horizon.study.ui.components.GlassPillButton
+import com.horizon.study.ui.components.GlassSegmentedControl
+import com.horizon.study.ui.theme.LocalGlassPalette
+import kotlinx.coroutines.delay
+import java.time.LocalDate
+
+@Composable
+fun FocusScreen(
+    timer: TimerSnapshot,
+    settings: AppSettings,
+    sessions: List<FocusSessionRecord>,
+    streakDays: Int,
+    repository: HorizonRepository,
+    bottomPadding: Dp
+) {
+    val palette = LocalGlassPalette.current
+    val context = LocalContext.current
+
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val laps = remember { mutableStateListOf<Long>() }
+
+    // Keep screen awake cleanly while actively focusing when preference is enabled
+    DisposableEffect(timer.isRunning, settings.keepScreenOn) {
+        val window = (context as? Activity)?.window
+        if (timer.isRunning && settings.keepScreenOn) {
+            window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+        onDispose {
+            window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
+
+    LaunchedEffect(timer.isRunning) {
+        while (timer.isRunning) {
+            nowMs = System.currentTimeMillis()
+            delay(80L)
+        }
+        nowMs = System.currentTimeMillis()
+    }
+
+    val readout = HorizonCore.computeTimerReadout(
+        mode = timer.mode,
+        isRunning = timer.isRunning,
+        targetDurationMs = timer.targetDurationMs,
+        accumulatedMs = timer.accumulatedMs,
+        startedAtMs = timer.startedAtMs,
+        nowMs = nowMs
+    )
+
+    val todayKey = remember { LocalDate.now().toString() }
+    val todayMinutes = remember(sessions, todayKey) {
+        sessions.filter { it.dateKey == todayKey }.sumOf { it.durationMinutes }
+    }
+    val todaySessionsCount = remember(sessions, todayKey) {
+        sessions.count { it.dateKey == todayKey }
+    }
+
+    fun focusMinFor(mode: Int): Int =
+        if (mode == HorizonCore.MODE_CUSTOM) settings.customFocusMin else settings.stdFocusMin
+
+    fun switchMode(newMode: Int) {
+        FocusTimerService.stop(context)
+        laps.clear()
+        val dur = if (newMode == HorizonCore.MODE_STOPWATCH) 0L
+        else focusMinFor(newMode) * 60_000L
+        repository.persistTimer(
+            TimerSnapshot(
+                mode = newMode,
+                phase = if (newMode == HorizonCore.MODE_STOPWATCH) HorizonCore.PHASE_STOPWATCH else HorizonCore.PHASE_FOCUS,
+                cycle = 1,
+                isRunning = false,
+                targetDurationMs = dur,
+                accumulatedMs = 0L,
+                startedAtMs = 0L,
+                activeLabel = when (newMode) {
+                    HorizonCore.MODE_INFINITE -> "Infinite Flow"
+                    HorizonCore.MODE_CUSTOM -> "Custom Focus"
+                    HorizonCore.MODE_STOPWATCH -> "Open Study"
+                    else -> "Deep Focus"
+                },
+                completedSessionsToday = todaySessionsCount
+            )
+        )
+    }
+
+    fun toggleStartPause() {
+        val t = System.currentTimeMillis()
+        if (timer.isRunning) {
+            val elapsed = timer.accumulatedMs + (t - timer.startedAtMs).coerceAtLeast(0L)
+            repository.persistTimer(timer.copy(isRunning = false, accumulatedMs = elapsed, startedAtMs = 0L))
+            FocusTimerService.stop(context)
+        } else {
+            repository.persistTimer(timer.copy(isRunning = true, startedAtMs = t))
+            FocusTimerService.sync(context)
+        }
+        nowMs = t
+    }
+
+    fun resetTimer() {
+        FocusTimerService.stop(context)
+        val loggedStopwatchMin = if (timer.mode == HorizonCore.MODE_STOPWATCH) {
+            (readout.displayMs / 60_000L).toInt()
+        } else 0
+        if (loggedStopwatchMin >= 1) {
+            repository.recordFocusSession(HorizonCore.MODE_STOPWATCH, loggedStopwatchMin, "Stopwatch Study")
+        }
+        laps.clear()
+        val dur = if (timer.mode == HorizonCore.MODE_STOPWATCH) 0L
+        else focusMinFor(timer.mode) * 60_000L
+        repository.persistTimer(
+            timer.copy(
+                phase = if (timer.mode == HorizonCore.MODE_STOPWATCH) HorizonCore.PHASE_STOPWATCH else HorizonCore.PHASE_FOCUS,
+                cycle = 1,
+                isRunning = false,
+                targetDurationMs = dur,
+                accumulatedMs = 0L,
+                startedAtMs = 0L
+            )
+        )
+    }
+
+    fun skipPhase() {
+        if (timer.mode == HorizonCore.MODE_STOPWATCH) {
+            laps.add(0, readout.displayMs)
+            return
+        }
+        FocusTimerService.stop(context)
+        val sMin = if (timer.mode == HorizonCore.MODE_CUSTOM) settings.customShortBreakMin else settings.stdShortBreakMin
+        val lMin = if (timer.mode == HorizonCore.MODE_CUSTOM) settings.customLongBreakMin else settings.stdLongBreakMin
+        val step = HorizonCore.advanceTimerPhase(
+            mode = timer.mode,
+            currentPhase = timer.phase,
+            currentCycle = timer.cycle,
+            focusMin = focusMinFor(timer.mode),
+            shortBreakMin = sMin,
+            longBreakMin = lMin,
+            cyclesBeforeLong = settings.cyclesBeforeLong
+        )
+        repository.persistTimer(
+            timer.copy(
+                phase = step.nextPhase,
+                cycle = step.nextCycle,
+                isRunning = false,
+                targetDurationMs = step.durationMs,
+                accumulatedMs = 0L,
+                startedAtMs = 0L
+            )
+        )
+    }
+
+    val phaseText = when {
+        timer.mode == HorizonCore.MODE_STOPWATCH -> "STOPWATCH"
+        timer.phase == HorizonCore.PHASE_SHORT_BREAK -> "SHORT BREAK"
+        timer.phase == HorizonCore.PHASE_LONG_BREAK -> "LONG BREAK"
+        timer.mode == HorizonCore.MODE_INFINITE -> "INFINITE · CYCLE ${timer.cycle}"
+        else -> "FOCUS · CYCLE ${timer.cycle}"
+    }
+
+    val formattedTime = formatTimerMs(readout.displayMs, showHoursIfZero = false)
+
+    val ringColor = when {
+        timer.phase == HorizonCore.PHASE_SHORT_BREAK -> palette.success
+        timer.phase == HorizonCore.PHASE_LONG_BREAK -> Color(0xFF818CF8)
+        else -> palette.accent
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp)
+            .padding(top = 14.dp, bottom = bottomPadding),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        // Header
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Focus",
+                    color = palette.textPrimary,
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = (-0.8).sp
+                )
+                Text(
+                    text = "Stay present, one session at a time",
+                    color = palette.textTertiary,
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        GlassSegmentedControl(
+            options = listOf("Standard", "Infinite", "Custom", "Stopwatch"),
+            selectedIndex = timer.mode.coerceIn(0, 3),
+            onSelect = { switchMode(it) }
+        )
+
+        Spacer(Modifier.height(28.dp))
+
+        // Main Liquid Glass Dial
+        GlassCard(
+            cornerRadius = 36.dp,
+            strong = true,
+            padding = PaddingValues(26.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Box(
+                    modifier = Modifier.size(248.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    val trackColor = if (palette.isDark) Color.White.copy(alpha = 0.09f)
+                    else Color(0xFF0F172A).copy(alpha = 0.07f)
+
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val strokePx = 11.dp.toPx()
+                        drawArc(
+                            color = trackColor,
+                            startAngle = 0f,
+                            sweepAngle = 360f,
+                            useCenter = false,
+                            style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                        )
+                        val sweep = (readout.progressFraction * 360f).coerceIn(0f, 360f)
+                        if (sweep > 0.5f) {
+                            drawArc(
+                                brush = Brush.sweepGradient(
+                                    listOf(ringColor.copy(alpha = 0.65f), ringColor, ringColor.copy(alpha = 0.9f))
+                                ),
+                                startAngle = -90f,
+                                sweepAngle = sweep,
+                                useCenter = false,
+                                style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                            )
+                        }
+                    }
+
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = phaseText,
+                            color = ringColor,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 1.4.sp
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = formattedTime,
+                            color = palette.textPrimary,
+                            fontSize = if (formattedTime.length > 5) 42.sp else 54.sp,
+                            fontWeight = FontWeight.ExtraLight,
+                            letterSpacing = (-1.5).sp,
+                            style = TextStyle(fontFeatureSettings = "tnum"),
+                            maxLines = 1
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = when {
+                                timer.isRunning -> "Running"
+                                readout.displayMs == 0L && timer.mode != HorizonCore.MODE_STOPWATCH -> "Complete"
+                                timer.accumulatedMs > 0L -> "Paused"
+                                else -> "Ready"
+                            },
+                            color = palette.textTertiary,
+                            fontSize = 12.5.sp
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(24.dp))
+
+                // Only 3 clean controls
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(20.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    GlassIconButton(
+                        icon = Icons.Rounded.Refresh,
+                        contentDescription = if (timer.mode == HorizonCore.MODE_STOPWATCH) "Save & Reset" else "Reset",
+                        size = 50.dp,
+                        onClick = { resetTimer() }
+                    )
+
+                    Box(
+                        modifier = Modifier
+                            .size(72.dp)
+                            .clip(CircleShape)
+                            .background(ringColor)
+                            .border(1.dp, Color.White.copy(alpha = 0.28f), CircleShape)
+                            .clickable { toggleStartPause() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (timer.isRunning) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            contentDescription = if (timer.isRunning) "Pause" else "Start",
+                            tint = Color.White,
+                            modifier = Modifier.size(34.dp)
+                        )
+                    }
+
+                    GlassIconButton(
+                        icon = if (timer.mode == HorizonCore.MODE_STOPWATCH) Icons.Rounded.Flag else Icons.Rounded.SkipNext,
+                        contentDescription = if (timer.mode == HorizonCore.MODE_STOPWATCH) "Lap" else "Next phase",
+                        size = 50.dp,
+                        onClick = { skipPhase() }
+                    )
+                }
+
+                if (timer.mode == HorizonCore.MODE_STOPWATCH && readout.displayMs >= 60_000L && !timer.isRunning) {
+                    Spacer(Modifier.height(14.dp))
+                    GlassPillButton(
+                        label = "Save ${(readout.displayMs / 60_000L)} min Session",
+                        primary = true,
+                        onClick = { resetTimer() }
+                    )
+                }
+            }
+        }
+
+        // Custom Duration Steppers when in Custom mode and idle
+        if (timer.mode == HorizonCore.MODE_CUSTOM && !timer.isRunning && timer.accumulatedMs == 0L) {
+            Spacer(Modifier.height(14.dp))
+            GlassCard(cornerRadius = 24.dp, padding = PaddingValues(18.dp), modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = "CUSTOM INTERVALS",
+                    color = palette.textTertiary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.9.sp
+                )
+                Spacer(Modifier.height(12.dp))
+                DurationStepperRow("Focus", settings.customFocusMin, "min", onChange = { v ->
+                    val next = v.coerceIn(1, 240)
+                    repository.updateSettings { it.copy(customFocusMin = next) }
+                    if (timer.phase == HorizonCore.PHASE_FOCUS) {
+                        repository.persistTimer(timer.copy(targetDurationMs = next * 60_000L))
+                    }
+                })
+                Spacer(Modifier.height(10.dp))
+                DurationStepperRow("Short Break", settings.customShortBreakMin, "min", onChange = { v ->
+                    val next = v.coerceIn(1, 120)
+                    repository.updateSettings { it.copy(customShortBreakMin = next) }
+                })
+                Spacer(Modifier.height(10.dp))
+                DurationStepperRow("Long Break", settings.customLongBreakMin, "min", onChange = { v ->
+                    val next = v.coerceIn(1, 120)
+                    repository.updateSettings { it.copy(customLongBreakMin = next) }
+                })
+                Spacer(Modifier.height(10.dp))
+                DurationStepperRow("Cycles before long", settings.cyclesBeforeLong, "x", step = 1, onChange = { v ->
+                    repository.updateSettings { it.copy(cyclesBeforeLong = v.coerceIn(1, 12)) }
+                })
+            }
+        }
+
+        // Stopwatch Laps
+        if (timer.mode == HorizonCore.MODE_STOPWATCH && laps.isNotEmpty()) {
+            Spacer(Modifier.height(14.dp))
+            GlassCard(cornerRadius = 22.dp, padding = PaddingValues(16.dp), modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = "LAPS",
+                    color = palette.textTertiary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.9.sp
+                )
+                Spacer(Modifier.height(8.dp))
+                laps.take(8).forEachIndexed { idx, lapMs ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 5.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "Lap ${laps.size - idx}",
+                            color = palette.textSecondary,
+                            fontSize = 13.5.sp
+                        )
+                        Text(
+                            text = formatTimerMs(lapMs, showHoursIfZero = false),
+                            color = palette.textPrimary,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            style = TextStyle(fontFeatureSettings = "tnum")
+                        )
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(14.dp))
+
+        // Today's compact summary strip
+        GlassCard(cornerRadius = 22.dp, padding = PaddingValues(horizontal = 18.dp, vertical = 14.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                MiniStat(value = "${todayMinutes / 60}h ${todayMinutes % 60}m", label = "Today")
+                Box(Modifier.width(1.dp).height(26.dp).background(palette.divider))
+                MiniStat(value = todaySessionsCount.toString(), label = "Sessions")
+                Box(Modifier.width(1.dp).height(26.dp).background(palette.divider))
+                MiniStat(value = "${streakDays}d", label = "Streak")
+            }
+        }
+    }
+}
+
+@Composable
+private fun DurationStepperRow(
+    label: String,
+    value: Int,
+    unit: String,
+    step: Int = 5,
+    onChange: (Int) -> Unit
+) {
+    val palette = LocalGlassPalette.current
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            color = palette.textPrimary,
+            fontSize = 14.5.sp,
+            modifier = Modifier.weight(1f)
+        )
+        GlassIconButton(
+            icon = Icons.Rounded.Remove,
+            contentDescription = "Decrease $label",
+            size = 32.dp,
+            onClick = { onChange(value - step) }
+        )
+        Text(
+            text = "$value $unit",
+            color = palette.textPrimary,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            style = TextStyle(fontFeatureSettings = "tnum"),
+            modifier = Modifier.padding(horizontal = 14.dp)
+        )
+        GlassIconButton(
+            icon = Icons.Rounded.Add,
+            contentDescription = "Increase $label",
+            size = 32.dp,
+            onClick = { onChange(value + step) }
+        )
+    }
+}
+
+@Composable
+private fun MiniStat(value: String, label: String) {
+    val palette = LocalGlassPalette.current
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = value,
+            color = palette.textPrimary,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+            style = TextStyle(fontFeatureSettings = "tnum")
+        )
+        Text(
+            text = label,
+            color = palette.textTertiary,
+            fontSize = 11.5.sp
+        )
+    }
+}
+
+private fun formatTimerMs(ms: Long, showHoursIfZero: Boolean): String {
+    val totalSec = (ms / 1_000L).coerceAtLeast(0L)
+    val h = totalSec / 3600L
+    val m = (totalSec % 3600L) / 60L
+    val s = totalSec % 60L
+    return if (h > 0 || showHoursIfZero) String.format("%d:%02d:%02d", h, m, s)
+    else String.format("%02d:%02d", m, s)
+}

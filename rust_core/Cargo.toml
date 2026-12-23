@@ -1,0 +1,22 @@
+[package]
+name = "horizon_core"
+version = "1.0.0"
+edition = "2021"
+license = "MIT"
+description = "Native Rust calculation, state-machine, calendar indexing, and backup engine for Horizon."
+
+[lib]
+name = "horizon_core"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+jni = "0.21"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

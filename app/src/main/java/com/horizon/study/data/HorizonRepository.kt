@@ -1,0 +1,683 @@
+package com.horizon.study.data
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.util.LruCache
+import com.horizon.study.core.BackupValidationReport
+import com.horizon.study.core.DayActivity
+import com.horizon.study.core.HorizonCore
+import com.horizon.study.core.StreakData
+import com.horizon.study.core.SyllabusProgressSummary
+import com.horizon.study.widget.CountdownWidgetProvider
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
+import java.time.LocalDate
+import java.util.UUID
+
+class HorizonRepository(private val context: Context) {
+    private val appContext = context.applicationContext
+    private val db = HorizonDatabase(appContext)
+    val prefs = PreferencesStore(appContext)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private val attachmentsDir: File by lazy {
+        File(appContext.filesDir, "attachments").apply { if (!exists()) mkdirs() }
+    }
+
+    private val bitmapCache = object : LruCache<String, Bitmap>(16) {}
+
+    private val _state = MutableStateFlow(HorizonUiState())
+    val state: StateFlow<HorizonUiState> = _state.asStateFlow()
+
+    init {
+        scope.launch {
+            SampleDataSeeder.seedIfNeeded(db, prefs)
+            reloadAll()
+        }
+    }
+
+    fun reloadAll() {
+        val countdowns = db.getAllCountdowns()
+        val subjects = db.getFullSyllabus()
+        val reviews = db.getAllReviews()
+        val sessions = db.getAllFocusSessions()
+        val settings = prefs.loadSettings()
+        val todayKey = LocalDate.now().toString()
+        val todayCount = sessions.count { it.dateKey == todayKey }
+        val timer = prefs.loadTimerSnapshot().copy(completedSessionsToday = todayCount)
+
+        // Ensure default widget countdown points to a valid countdown when possible
+        val validDefaultId = settings.defaultWidgetCountdownId?.takeIf { id ->
+            countdowns.any { it.id == id }
+        } ?: countdowns.firstOrNull { it.isPinnedToWidget }?.id ?: countdowns.firstOrNull()?.id
+
+        val normalizedSettings = if (validDefaultId != settings.defaultWidgetCountdownId) {
+            settings.copy(defaultWidgetCountdownId = validDefaultId).also { prefs.saveSettings(it) }
+        } else settings
+
+        _state.value = HorizonUiState(
+            countdowns = countdowns,
+            subjects = subjects,
+            reviews = reviews,
+            focusSessions = sessions,
+            settings = normalizedSettings,
+            timer = timer,
+            isLoaded = true
+        )
+    }
+
+    private fun refreshWidgets() {
+        CountdownWidgetProvider.refreshAll(appContext)
+    }
+
+    // ---- Countdowns ----
+
+    fun upsertCountdown(item: CountdownItem) {
+        scope.launch {
+            val shouldBeDefault = item.isPinnedToWidget ||
+                _state.value.countdowns.isEmpty() ||
+                prefs.getDefaultWidgetCountdown() == null
+            val finalItem = if (shouldBeDefault) item.copy(isPinnedToWidget = true) else item
+            db.upsertCountdown(finalItem)
+            if (finalItem.isPinnedToWidget) {
+                prefs.setDefaultWidgetCountdown(finalItem.id)
+            }
+            reloadAll()
+            refreshWidgets()
+        }
+    }
+
+    fun pinCountdownToWidget(id: String) {
+        scope.launch {
+            db.pinCountdown(id)
+            prefs.setDefaultWidgetCountdown(id)
+            reloadAll()
+            refreshWidgets()
+        }
+    }
+
+    fun deleteCountdown(id: String) {
+        scope.launch {
+            db.deleteCountdown(id)
+            if (prefs.getDefaultWidgetCountdown() == id) {
+                val fallback = db.getAllCountdowns().firstOrNull()?.id
+                prefs.setDefaultWidgetCountdown(fallback)
+                if (fallback != null) db.pinCountdown(fallback)
+            }
+            reloadAll()
+            refreshWidgets()
+        }
+    }
+
+    // ---- Syllabus ----
+
+    fun addSubject(name: String, accentIndex: Int = 0) {
+        val clean = name.trim()
+        if (clean.isEmpty()) return
+        scope.launch {
+            val nextOrder = (_state.value.subjects.maxOfOrNull { it.orderIndex } ?: -1) + 1
+            db.upsertSubject(UUID.randomUUID().toString(), clean, accentIndex, false, nextOrder)
+            reloadAll()
+        }
+    }
+
+    fun renameSubject(id: String, name: String) {
+        val clean = name.trim()
+        if (clean.isEmpty()) return
+        scope.launch {
+            db.renameSubject(id, clean)
+            reloadAll()
+        }
+    }
+
+    fun toggleSubjectComplete(id: String, completed: Boolean) {
+        scope.launch {
+            db.setSubjectCompletedCascade(id, completed)
+            reloadAll()
+        }
+    }
+
+    fun deleteSubject(id: String) {
+        scope.launch {
+            db.deleteSubject(id)
+            pruneOrphanImages()
+            reloadAll()
+        }
+    }
+
+    fun addChapter(subjectId: String, name: String) {
+        val clean = name.trim()
+        if (clean.isEmpty()) return
+        scope.launch {
+            val existing = _state.value.subjects.firstOrNull { it.id == subjectId }?.chapters.orEmpty()
+            val nextOrder = (existing.maxOfOrNull { it.orderIndex } ?: -1) + 1
+            db.upsertChapter(UUID.randomUUID().toString(), subjectId, clean, false, nextOrder)
+            reloadAll()
+        }
+    }
+
+    fun renameChapter(id: String, name: String) {
+        val clean = name.trim()
+        if (clean.isEmpty()) return
+        scope.launch {
+            db.renameChapter(id, clean)
+            reloadAll()
+        }
+    }
+
+    fun toggleChapterComplete(id: String, completed: Boolean) {
+        scope.launch {
+            db.setChapterCompletedCascade(id, completed)
+            reloadAll()
+        }
+    }
+
+    fun deleteChapter(id: String) {
+        scope.launch {
+            db.deleteChapter(id)
+            pruneOrphanImages()
+            reloadAll()
+        }
+    }
+
+    fun addTopic(chapterId: String, name: String) {
+        val clean = name.trim()
+        if (clean.isEmpty()) return
+        scope.launch {
+            val existing = _state.value.subjects
+                .flatMap { it.chapters }
+                .firstOrNull { it.id == chapterId }
+                ?.topics.orEmpty()
+            val nextOrder = (existing.maxOfOrNull { it.orderIndex } ?: -1) + 1
+            db.upsertTopic(UUID.randomUUID().toString(), chapterId, clean, false, nextOrder)
+            reloadAll()
+        }
+    }
+
+    fun renameTopic(id: String, name: String) {
+        val clean = name.trim()
+        if (clean.isEmpty()) return
+        scope.launch {
+            db.renameTopic(id, clean)
+            reloadAll()
+        }
+    }
+
+    fun toggleTopicComplete(id: String, completed: Boolean) {
+        scope.launch {
+            db.setTopicCompleted(id, completed)
+            reloadAll()
+        }
+    }
+
+    fun deleteTopic(id: String) {
+        scope.launch {
+            db.deleteTopic(id)
+            pruneOrphanImages()
+            reloadAll()
+        }
+    }
+
+    fun upsertTextAttachment(topicId: String, title: String, content: String, existingId: String? = null) {
+        val cleanContent = content.trim()
+        val cleanTitle = title.trim().ifEmpty { "Note" }
+        if (cleanContent.isEmpty() && title.trim().isEmpty()) return
+        scope.launch {
+            db.upsertAttachment(
+                TopicAttachment(
+                    id = existingId ?: UUID.randomUUID().toString(),
+                    topicId = topicId,
+                    type = "text",
+                    title = cleanTitle,
+                    textContent = cleanContent,
+                    imagePath = "",
+                    createdAtMs = System.currentTimeMillis()
+                )
+            )
+            reloadAll()
+        }
+    }
+
+    fun addImageAttachmentFromUri(topicId: String, uri: Uri, title: String = "Image"): Unit {
+        scope.launch {
+            runCatching {
+                val input = appContext.contentResolver.openInputStream(uri) ?: return@runCatching
+                val rawBytes = input.use { it.readBytes() }
+                val fileName = "${UUID.randomUUID()}.png"
+                val outFile = File(attachmentsDir, fileName)
+
+                // Decode with safe downsampling to avoid OOM on very large camera images
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size, bounds)
+                var sampleSize = 1
+                val maxDim = 2048
+                while (bounds.outWidth / sampleSize > maxDim || bounds.outHeight / sampleSize > maxDim) {
+                    sampleSize *= 2
+                }
+                val opts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+                val bitmap = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size, opts)
+                if (bitmap != null) {
+                    FileOutputStream(outFile).use { fos ->
+                        bitmap.compress(Bitmap.CompressFormat.PNG, 95, fos)
+                    }
+                    bitmap.recycle()
+                } else {
+                    outFile.writeBytes(rawBytes)
+                }
+
+                db.upsertAttachment(
+                    TopicAttachment(
+                        id = UUID.randomUUID().toString(),
+                        topicId = topicId,
+                        type = "image",
+                        title = title.trim().ifEmpty { "Image" },
+                        textContent = "",
+                        imagePath = outFile.absolutePath,
+                        createdAtMs = System.currentTimeMillis()
+                    )
+                )
+                reloadAll()
+            }
+        }
+    }
+
+    fun deleteAttachment(attachment: TopicAttachment) {
+        scope.launch {
+            db.deleteAttachment(attachment.id)
+            if (attachment.isImage && attachment.imagePath.isNotBlank()) {
+                bitmapCache.remove(attachment.imagePath)
+                runCatching { File(attachment.imagePath).delete() }
+            }
+            reloadAll()
+        }
+    }
+
+    suspend fun loadBitmap(path: String, reqMaxPx: Int = 1024): Bitmap? = withContext(Dispatchers.IO) {
+        val cacheKey = "$path@$reqMaxPx"
+        bitmapCache.get(cacheKey)?.let { return@withContext it }
+        val file = File(path)
+        if (!file.exists()) return@withContext null
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(path, bounds)
+        var sample = 1
+        while (bounds.outWidth / sample > reqMaxPx || bounds.outHeight / sample > reqMaxPx) {
+            sample *= 2
+        }
+        val bmp = BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })
+        if (bmp != null) bitmapCache.put(cacheKey, bmp)
+        bmp
+    }
+
+    private fun pruneOrphanImages() {
+        val active = db.getAllImagePaths()
+        attachmentsDir.listFiles()?.forEach { file ->
+            if (file.absolutePath !in active) {
+                bitmapCache.evictAll()
+                runCatching { file.delete() }
+            }
+        }
+    }
+
+    // ---- Daily Reviews (Zero-popup auto-save) ----
+
+    fun saveDailyReviewImmediate(dateKey: String, content: String, mood: Int) {
+        val entry = DailyReviewEntry(
+            dateKey = dateKey,
+            content = content,
+            mood = mood,
+            updatedAtMs = System.currentTimeMillis()
+        )
+        // Optimistically update in-memory state immediately so Calendar & Manage stay synced
+        _state.update { current ->
+            val filtered = current.reviews.filterNot { it.dateKey == dateKey }
+            val next = if (content.isBlank() && mood == 0) filtered
+            else (filtered + entry).sortedByDescending { it.dateKey }
+            current.copy(reviews = next)
+        }
+        scope.launch {
+            db.upsertReview(entry)
+        }
+    }
+
+    // ---- Focus Timer ----
+
+    fun persistTimer(snapshot: TimerSnapshot) {
+        prefs.saveTimerSnapshot(snapshot)
+        _state.update { it.copy(timer = snapshot) }
+    }
+
+    fun recordFocusSession(mode: Int, durationMinutes: Int, label: String) {
+        if (durationMinutes <= 0) return
+        val record = FocusSessionRecord(
+            id = UUID.randomUUID().toString(),
+            dateKey = LocalDate.now().toString(),
+            mode = mode,
+            durationMinutes = durationMinutes,
+            label = label.ifBlank { "Focus Session" },
+            completedAtMs = System.currentTimeMillis()
+        )
+        scope.launch {
+            db.insertFocusSession(record)
+            reloadAll()
+        }
+    }
+
+    // ---- Settings ----
+
+    fun updateSettings(transform: (AppSettings) -> AppSettings) {
+        val next = transform(_state.value.settings)
+        prefs.saveSettings(next)
+        _state.update { it.copy(settings = next) }
+        refreshWidgets()
+    }
+
+    // ---- Rust-powered Aggregations ----
+
+    fun computeSyllabusSummary(subjects: List<SubjectItem>): SyllabusProgressSummary {
+        val json = JSONArray().apply {
+            subjects.forEach { s ->
+                put(JSONObject().apply {
+                    put("completed", s.isCompleted)
+                    put("chapters", JSONArray().apply {
+                        s.chapters.forEach { c ->
+                            put(JSONObject().apply {
+                                put("completed", c.isCompleted)
+                                put("topics", JSONArray().apply {
+                                    c.topics.forEach { t ->
+                                        put(JSONObject().put("completed", t.isCompleted))
+                                    }
+                                })
+                            })
+                        }
+                    })
+                })
+            }
+        }.toString()
+        return HorizonCore.computeSyllabusProgress(json)
+    }
+
+    fun buildDayActivities(state: HorizonUiState): List<DayActivity> {
+        val minutesByDate = mutableMapOf<String, Int>()
+        state.focusSessions.forEach {
+            minutesByDate[it.dateKey] = (minutesByDate[it.dateKey] ?: 0) + it.durationMinutes
+        }
+        val reviewDates = state.reviews.filter { it.content.isNotBlank() || it.mood > 0 }
+            .map { it.dateKey }.toSet()
+        val allDates = minutesByDate.keys + reviewDates
+        return allDates.map { key ->
+            DayActivity(
+                dateKey = key,
+                hasReview = key in reviewDates,
+                focusMinutes = minutesByDate[key] ?: 0
+            )
+        }
+    }
+
+    fun computeStreak(state: HorizonUiState): StreakData {
+        val todayKey = LocalDate.now().toString()
+        val activeKeys = buildDayActivities(state)
+            .filter { it.hasReview || it.focusMinutes > 0 }
+            .map { it.dateKey }
+        return HorizonCore.computeStreak(todayKey, activeKeys)
+    }
+
+    // ---- Backup & Export (validated by Rust core) ----
+
+    fun buildBackupJson(): String {
+        val s = _state.value
+        val root = JSONObject()
+        root.put("schemaVersion", 1)
+        root.put("exportedAtMs", System.currentTimeMillis())
+
+        root.put("countdowns", JSONArray().apply {
+            s.countdowns.forEach { c ->
+                put(JSONObject().apply {
+                    put("id", c.id)
+                    put("title", c.title)
+                    put("category", c.category)
+                    put("startEpochMs", c.startEpochMs)
+                    put("targetEpochMs", c.targetEpochMs)
+                    put("accentIndex", c.accentIndex)
+                    put("isPinnedToWidget", c.isPinnedToWidget)
+                    put("createdAtMs", c.createdAtMs)
+                })
+            }
+        })
+
+        root.put("subjects", JSONArray().apply {
+            s.subjects.forEach { subj ->
+                put(JSONObject().apply {
+                    put("id", subj.id)
+                    put("name", subj.name)
+                    put("accentIndex", subj.accentIndex)
+                    put("isCompleted", subj.isCompleted)
+                    put("orderIndex", subj.orderIndex)
+                    put("chapters", JSONArray().apply {
+                        subj.chapters.forEach { ch ->
+                            put(JSONObject().apply {
+                                put("id", ch.id)
+                                put("name", ch.name)
+                                put("isCompleted", ch.isCompleted)
+                                put("orderIndex", ch.orderIndex)
+                                put("topics", JSONArray().apply {
+                                    ch.topics.forEach { tp ->
+                                        put(JSONObject().apply {
+                                            put("id", tp.id)
+                                            put("name", tp.name)
+                                            put("isCompleted", tp.isCompleted)
+                                            put("orderIndex", tp.orderIndex)
+                                            put("notes", JSONArray().apply {
+                                                tp.attachments.filter { !it.isImage }.forEach { note ->
+                                                    put(JSONObject().apply {
+                                                        put("id", note.id)
+                                                        put("title", note.title)
+                                                        put("content", note.textContent)
+                                                        put("createdAtMs", note.createdAtMs)
+                                                    })
+                                                }
+                                            })
+                                        })
+                                    }
+                                })
+                            })
+                        }
+                    })
+                })
+            }
+        })
+
+        root.put("reviews", JSONArray().apply {
+            s.reviews.forEach { r ->
+                put(JSONObject().apply {
+                    put("dateKey", r.dateKey)
+                    put("content", r.content)
+                    put("mood", r.mood)
+                    put("updatedAtMs", r.updatedAtMs)
+                })
+            }
+        })
+
+        root.put("focusSessions", JSONArray().apply {
+            s.focusSessions.forEach { f ->
+                put(JSONObject().apply {
+                    put("id", f.id)
+                    put("dateKey", f.dateKey)
+                    put("mode", f.mode)
+                    put("durationMinutes", f.durationMinutes)
+                    put("label", f.label)
+                    put("completedAtMs", f.completedAtMs)
+                })
+            }
+        })
+
+        return root.toString(2)
+    }
+
+    suspend fun importBackupJson(rawJson: String): BackupValidationReport = withContext(Dispatchers.IO) {
+        val report = HorizonCore.validateBackupJson(rawJson)
+        if (!report.valid) return@withContext report
+
+        runCatching {
+            val root = JSONObject(rawJson)
+            db.clearAllData()
+
+            val countdowns = root.optJSONArray("countdowns") ?: JSONArray()
+            for (i in 0 until countdowns.length()) {
+                val c = countdowns.getJSONObject(i)
+                db.upsertCountdown(
+                    CountdownItem(
+                        id = c.optString("id", UUID.randomUUID().toString()),
+                        title = c.optString("title", "Countdown"),
+                        category = c.optString("category", "General"),
+                        startEpochMs = c.optLong("startEpochMs"),
+                        targetEpochMs = c.optLong("targetEpochMs"),
+                        accentIndex = c.optInt("accentIndex", 0),
+                        isPinnedToWidget = c.optBoolean("isPinnedToWidget", false),
+                        createdAtMs = c.optLong("createdAtMs", System.currentTimeMillis())
+                    )
+                )
+            }
+
+            val subjects = root.optJSONArray("subjects") ?: JSONArray()
+            for (i in 0 until subjects.length()) {
+                val subj = subjects.getJSONObject(i)
+                val sid = subj.optString("id", UUID.randomUUID().toString())
+                db.upsertSubject(
+                    sid,
+                    subj.optString("name", "Subject"),
+                    subj.optInt("accentIndex", 0),
+                    subj.optBoolean("isCompleted", false),
+                    subj.optInt("orderIndex", i)
+                )
+                val chapters = subj.optJSONArray("chapters") ?: JSONArray()
+                for (j in 0 until chapters.length()) {
+                    val ch = chapters.getJSONObject(j)
+                    val cid = ch.optString("id", UUID.randomUUID().toString())
+                    db.upsertChapter(
+                        cid,
+                        sid,
+                        ch.optString("name", "Chapter"),
+                        ch.optBoolean("isCompleted", false),
+                        ch.optInt("orderIndex", j)
+                    )
+                    val topics = ch.optJSONArray("topics") ?: JSONArray()
+                    for (k in 0 until topics.length()) {
+                        val tp = topics.getJSONObject(k)
+                        val tid = tp.optString("id", UUID.randomUUID().toString())
+                        db.upsertTopic(
+                            tid,
+                            cid,
+                            tp.optString("name", "Topic"),
+                            tp.optBoolean("isCompleted", false),
+                            tp.optInt("orderIndex", k)
+                        )
+                        val notes = tp.optJSONArray("notes") ?: JSONArray()
+                        for (m in 0 until notes.length()) {
+                            val n = notes.getJSONObject(m)
+                            db.upsertAttachment(
+                                TopicAttachment(
+                                    id = n.optString("id", UUID.randomUUID().toString()),
+                                    topicId = tid,
+                                    type = "text",
+                                    title = n.optString("title", "Note"),
+                                    textContent = n.optString("content", ""),
+                                    imagePath = "",
+                                    createdAtMs = n.optLong("createdAtMs", System.currentTimeMillis())
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+
+            val reviews = root.optJSONArray("reviews") ?: JSONArray()
+            for (i in 0 until reviews.length()) {
+                val r = reviews.getJSONObject(i)
+                db.upsertReview(
+                    DailyReviewEntry(
+                        dateKey = r.optString("dateKey"),
+                        content = r.optString("content"),
+                        mood = r.optInt("mood", 0),
+                        updatedAtMs = r.optLong("updatedAtMs", System.currentTimeMillis())
+                    )
+                )
+            }
+
+            val sessions = root.optJSONArray("focusSessions") ?: JSONArray()
+            for (i in 0 until sessions.length()) {
+                val f = sessions.getJSONObject(i)
+                db.insertFocusSession(
+                    FocusSessionRecord(
+                        id = f.optString("id", UUID.randomUUID().toString()),
+                        dateKey = f.optString("dateKey"),
+                        mode = f.optInt("mode", 0),
+                        durationMinutes = f.optInt("durationMinutes", 0),
+                        label = f.optString("label", "Focus Session"),
+                        completedAtMs = f.optLong("completedAtMs", System.currentTimeMillis())
+                    )
+                )
+            }
+            reloadAll()
+            refreshWidgets()
+            report
+        }.getOrElse { err ->
+            report.copy(valid = false, error = err.message ?: "Import failed")
+        }
+    }
+
+    fun buildMarkdownSummary(): String {
+        val s = _state.value
+        val summary = computeSyllabusSummary(s.subjects)
+        val totalFocusMin = s.focusSessions.sumOf { it.durationMinutes }
+        val streak = computeStreak(s)
+        return buildString {
+            appendLine("# Horizon Study Summary")
+            appendLine()
+            appendLine("- **Syllabus Progress:** ${summary.percent}% (${summary.topicsDone}/${summary.topicsTotal} topics)")
+            appendLine("- **Total Focus Time:** ${totalFocusMin / 60}h ${totalFocusMin % 60}m")
+            appendLine("- **Current Streak:** ${streak.currentStreak} days (Longest: ${streak.longestStreak})")
+            appendLine("- **Daily Reviews Logged:** ${s.reviews.size}")
+            appendLine()
+            if (s.countdowns.isNotEmpty()) {
+                appendLine("## Countdowns")
+                val now = System.currentTimeMillis()
+                s.countdowns.forEach { c ->
+                    val b = HorizonCore.computeCountdown(c.startEpochMs, c.targetEpochMs, now)
+                    appendLine("- **${c.title}**: ${b.days}d ${b.hours}h ${b.minutes}m left")
+                }
+                appendLine()
+            }
+            if (s.subjects.isNotEmpty()) {
+                appendLine("## Syllabus")
+                s.subjects.forEach { subj ->
+                    val pct = (subj.progressFraction * 100).toInt()
+                    appendLine("- **${subj.name}** — $pct%")
+                }
+            }
+        }
+    }
+
+    fun resetAllData() {
+        scope.launch {
+            db.clearAllData()
+            bitmapCache.evictAll()
+            attachmentsDir.listFiles()?.forEach { runCatching { it.delete() } }
+            prefs.setDefaultWidgetCountdown(null)
+            reloadAll()
+            refreshWidgets()
+        }
+    }
+}
