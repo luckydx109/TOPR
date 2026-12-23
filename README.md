@@ -8,13 +8,13 @@
 
 *Made by **luckyXdevelopers***
 
-[![Download APK](https://img.shields.io/badge/Download%20APK-v1.2.0%20(Release)-1EA372?style=for-the-badge&logo=android&logoColor=white)](https://github.com/luckydx109/TOPR/releases/download/v1.2.0/TOPR-v1.2.0-release.apk)
+[![Download APK](https://img.shields.io/badge/Download%20APK-v1.2.0%20(Release)-1EA372?style=for-the-badge&logo=android&logoColor=white)](https://github.com/luckydx109/TOPR/raw/main/releases/TOPR-v1.2.0-release.apk)
 [![License: MIT / Apache-2.0](https://img.shields.io/badge/License-MIT%20%7C%20Apache--2.0-05553C?style=for-the-badge)](LICENSE-MIT)
 [![Platform](https://img.shields.io/badge/Android-8.0%2B%20(API%2026–35)-0B7A54?style=for-the-badge&logo=android&logoColor=white)](https://github.com/luckydx109/TOPR/releases)
 
 <br/>
 
-**[⬇️ Direct Download — TOPR-v1.2.0-release.apk](https://github.com/luckydx109/TOPR/releases/download/v1.2.0/TOPR-v1.2.0-release.apk)**  
+**[⬇️ Direct Download — TOPR-v1.2.0-release.apk](https://github.com/luckydx109/TOPR/raw/main/releases/TOPR-v1.2.0-release.apk)**  
 *(Fast direct install for Android 8.0+ · `arm64-v8a`, `armeabi-v7a`, `x86_64` · 16 KB page aligned)*
 
 <br/>
