@@ -185,11 +185,34 @@ data class AppSettings(
 )
 
 @Immutable
+data class TaskItem(
+    val id: String,
+    val kind: String, // "task" or "todo"
+    val title: String,
+    val isCompleted: Boolean,
+    val priority: Int = 1, // 0=Low, 1=Normal, 2=High
+    val dueDateKey: String = "", // optional YYYY-MM-DD
+    val createdAtMs: Long
+) {
+    val isTodo: Boolean get() = kind == "todo"
+}
+
+@Immutable
+data class QuickNoteItem(
+    val id: String,
+    val title: String,
+    val content: String,
+    val updatedAtMs: Long
+)
+
+@Immutable
 data class HorizonUiState(
     val countdowns: List<CountdownItem> = emptyList(),
     val subjects: List<SubjectItem> = emptyList(),
     val reviews: List<DailyReviewEntry> = emptyList(),
     val focusSessions: List<FocusSessionRecord> = emptyList(),
+    val tasks: List<TaskItem> = emptyList(),
+    val quickNotes: List<QuickNoteItem> = emptyList(),
     val settings: AppSettings = AppSettings(),
     val timer: TimerSnapshot = TimerSnapshot(),
     val isLoaded: Boolean = false

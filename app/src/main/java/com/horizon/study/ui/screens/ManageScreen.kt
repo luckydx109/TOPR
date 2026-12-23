@@ -74,6 +74,7 @@ import com.horizon.study.ui.components.GlassSegmentedControl
 import com.horizon.study.ui.components.HorizonTimePickerDialog
 import com.horizon.study.ui.theme.LocalGlassPalette
 import com.horizon.study.widget.CountdownWidgetProvider
+import com.horizon.study.widget.TasksWidgetProvider
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
@@ -333,7 +334,7 @@ fun ManageScreen(
 
         // Widget (Fixed Auto / Light / Dark switch bar)
         GlassCard(cornerRadius = 24.dp, padding = PaddingValues(16.dp)) {
-            SectionHeader("WIDGET")
+            SectionHeader("WIDGETS")
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -358,17 +359,33 @@ fun ManageScreen(
                 onSelect = { idx -> repository.updateSettings { it.copy(widgetThemeMode = widgetModes[idx]) } }
             )
             Spacer(Modifier.height(10.dp))
-            GlassPillButton(
-                label = "Add Widget",
-                icon = Icons.Rounded.Widgets,
-                primary = true,
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                onClick = {
-                    if (!CountdownWidgetProvider.requestPinWidget(context)) {
-                        Toast.makeText(context, "Long-press home screen → Widgets → TOPR", Toast.LENGTH_LONG).show()
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                GlassPillButton(
+                    label = "Dates",
+                    icon = Icons.Rounded.Widgets,
+                    primary = true,
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        if (!CountdownWidgetProvider.requestPinWidget(context)) {
+                            Toast.makeText(context, "Long-press home screen → Widgets → TOPR", Toast.LENGTH_LONG).show()
+                        }
                     }
-                }
-            )
+                )
+                GlassPillButton(
+                    label = "Tasks",
+                    icon = Icons.Rounded.Widgets,
+                    primary = false,
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        if (!TasksWidgetProvider.requestPinWidget(context)) {
+                            Toast.makeText(context, "Long-press home screen → Widgets → TOPR Tasks & Notes", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                )
+            }
         }
 
         // Data, Reset Progress, Clear All Permanently & About TOPR
@@ -419,7 +436,7 @@ fun ManageScreen(
                 )
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("TOPR v1.2.0", color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text("TOPR v1.3.0", color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     Text(
                         text = "Made by luckyXdevelopers",
                         color = palette.accentBright.takeIf { palette.isDark } ?: palette.accent,

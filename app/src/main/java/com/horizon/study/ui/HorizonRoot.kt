@@ -13,11 +13,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.FolderCopy
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -41,6 +43,7 @@ import com.horizon.study.ui.screens.FocusScreen
 import com.horizon.study.ui.screens.ManageScreen
 import com.horizon.study.ui.screens.NotesStudioScreen
 import com.horizon.study.ui.screens.SyllabusScreen
+import com.horizon.study.ui.screens.TasksScreen
 import com.horizon.study.ui.theme.HorizonMotion
 import com.horizon.study.ui.theme.HorizonTheme
 
@@ -48,11 +51,12 @@ import com.horizon.study.ui.theme.HorizonTheme
 fun HorizonRoot(
     repository: HorizonRepository,
     initialTab: Int = 0,
+    initialTasksSegment: Int = 0,
     openDailyReviewRequest: Boolean = false,
     onDailyReviewRequestConsumed: () -> Unit = {}
 ) {
     val state by repository.state.collectAsState()
-    var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 3)) }
+    var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 4)) }
     var showDailyReview by remember { mutableStateOf(false) }
     var notesOwnerPair by remember { mutableStateOf<Pair<String, String>?>(null) }
 
@@ -63,7 +67,6 @@ fun HorizonRoot(
         ThemeMode.DARK -> true
     }
 
-    // Update status bar & navigation bar icon contrast live on Dark / Light / System switch
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
@@ -74,6 +77,14 @@ fun HorizonRoot(
         }
     }
 
+    LaunchedEffect(openDailyReviewRequest) {
+        if (openDailyReviewRequest) {
+            notesOwnerPair = null
+            showDailyReview = true
+            onDailyReviewRequestConsumed()
+        }
+    }
+
     val streak = remember(state.reviews, state.focusSessions) {
         repository.computeStreak(state)
     }
@@ -81,6 +92,7 @@ fun HorizonRoot(
     val navItems = remember {
         listOf(
             NavTabItem("Dates", Icons.Rounded.Schedule),
+            NavTabItem("Tasks", Icons.Rounded.CheckCircle),
             NavTabItem("Syllabus", Icons.Rounded.FolderCopy),
             NavTabItem("Focus", Icons.Rounded.Timer),
             NavTabItem("Manage", Icons.Rounded.Tune)
@@ -160,7 +172,15 @@ fun HorizonRoot(
                             bottomPadding = listBottomPad
                         )
 
-                        1 -> SyllabusScreen(
+                        1 -> TasksScreen(
+                            tasks = state.tasks,
+                            quickNotes = state.quickNotes,
+                            initialSegment = initialTasksSegment,
+                            repository = repository,
+                            bottomPadding = listBottomPad
+                        )
+
+                        2 -> SyllabusScreen(
                             subjects = state.subjects,
                             isStorageConnected = !state.settings.storageTreeUri.isNullOrBlank(),
                             repository = repository,
@@ -168,7 +188,7 @@ fun HorizonRoot(
                             onOpenNotesStudio = { id, title -> notesOwnerPair = id to title }
                         )
 
-                        2 -> FocusScreen(
+                        3 -> FocusScreen(
                             timer = state.timer,
                             settings = state.settings,
                             sessions = state.focusSessions,
@@ -199,14 +219,6 @@ fun HorizonRoot(
                     )
                 }
             }
-        }
-    }
-
-    if (openDailyReviewRequest) {
-        androidx.compose.runtime.LaunchedEffect(openDailyReviewRequest) {
-            notesOwnerPair = null
-            showDailyReview = true
-            onDailyReviewRequestConsumed()
         }
     }
 }

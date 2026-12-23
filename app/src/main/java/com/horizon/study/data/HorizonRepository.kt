@@ -13,6 +13,7 @@ import com.horizon.study.core.StreakData
 import com.horizon.study.core.SyllabusProgressSummary
 import com.horizon.study.service.DailyReviewReminderReceiver
 import com.horizon.study.widget.CountdownWidgetProvider
+import com.horizon.study.widget.TasksWidgetProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -59,6 +60,8 @@ class HorizonRepository(private val context: Context) {
         val subjects = db.getFullSyllabus()
         val reviews = db.getAllReviews()
         val sessions = db.getAllFocusSessions()
+        val tasks = db.getAllTasks()
+        val quickNotes = db.getAllQuickNotes()
         val settings = prefs.loadSettings()
         val todayKey = LocalDate.now().toString()
         val todayCount = sessions.count { it.dateKey == todayKey }
@@ -77,6 +80,8 @@ class HorizonRepository(private val context: Context) {
             subjects = subjects,
             reviews = reviews,
             focusSessions = sessions,
+            tasks = tasks,
+            quickNotes = quickNotes,
             settings = normalizedSettings,
             timer = timer,
             isLoaded = true
@@ -90,6 +95,85 @@ class HorizonRepository(private val context: Context) {
 
     private fun refreshWidgets() {
         CountdownWidgetProvider.refreshAll(appContext)
+        TasksWidgetProvider.refreshAll(appContext)
+    }
+
+    // ---- Tasks / To-Do / Quick Notes (mirrored to TOPR/Tasks/ & live widget) ----
+
+    fun addTask(kind: String, title: String, priority: Int = 1, dueDateKey: String = "") {
+        val clean = title.trim()
+        if (clean.isEmpty()) return
+        scope.launch {
+            db.upsertTask(
+                TaskItem(
+                    id = UUID.randomUUID().toString(),
+                    kind = if (kind == "todo") "todo" else "task",
+                    title = clean,
+                    isCompleted = false,
+                    priority = priority.coerceIn(0, 2),
+                    dueDateKey = dueDateKey,
+                    createdAtMs = System.currentTimeMillis()
+                )
+            )
+            reloadAll(triggerMirror = true)
+            TasksWidgetProvider.refreshAll(appContext)
+        }
+    }
+
+    fun updateTask(item: TaskItem) {
+        scope.launch {
+            db.upsertTask(item)
+            reloadAll(triggerMirror = true)
+            TasksWidgetProvider.refreshAll(appContext)
+        }
+    }
+
+    fun toggleTask(id: String) {
+        scope.launch {
+            db.toggleTaskCompleted(id)
+            reloadAll(triggerMirror = true)
+            TasksWidgetProvider.refreshAll(appContext)
+        }
+    }
+
+    fun deleteTask(id: String) {
+        scope.launch {
+            db.deleteTask(id)
+            reloadAll(triggerMirror = true)
+            TasksWidgetProvider.refreshAll(appContext)
+        }
+    }
+
+    fun clearCompletedTasks(kind: String) {
+        scope.launch {
+            db.clearCompletedTasks(if (kind == "todo") "todo" else "task")
+            reloadAll(triggerMirror = true)
+            TasksWidgetProvider.refreshAll(appContext)
+        }
+    }
+
+    fun upsertQuickNote(id: String?, title: String, content: String) {
+        val noteId = id ?: UUID.randomUUID().toString()
+        scope.launch {
+            db.upsertQuickNote(
+                QuickNoteItem(
+                    id = noteId,
+                    title = title.trim(),
+                    content = content,
+                    updatedAtMs = System.currentTimeMillis()
+                )
+            )
+            reloadAll(triggerMirror = true)
+            TasksWidgetProvider.refreshAll(appContext)
+        }
+    }
+
+    fun deleteQuickNote(id: String) {
+        scope.launch {
+            db.deleteQuickNote(id)
+            reloadAll(triggerMirror = true)
+            TasksWidgetProvider.refreshAll(appContext)
+        }
     }
 
     // ---- Connected Mobile Storage (`TOPR/`) Live Mirror ----
@@ -716,6 +800,31 @@ class HorizonRepository(private val context: Context) {
             }
         })
 
+        root.put("tasks", JSONArray().apply {
+            s.tasks.forEach { t ->
+                put(JSONObject().apply {
+                    put("id", t.id)
+                    put("kind", t.kind)
+                    put("title", t.title)
+                    put("isCompleted", t.isCompleted)
+                    put("priority", t.priority)
+                    put("dueDateKey", t.dueDateKey)
+                    put("createdAtMs", t.createdAtMs)
+                })
+            }
+        })
+
+        root.put("quickNotes", JSONArray().apply {
+            s.quickNotes.forEach { n ->
+                put(JSONObject().apply {
+                    put("id", n.id)
+                    put("title", n.title)
+                    put("content", n.content)
+                    put("updatedAtMs", n.updatedAtMs)
+                })
+            }
+        })
+
         return root.toString(2)
     }
 
@@ -824,6 +933,35 @@ class HorizonRepository(private val context: Context) {
                             durationMinutes = f.optInt("durationMinutes", 0),
                             label = f.optString("label", "Focus Session"),
                             completedAtMs = f.optLong("completedAtMs", System.currentTimeMillis())
+                        )
+                    )
+                }
+
+                val tasksArr = root.optJSONArray("tasks") ?: JSONArray()
+                for (i in 0 until tasksArr.length()) {
+                    val t = tasksArr.getJSONObject(i)
+                    db.upsertTask(
+                        TaskItem(
+                            id = t.optString("id", UUID.randomUUID().toString()),
+                            kind = if (t.optString("kind") == "todo") "todo" else "task",
+                            title = t.optString("title", "Task"),
+                            isCompleted = t.optBoolean("isCompleted", false),
+                            priority = t.optInt("priority", 1),
+                            dueDateKey = t.optString("dueDateKey", ""),
+                            createdAtMs = t.optLong("createdAtMs", System.currentTimeMillis())
+                        )
+                    )
+                }
+
+                val quickNotesArr = root.optJSONArray("quickNotes") ?: JSONArray()
+                for (i in 0 until quickNotesArr.length()) {
+                    val n = quickNotesArr.getJSONObject(i)
+                    db.upsertQuickNote(
+                        QuickNoteItem(
+                            id = n.optString("id", UUID.randomUUID().toString()),
+                            title = n.optString("title", ""),
+                            content = n.optString("content", ""),
+                            updatedAtMs = n.optLong("updatedAtMs", System.currentTimeMillis())
                         )
                     )
                 }

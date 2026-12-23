@@ -204,6 +204,31 @@ object ToprStorageManager {
                 }
             }
 
+            // 4b. Tasks / To-Do / Quick Notes mirror
+            val tasksDir = ensureDir(cr, treeUri, rootDocId, "Tasks")
+            if (tasksDir != null) {
+                val tasksArr = JSONArray().apply {
+                    state.tasks.forEach { t ->
+                        put(JSONObject().apply {
+                            put("id", t.id); put("kind", t.kind); put("title", t.title)
+                            put("isCompleted", t.isCompleted); put("priority", t.priority)
+                            put("dueDateKey", t.dueDateKey); put("createdAtMs", t.createdAtMs)
+                        })
+                    }
+                }
+                writeFile(cr, treeUri, tasksDir.docId, "tasks.json", "application/json", tasksArr.toString(2).toByteArray(Charsets.UTF_8))
+
+                val notesArr = JSONArray().apply {
+                    state.quickNotes.forEach { n ->
+                        put(JSONObject().apply {
+                            put("id", n.id); put("title", n.title)
+                            put("content", n.content); put("updatedAtMs", n.updatedAtMs)
+                        })
+                    }
+                }
+                writeFile(cr, treeUri, tasksDir.docId, "quick_notes.json", "application/json", notesArr.toString(2).toByteArray(Charsets.UTF_8))
+            }
+
             // 5. Syllabus section real folder tree mirror (Subject -> Chapter -> Topic -> optional Subtopic)
             val syllabusDir = ensureDir(cr, treeUri, rootDocId, "Syllabus") ?: return@runCatching true
             val desiredSubjectDirs = mutableSetOf<String>()
@@ -394,7 +419,7 @@ object ToprStorageManager {
             val cr = context.contentResolver
             val rootDocId = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull()
                 ?: return@withContext false
-            val managedNames = setOf("Countdowns", "Focus", "DailyReview", "Syllabus", "backup")
+            val managedNames = setOf("Countdowns", "Focus", "DailyReview", "Tasks", "Syllabus", "backup")
             runCatching {
                 listChildren(cr, treeUri, rootDocId).forEach { child ->
                     if (child.name in managedNames) {

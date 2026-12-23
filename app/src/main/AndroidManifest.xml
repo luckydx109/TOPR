@@ -64,6 +64,21 @@
         </receiver>
 
         <receiver
+            android:name=".widget.TasksWidgetProvider"
+            android:exported="true"
+            android:label="@string/tasks_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.horizon.study.ACTION_TASKS_WIDGET_TAB" />
+                <action android:name="com.horizon.study.ACTION_TASKS_WIDGET_TOGGLE" />
+                <action android:name="com.horizon.study.ACTION_TASKS_WIDGET_REFRESH" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/tasks_widget_info" />
+        </receiver>
+
+        <receiver
             android:name=".widget.WidgetBootReceiver"
             android:exported="true">
             <intent-filter>

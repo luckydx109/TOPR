@@ -119,11 +119,37 @@ class HorizonDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, nul
             """.trimIndent()
         )
 
+        db.execSQL(
+            """
+            CREATE TABLE tasks (
+                id TEXT PRIMARY KEY,
+                kind TEXT NOT NULL,
+                title TEXT NOT NULL,
+                is_completed INTEGER NOT NULL DEFAULT 0,
+                priority INTEGER NOT NULL DEFAULT 1,
+                due_date_key TEXT NOT NULL DEFAULT '',
+                created_at_ms INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
+
+        db.execSQL(
+            """
+            CREATE TABLE quick_notes (
+                id TEXT PRIMARY KEY,
+                title TEXT NOT NULL,
+                content TEXT NOT NULL,
+                updated_at_ms INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
+
         db.execSQL("CREATE INDEX idx_chapters_subject ON chapters(subject_id)")
         db.execSQL("CREATE INDEX idx_topics_chapter ON topics(chapter_id)")
         db.execSQL("CREATE INDEX idx_subtopics_topic ON subtopics(topic_id)")
         db.execSQL("CREATE INDEX idx_attachments_topic ON attachments(topic_id)")
         db.execSQL("CREATE INDEX idx_focus_date ON focus_sessions(date_key)")
+        db.execSQL("CREATE INDEX idx_tasks_kind ON tasks(kind)")
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -165,6 +191,32 @@ class HorizonDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, nul
             db.execSQL("DROP TABLE attachments")
             db.execSQL("ALTER TABLE attachments_v2 RENAME TO attachments")
             db.execSQL("CREATE INDEX IF NOT EXISTS idx_attachments_topic ON attachments(topic_id)")
+        }
+        if (oldVersion < 3) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS tasks (
+                    id TEXT PRIMARY KEY,
+                    kind TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    is_completed INTEGER NOT NULL DEFAULT 0,
+                    priority INTEGER NOT NULL DEFAULT 1,
+                    due_date_key TEXT NOT NULL DEFAULT '',
+                    created_at_ms INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS quick_notes (
+                    id TEXT PRIMARY KEY,
+                    title TEXT NOT NULL,
+                    content TEXT NOT NULL,
+                    updated_at_ms INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_tasks_kind ON tasks(kind)")
         }
     }
 
@@ -620,6 +672,106 @@ class HorizonDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, nul
         writableDatabase.insertWithOnConflict("focus_sessions", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
     }
 
+    // ---- Tasks & To-Do ----
+
+    fun getAllTasks(): List<TaskItem> {
+        val list = mutableListOf<TaskItem>()
+        readableDatabase.rawQuery(
+            "SELECT id, kind, title, is_completed, priority, due_date_key, created_at_ms FROM tasks ORDER BY is_completed ASC, priority DESC, created_at_ms DESC",
+            null
+        ).use { c ->
+            while (c.moveToNext()) {
+                list.add(
+                    TaskItem(
+                        id = c.getString(0),
+                        kind = c.getString(1),
+                        title = c.getString(2),
+                        isCompleted = c.getInt(3) == 1,
+                        priority = c.getInt(4),
+                        dueDateKey = c.getString(5),
+                        createdAtMs = c.getLong(6)
+                    )
+                )
+            }
+        }
+        return list
+    }
+
+    fun upsertTask(item: TaskItem) {
+        val cv = ContentValues().apply {
+            put("id", item.id)
+            put("kind", item.kind)
+            put("title", item.title)
+            put("is_completed", if (item.isCompleted) 1 else 0)
+            put("priority", item.priority.coerceIn(0, 2))
+            put("due_date_key", item.dueDateKey)
+            put("created_at_ms", item.createdAtMs)
+        }
+        writableDatabase.insertWithOnConflict("tasks", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    fun toggleTaskCompleted(id: String): Boolean {
+        var next = false
+        readableDatabase.rawQuery("SELECT is_completed FROM tasks WHERE id = ?", arrayOf(id)).use { c ->
+            if (c.moveToFirst()) next = c.getInt(0) == 0
+        }
+        writableDatabase.update(
+            "tasks",
+            ContentValues().apply { put("is_completed", if (next) 1 else 0) },
+            "id = ?",
+            arrayOf(id)
+        )
+        return next
+    }
+
+    fun deleteTask(id: String) {
+        writableDatabase.delete("tasks", "id = ?", arrayOf(id))
+    }
+
+    fun clearCompletedTasks(kind: String) {
+        writableDatabase.delete("tasks", "kind = ? AND is_completed = 1", arrayOf(kind))
+    }
+
+    // ---- Daily Quick Notes ----
+
+    fun getAllQuickNotes(): List<QuickNoteItem> {
+        val list = mutableListOf<QuickNoteItem>()
+        readableDatabase.rawQuery(
+            "SELECT id, title, content, updated_at_ms FROM quick_notes ORDER BY updated_at_ms DESC",
+            null
+        ).use { c ->
+            while (c.moveToNext()) {
+                list.add(
+                    QuickNoteItem(
+                        id = c.getString(0),
+                        title = c.getString(1),
+                        content = c.getString(2),
+                        updatedAtMs = c.getLong(3)
+                    )
+                )
+            }
+        }
+        return list
+    }
+
+    fun upsertQuickNote(note: QuickNoteItem) {
+        if (note.title.isBlank() && note.content.isBlank()) {
+            writableDatabase.delete("quick_notes", "id = ?", arrayOf(note.id))
+            return
+        }
+        val cv = ContentValues().apply {
+            put("id", note.id)
+            put("title", note.title)
+            put("content", note.content)
+            put("updated_at_ms", note.updatedAtMs)
+        }
+        writableDatabase.insertWithOnConflict("quick_notes", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    fun deleteQuickNote(id: String) {
+        writableDatabase.delete("quick_notes", "id = ?", arrayOf(id))
+    }
+
     fun resetSyllabusProgressOnly() {
         val db = writableDatabase
         db.beginTransaction()
@@ -646,6 +798,8 @@ class HorizonDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, nul
             db.delete("countdowns", null, null)
             db.delete("daily_reviews", null, null)
             db.delete("focus_sessions", null, null)
+            db.delete("tasks", null, null)
+            db.delete("quick_notes", null, null)
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
@@ -654,6 +808,6 @@ class HorizonDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, nul
 
     companion object {
         private const val DB_NAME = "horizon.db"
-        private const val DB_VERSION = 2
+        private const val DB_VERSION = 3
     }
 }

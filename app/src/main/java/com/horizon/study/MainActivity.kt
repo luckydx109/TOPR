@@ -17,9 +17,11 @@ import androidx.core.content.ContextCompat
 import com.horizon.study.service.DailyReviewReminderReceiver
 import com.horizon.study.service.FocusTimerService
 import com.horizon.study.ui.HorizonRoot
+import com.horizon.study.widget.TasksWidgetProvider
 
 class MainActivity : ComponentActivity() {
     private var requestedTab by mutableIntStateOf(0)
+    private var requestedTasksSegment by mutableIntStateOf(0)
     private var openReviewSignal by mutableStateOf(false)
 
     private val notifPermissionLauncher = registerForActivityResult(
@@ -37,6 +39,7 @@ class MainActivity : ComponentActivity() {
             HorizonRoot(
                 repository = repo,
                 initialTab = requestedTab,
+                initialTasksSegment = requestedTasksSegment,
                 openDailyReviewRequest = openReviewSignal,
                 onDailyReviewRequestConsumed = { openReviewSignal = false }
             )
@@ -54,7 +57,9 @@ class MainActivity : ComponentActivity() {
             openReviewSignal = true
         }
         val tab = intent.getIntExtra(FocusTimerService.EXTRA_OPEN_TAB, -1)
-        if (tab in 0..3) requestedTab = tab
+        if (tab in 0..4) requestedTab = tab
+        val seg = intent.getIntExtra(TasksWidgetProvider.EXTRA_OPEN_TASKS_SEGMENT, -1)
+        if (seg in 0..2) requestedTasksSegment = seg
     }
 
     private fun requestNotificationPermissionIfNeeded() {

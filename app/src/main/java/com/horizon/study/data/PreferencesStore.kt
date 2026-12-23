@@ -98,8 +98,16 @@ class PreferencesStore(context: Context) {
         prefs.edit()
             .remove("$KEY_WIDGET_PREFIX$appWidgetId")
             .remove("$KEY_WIDGET_THEME_PREFIX$appWidgetId")
+            .remove("$KEY_TASKS_WIDGET_TAB_PREFIX$appWidgetId")
             .apply()
     }
+
+    fun setTasksWidgetTab(appWidgetId: Int, tabIndex: Int) {
+        prefs.edit().putInt("$KEY_TASKS_WIDGET_TAB_PREFIX$appWidgetId", tabIndex.coerceIn(0, 2)).apply()
+    }
+
+    fun getTasksWidgetTab(appWidgetId: Int): Int =
+        prefs.getInt("$KEY_TASKS_WIDGET_TAB_PREFIX$appWidgetId", 0).coerceIn(0, 2)
 
     fun loadTimerSnapshot(): TimerSnapshot {
         return TimerSnapshot(
@@ -157,6 +165,7 @@ class PreferencesStore(context: Context) {
 
         private const val KEY_WIDGET_PREFIX = "widget_cd_"
         private const val KEY_WIDGET_THEME_PREFIX = "widget_th_"
+        private const val KEY_TASKS_WIDGET_TAB_PREFIX = "tasks_widget_tab_"
 
         private const val KEY_TIMER_MODE = "timer_mode"
         private const val KEY_TIMER_PHASE = "timer_phase"

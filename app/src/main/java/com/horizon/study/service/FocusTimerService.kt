@@ -139,7 +139,7 @@ class FocusTimerService : Service() {
     private fun buildOngoingNotification(phase: Int, mode: Int, displayMs: Long): Notification {
         val openIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra(EXTRA_OPEN_TAB, 2)
+            putExtra(EXTRA_OPEN_TAB, 3)
         }
         val pi = PendingIntent.getActivity(
             this, 0, openIntent,
@@ -193,7 +193,7 @@ class FocusTimerService : Service() {
         val body = if (finishedPhase == HorizonCore.PHASE_FOCUS) "Session saved to your daily stats." else "Ready for your next cycle."
         val openIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
-            putExtra(EXTRA_OPEN_TAB, 2)
+            putExtra(EXTRA_OPEN_TAB, 3)
         }
         val pi = PendingIntent.getActivity(
             this, 10, openIntent,

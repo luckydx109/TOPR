@@ -8,13 +8,13 @@
 
 *Made by **luckyXdevelopers***
 
-[![Download APK](https://img.shields.io/badge/Download%20APK-v1.2.0%20(Release)-1EA372?style=for-the-badge&logo=android&logoColor=white)](https://github.com/luckydx109/TOPR/raw/main/releases/TOPR-v1.2.0-release.apk)
+[![Download APK](https://img.shields.io/badge/Download%20APK-v1.3.0%20(Release)-1EA372?style=for-the-badge&logo=android&logoColor=white)](https://github.com/luckydx109/TOPR/raw/main/releases/TOPR-v1.3.0-release.apk)
 [![License: MIT / Apache-2.0](https://img.shields.io/badge/License-MIT%20%7C%20Apache--2.0-05553C?style=for-the-badge)](LICENSE-MIT)
 [![Platform](https://img.shields.io/badge/Android-8.0%2B%20(API%2026–35)-0B7A54?style=for-the-badge&logo=android&logoColor=white)](https://github.com/luckydx109/TOPR/releases)
 
 <br/>
 
-**[⬇️ Direct Download — TOPR-v1.2.0-release.apk](https://github.com/luckydx109/TOPR/raw/main/releases/TOPR-v1.2.0-release.apk)**  
+**[⬇️ Direct Download — TOPR-v1.3.0-release.apk](https://github.com/luckydx109/TOPR/raw/main/releases/TOPR-v1.3.0-release.apk)**  
 *(Fast direct install for Android 8.0+ · `arm64-v8a`, `armeabi-v7a`, `x86_64` · 16 KB page aligned)*
 
 <br/>
@@ -32,7 +32,10 @@
 ## Key Features
 
 - **Precision Countdowns** — Set exact start and target date/time for any milestone. Displays bold remaining **days** above live ticking **HRS : MIN : SEC** with tabular numerals and elapsed progress.
-- **Resizable Home Screen Widget** — Emerald liquid glass widget supporting horizontal and vertical resizing across **compact**, **standard**, and **large** layouts. Powered by Android's native `Chronometer` for smooth second-by-second ticking without battery drain, plus exact Rust rollover alarms.
+- **Unified Tasks · To-Do · Daily Notes Hub** *(New in v1.3.0)* — One clean workspace combining **Tasks** (with priority cycle indicator), **To-Do**, and **Daily Quick Notes** (with silent auto-save). Quick-swap items between `Task ↔ To-Do`, collapse/clear completed items, and stay organized without clutter.
+- **2 Resizable Home Screen Widgets** —
+  - **`TOPR Countdown`** — Compact, standard, and large emerald liquid glass layouts with native `Chronometer` second-by-second ticking and exact Rust rollover alarms.
+  - **`TOPR Tasks & Notes`** *(New in v1.3.0)* — Switch live between **`Tasks | To-Do | Notes`** tabs right on the home screen, **tick/complete items directly without opening the app**, and jump straight to the active tab with **`+`**.
 - **Syllabus Explorer + Optional Subtopics** — Navigate smoothly with breadcrumbs:
   `Subject › Chapter › Topic › Subtopic (optional)`  
   Completion checkboxes roll up automatically across nested levels in Rust.
@@ -43,10 +46,13 @@
   - **Insert Any Image** (`image/*` — PNG, JPG, WEBP, GIF, etc.) with pinch-to-zoom preview
 - **Focus Timer** — Four modes: **Standard Pomodoro**, **Infinite Pomodoro**, **Custom Pomodoro**, and **Stopwatch** (with laps & session logging), running accurately in the background via a foreground notification service.
 - **Calendar Daily Review + 10 PM Reminder** — Anchored at the bottom of **Manage**. Auto-saves silently across **Day · Week · Month · Year** views with focus activity heatmaps, plus an automatic nightly **10:00 PM `"Review your day"`** notification (customizable time & toggle).
-- **Live Mobile Storage Backup (`TOPR/`)** — Connect any real `TOPR/` folder via Android's Storage Access Framework so every folder, note, image, doodle, review, and backup mirrors live:
+- **Live Mobile Storage Backup (`TOPR/`)** — Connect any real `TOPR/` folder via Android's Storage Access Framework so every folder, task, note, image, doodle, review, and backup mirrors live:
   ```text
   TOPR/
   ├── Countdowns/countdowns.json
+  ├── Tasks/
+  │   ├── tasks.json
+  │   └── quick_notes.json
   ├── Focus/sessions.json
   ├── DailyReview/
   │   ├── reviews.json
