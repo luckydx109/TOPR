@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -29,8 +28,11 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Book
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.AlertDialog
@@ -70,7 +72,6 @@ import com.horizon.study.ui.components.GlassCard
 import com.horizon.study.ui.components.GlassPillButton
 import com.horizon.study.ui.components.GlassSegmentedControl
 import com.horizon.study.ui.components.HorizonTimePickerDialog
-import com.horizon.study.ui.theme.HorizonAccents
 import com.horizon.study.ui.theme.LocalGlassPalette
 import com.horizon.study.widget.CountdownWidgetProvider
 import kotlinx.coroutines.launch
@@ -91,7 +92,9 @@ fun ManageScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var showResetConfirm by remember { mutableStateOf(false) }
+    var showResetProgressConfirm by remember { mutableStateOf(false) }
+    var showClearAllConfirm by remember { mutableStateOf(false) }
+    var showRestoreOffer by remember { mutableStateOf(false) }
     var showReminderTimePicker by remember { mutableStateOf(false) }
 
     val syllabusSummary = remember(state.subjects) { repository.computeSyllabusSummary(state.subjects) }
@@ -105,6 +108,20 @@ fun ManageScreen(
     val pinnedCountdown = remember(state.countdowns, state.settings.defaultWidgetCountdownId) {
         state.countdowns.firstOrNull { it.id == state.settings.defaultWidgetCountdownId }
             ?: state.countdowns.firstOrNull { it.isPinnedToWidget }
+    }
+
+    val folderPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                when (repository.connectStorageFolder(uri)) {
+                    "BACKUP_FOUND" -> showRestoreOffer = true
+                    "SYNCED" -> Toast.makeText(context, "TOPR folder connected & synced", Toast.LENGTH_SHORT).show()
+                    else -> Toast.makeText(context, "Folder connected", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
     }
 
     val exportLauncher = rememberLauncherForActivityResult(
@@ -164,7 +181,7 @@ fun ManageScreen(
             modifier = Modifier.padding(horizontal = 4.dp)
         )
 
-        // Compact Snapshot Stats
+        // Snapshot
         GlassCard(cornerRadius = 24.dp, strong = true, padding = PaddingValues(16.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 SnapshotStat("${totalFocusMinutes / 60}h ${totalFocusMinutes % 60}m", "Focused")
@@ -174,44 +191,92 @@ fun ManageScreen(
             }
         }
 
-        // Appearance
+        // Theme (Fixed System / Light / Dark switch bar — no accent color dots)
         GlassCard(cornerRadius = 24.dp, padding = PaddingValues(16.dp)) {
-            SectionHeader("THEME")
+            SectionHeader("APPEARANCE")
             Spacer(Modifier.height(10.dp))
             val themeModes = ThemeMode.entries
             GlassSegmentedControl(
                 options = listOf("System", "Light", "Dark"),
-                selectedIndex = themeModes.indexOf(state.settings.themeMode).coerceAtLeast(2),
+                selectedIndex = themeModes.indexOf(state.settings.themeMode).coerceAtLeast(0),
                 onSelect = { idx -> repository.updateSettings { it.copy(themeMode = themeModes[idx]) } }
             )
-            Spacer(Modifier.height(14.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                HorizonAccents.palette.forEachIndexed { idx, color ->
-                    val selected = idx == state.settings.accentIndex
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .background(color)
-                            .border(
-                                width = if (selected) 2.5.dp else 1.dp,
-                                color = if (selected) palette.textPrimary else Color.White.copy(alpha = 0.35f),
-                                shape = CircleShape
-                            )
-                            .clickable { repository.updateSettings { it.copy(accentIndex = idx) } }
-                    )
-                }
-            }
             Spacer(Modifier.height(12.dp))
             val blurs = BlurIntensity.entries
             GlassSegmentedControl(
                 options = blurs.map { it.label },
-                selectedIndex = blurs.indexOf(state.settings.blurIntensity).coerceAtLeast(1),
+                selectedIndex = blurs.indexOf(state.settings.blurIntensity).coerceAtLeast(0),
                 onSelect = { idx -> repository.updateSettings { it.copy(blurIntensity = blurs[idx]) } }
             )
         }
 
-        // Focus & Reminders
+        // Live Mobile Storage Sync (`TOPR/` folder)
+        val connectedLabel = state.settings.storageFolderLabel
+        val isStorageLinked = !state.settings.storageTreeUri.isNullOrBlank()
+        GlassCard(cornerRadius = 24.dp, padding = PaddingValues(16.dp)) {
+            SectionHeader("TOPR STORAGE BACKUP")
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.FolderOpen, null, tint = palette.accent, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = if (isStorageLinked) "Connected: ${connectedLabel ?: "TOPR"}" else "Not connected",
+                        color = palette.textPrimary,
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "Mirrors Syllabus folders, notes, PNGs & reviews. Uninstall never deletes this folder.",
+                        color = palette.textTertiary,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        lineHeight = 15.sp
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GlassPillButton(
+                    label = if (isStorageLinked) "Change" else "Connect TOPR Folder",
+                    icon = Icons.Rounded.FolderOpen,
+                    primary = !isStorageLinked,
+                    modifier = Modifier.weight(1f),
+                    onClick = { folderPickerLauncher.launch(null) }
+                )
+                if (isStorageLinked) {
+                    GlassPillButton(
+                        label = "Sync",
+                        icon = Icons.Rounded.Sync,
+                        primary = true,
+                        modifier = Modifier.weight(0.75f),
+                        onClick = {
+                            scope.launch {
+                                val ok = repository.syncStorageNow()
+                                Toast.makeText(context, if (ok) "Synced to TOPR folder" else "Sync failed", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    )
+                }
+            }
+            if (isStorageLinked) {
+                Spacer(Modifier.height(8.dp))
+                SettingsActionRow(Icons.Rounded.Download, "Restore from TOPR Folder") {
+                    scope.launch {
+                        val r = repository.restoreFromConnectedStorage()
+                        Toast.makeText(
+                            context,
+                            if (r.valid) "Restored from TOPR folder" else (r.error ?: "No backup found"),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+            }
+        }
+
+        // Focus & Nightly 10 PM Reminder
         GlassCard(cornerRadius = 24.dp, padding = PaddingValues(16.dp)) {
             SectionHeader("FOCUS & REMINDERS")
             Spacer(Modifier.height(10.dp))
@@ -266,7 +331,7 @@ fun ManageScreen(
             }
         }
 
-        // Widget
+        // Widget (Fixed Auto / Light / Dark switch bar)
         GlassCard(cornerRadius = 24.dp, padding = PaddingValues(16.dp)) {
             SectionHeader("WIDGET")
             Spacer(Modifier.height(8.dp))
@@ -278,7 +343,6 @@ fun ManageScreen(
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f)
                 )
-                val widgetModes = ThemeMode.entries
                 Text(
                     text = state.settings.widgetThemeMode.label,
                     color = palette.accentBright.takeIf { palette.isDark } ?: palette.accent,
@@ -290,7 +354,7 @@ fun ManageScreen(
             val widgetModes = ThemeMode.entries
             GlassSegmentedControl(
                 options = listOf("Auto", "Light", "Dark"),
-                selectedIndex = widgetModes.indexOf(state.settings.widgetThemeMode).coerceAtLeast(2),
+                selectedIndex = widgetModes.indexOf(state.settings.widgetThemeMode).coerceAtLeast(0),
                 onSelect = { idx -> repository.updateSettings { it.copy(widgetThemeMode = widgetModes[idx]) } }
             )
             Spacer(Modifier.height(10.dp))
@@ -307,7 +371,7 @@ fun ManageScreen(
             )
         }
 
-        // Backup & About TOPR (Made by luckyXdevelopers)
+        // Data, Reset Progress, Clear All Permanently & About TOPR
         GlassCard(cornerRadius = 24.dp, padding = PaddingValues(16.dp)) {
             SectionHeader("DATA & ABOUT")
             Spacer(Modifier.height(6.dp))
@@ -327,8 +391,12 @@ fun ManageScreen(
                 context.startActivity(Intent.createChooser(send, "Share Summary"))
             }
             HorizontalDivider(color = palette.divider)
-            SettingsActionRow(Icons.Rounded.DeleteForever, "Reset All Data", tint = palette.danger) {
-                showResetConfirm = true
+            SettingsActionRow(Icons.Rounded.Refresh, "Reset Progress (keep syllabus)") {
+                showResetProgressConfirm = true
+            }
+            HorizontalDivider(color = palette.divider)
+            SettingsActionRow(Icons.Rounded.DeleteForever, "Clear All Permanently", tint = palette.danger) {
+                showClearAllConfirm = true
             }
 
             Spacer(Modifier.height(12.dp))
@@ -351,12 +419,7 @@ fun ManageScreen(
                 )
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "TOPR v1.1.0",
-                        color = palette.textPrimary,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Text("TOPR v1.2.0", color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     Text(
                         text = "Made by luckyXdevelopers",
                         color = palette.accentBright.takeIf { palette.isDark } ?: palette.accent,
@@ -364,7 +427,7 @@ fun ManageScreen(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = HorizonCore.engineVersion(),
+                        text = "MIT / Apache-2.0 · ${HorizonCore.engineVersion()}",
                         color = palette.textTertiary,
                         fontSize = 10.5.sp
                     )
@@ -372,7 +435,7 @@ fun ManageScreen(
             }
         }
 
-        // Daily Review anchored cleanly at the very bottom
+        // Daily Review anchored at bottom
         GlassCard(
             cornerRadius = 24.dp,
             strong = true,
@@ -389,7 +452,7 @@ fun ManageScreen(
                         .border(1.dp, palette.accent.copy(alpha = 0.32f), RoundedCornerShape(13.dp)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Rounded.Book, contentDescription = null, tint = palette.accentBright.takeIf { palette.isDark } ?: palette.accent, modifier = Modifier.size(21.dp))
+                    Icon(Icons.Rounded.Book, null, tint = palette.accentBright.takeIf { palette.isDark } ?: palette.accent, modifier = Modifier.size(21.dp))
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
@@ -431,21 +494,74 @@ fun ManageScreen(
         )
     }
 
-    if (showResetConfirm) {
+    if (showRestoreOffer) {
         AlertDialog(
-            onDismissRequest = { showResetConfirm = false },
+            onDismissRequest = { showRestoreOffer = false },
             containerColor = palette.sheetBackground,
-            title = { Text("Reset all data?", color = palette.textPrimary, fontWeight = FontWeight.Bold) },
-            text = { Text("This clears all timers, syllabus, notes, and reviews.", color = palette.textSecondary) },
+            title = { Text("Existing TOPR backup found", color = palette.textPrimary, fontWeight = FontWeight.Bold) },
+            text = { Text("Restore your saved countdowns, syllabus folders, notes, images, and reviews from this folder?", color = palette.textSecondary) },
             confirmButton = {
                 TextButton(onClick = {
-                    repository.resetAllData()
-                    showResetConfirm = false
-                    Toast.makeText(context, "Cleared", Toast.LENGTH_SHORT).show()
-                }) { Text("Reset", color = palette.danger, fontWeight = FontWeight.Bold) }
+                    showRestoreOffer = false
+                    scope.launch {
+                        val r = repository.restoreFromConnectedStorage()
+                        Toast.makeText(context, if (r.valid) "All data restored!" else (r.error ?: "Restore failed"), Toast.LENGTH_SHORT).show()
+                    }
+                }) { Text("Restore", fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
-                TextButton(onClick = { showResetConfirm = false }) { Text("Cancel") }
+                TextButton(onClick = {
+                    showRestoreOffer = false
+                    scope.launch { repository.syncStorageNow() }
+                }) { Text("Sync current") }
+            }
+        )
+    }
+
+    if (showResetProgressConfirm) {
+        AlertDialog(
+            onDismissRequest = { showResetProgressConfirm = false },
+            containerColor = palette.sheetBackground,
+            title = { Text("Reset progress?", color = palette.textPrimary, fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    "Resets all completion checkmarks to 0% in both the app and TOPR storage. Your syllabus folders, notes, doodles, and images remain safe.",
+                    color = palette.textSecondary
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    repository.resetProgressOnly()
+                    showResetProgressConfirm = false
+                    Toast.makeText(context, "Progress reset", Toast.LENGTH_SHORT).show()
+                }) { Text("Reset Progress", fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetProgressConfirm = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showClearAllConfirm) {
+        AlertDialog(
+            onDismissRequest = { showClearAllConfirm = false },
+            containerColor = palette.sheetBackground,
+            title = { Text("Clear all permanently?", color = palette.danger, fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    "This permanently deletes ALL data inside TOPR AND wipes the connected TOPR storage folder. (Normally, uninstalling the app keeps your TOPR folder safe.)",
+                    color = palette.textSecondary
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    repository.clearAllPermanently()
+                    showClearAllConfirm = false
+                    Toast.makeText(context, "Cleared permanently", Toast.LENGTH_SHORT).show()
+                }) { Text("Delete Forever", color = palette.danger, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearAllConfirm = false }) { Text("Cancel") }
             }
         )
     }

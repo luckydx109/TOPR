@@ -1,16 +1,99 @@
+<div align="center">
+
+<img src="assets/logo.png" width="112" alt="TOPR Logo" style="border-radius: 26px;" />
+
 # TOPR
 
-**Made by luckyXdevelopers**
+**Precision Student Productivity · Emerald Liquid Glass UI · Native Rust Core**
 
-A clean, distraction-free, open-source student productivity app for Android — built with a **native Rust core** and an **emerald-forest liquid glass Jetpack Compose UI**.
+*Made by **luckyXdevelopers***
 
-> Built for every student — exams, university finals, projects, contests, or personal goals.
+[![Download APK](https://img.shields.io/badge/Download%20APK-v1.2.0%20(Release)-1EA372?style=for-the-badge&logo=android&logoColor=white)](https://github.com/luckydx109/TOPR/releases/download/v1.2.0/TOPR-v1.2.0-release.apk)
+[![License: MIT / Apache-2.0](https://img.shields.io/badge/License-MIT%20%7C%20Apache--2.0-05553C?style=for-the-badge)](LICENSE-MIT)
+[![Platform](https://img.shields.io/badge/Android-8.0%2B%20(API%2026–35)-0B7A54?style=for-the-badge&logo=android&logoColor=white)](https://github.com/luckydx109/TOPR/releases)
 
-## What's New in v1.1.0
-- **TOPR Rebrand & New Emerald Gradient Theme** — Custom sculpted bow-and-arrow launcher icon, emerald-forest liquid glass backdrop, specular rim highlights, and bolder, sharper typography.
-- **Fixed Resizable Home Screen Widget** — Resolved the Android `RemoteViews` loading error (`setProgressDrawable` replaced with paired dark/light progress bars) so compact, standard, and large live-ticking countdown widgets render cleanly across launchers.
-- **Optional Subtopics & Unified Notes Studio** — Expand any Topic into optional Subtopics (`Subject › Chapter › Topic › Subtopic`). Both Topics and Subtopics share one clean **Notes** button opening a rich editor with **Bold / Italic / Underline / Color / Size / Alignment / Lists / Undo / Redo**, **Doodle Pad** (sketch & save PNG), and **any-image insertion** (`image/*`).
-- **Nightly 10:00 PM Reminder** — Automatic daily **"Review your day"** notification (customizable time & toggle in Manage) opening straight into the auto-saving Daily Review calendar.
+<br/>
+
+**[⬇️ Direct Download — TOPR-v1.2.0-release.apk](https://github.com/luckydx109/TOPR/releases/download/v1.2.0/TOPR-v1.2.0-release.apk)**  
+*(Fast direct install for Android 8.0+ · `arm64-v8a`, `armeabi-v7a`, `x86_64` · 16 KB page aligned)*
+
+<br/>
+
+<img src="assets/preview.png" alt="TOPR App Preview Screens" width="100%" />
+
+</div>
+
+---
+
+## Why TOPR?
+
+**TOPR** is a fast, clutter-free, open-source productivity companion designed for **every student** — school exams, university finals, competitive prep, coding contests, research deadlines, or personal goals. Built with a **native Rust calculation engine** and a silky-smooth **emerald-forest liquid glass Jetpack Compose UI** with zero bouncy animations.
+
+## Key Features
+
+- **Precision Countdowns** — Set exact start and target date/time for any milestone. Displays bold remaining **days** above live ticking **HRS : MIN : SEC** with tabular numerals and elapsed progress.
+- **Resizable Home Screen Widget** — Emerald liquid glass widget supporting horizontal and vertical resizing across **compact**, **standard**, and **large** layouts. Powered by Android's native `Chronometer` for smooth second-by-second ticking without battery drain, plus exact Rust rollover alarms.
+- **Syllabus Explorer + Optional Subtopics** — Navigate smoothly with breadcrumbs:
+  `Subject › Chapter › Topic › Subtopic (optional)`  
+  Completion checkboxes roll up automatically across nested levels in Rust.
+- **Unified Notes Studio** — One clean **`Notes`** button on any Topic or Subtopic opens a rich distraction-free editor featuring:
+  - **Bold, Italic, Underline, Text Color, Font Size, Alignment, Bullet / Numbered / Checklist**
+  - **Undo / Redo** & multi-page notes with silent auto-save (zero `"Save?"` popups)
+  - Built-in **Doodle Pad** (brush colors, size slider, eraser, undo/redo, light/dark dot-grid paper, saves PNG straight into the note)
+  - **Insert Any Image** (`image/*` — PNG, JPG, WEBP, GIF, etc.) with pinch-to-zoom preview
+- **Focus Timer** — Four modes: **Standard Pomodoro**, **Infinite Pomodoro**, **Custom Pomodoro**, and **Stopwatch** (with laps & session logging), running accurately in the background via a foreground notification service.
+- **Calendar Daily Review + 10 PM Reminder** — Anchored at the bottom of **Manage**. Auto-saves silently across **Day · Week · Month · Year** views with focus activity heatmaps, plus an automatic nightly **10:00 PM `"Review your day"`** notification (customizable time & toggle).
+- **Live Mobile Storage Backup (`TOPR/`)** — Connect any real `TOPR/` folder via Android's Storage Access Framework so every folder, note, image, doodle, review, and backup mirrors live:
+  ```text
+  TOPR/
+  ├── Countdowns/countdowns.json
+  ├── Focus/sessions.json
+  ├── DailyReview/
+  │   ├── reviews.json
+  │   └── YYYY-MM-DD.txt
+  ├── Syllabus/<Subject>/<Chapter>/<Topic>/
+  │   ├── notes/ (<note>.txt, <image/doodle>.png)
+  │   └── <OptionalSubtopic>/notes/
+  └── backup/topr_backup.json
+  ```
+  - **App Uninstall / Clear Data:** Never deletes your `TOPR/` folder. Reinstall anytime and tap **Restore from TOPR Folder**.
+  - **Reset Progress:** Resets completion checkmarks to `0%` in both app and `TOPR/` storage while keeping all syllabus folders, notes, and images safe.
+  - **Clear All Permanently:** Wipes both in-app data and all mirrored `TOPR/` storage folders (double confirmation required).
+- **Themes & Smoothness** — Working **System / Light Glass / Dark Liquid Glass** switcher with dynamic status/navigation bar contrast, adjustable frost depth, and GPU-translated ambient glass orbs for smooth 60–120fps scrolling.
+
+---
+
+## Architecture
+
+| Layer | Technology | Responsibility |
+| --- | --- | --- |
+| **Native Core** | **Rust** (`rust_core/` → `libhorizon_core.so`) | Exact countdown math, Pomodoro/Stopwatch state machine, recursive syllabus progress (incl. optional subtopics), civil calendar grid & streaks, backup JSON validation |
+| **UI & OS** | **Kotlin + Jetpack Compose + Material 3** | Liquid glass components, Notes Studio + Doodle Pad, Foreground Service, Resizable AppWidget, SAF Live Folder Mirroring, 10 PM Daily Reminder |
+| **Storage** | **SQLite (WAL) + SAF Mirror** | Offline-first local speed + persistent user-owned `TOPR/` backup folder |
+
+## Building from Source
+
+```bash
+# 1. Run Rust tests & cross-compile native .so libraries
+cargo test --manifest-path rust_core/Cargo.toml
+./scripts/build_rust.sh
+
+# 2. Build the release APK
+gradle :app:assembleRelease
+```
+
+APK output: `app/build/outputs/apk/release/app-release.apk`
 
 ## License
-MIT License — Made by **luckyXdevelopers**.
+
+Dual-licensed under either of:
+- **MIT License** ([LICENSE-MIT](LICENSE-MIT))
+- **Apache License, Version 2.0** ([LICENSE-APACHE](LICENSE-APACHE))
+
+at your option.
+
+---
+
+<div align="center">
+  <sub>Made with precision by <strong>luckyXdevelopers</strong></sub>
+</div>

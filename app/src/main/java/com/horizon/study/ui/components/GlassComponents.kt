@@ -10,7 +10,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -48,6 +47,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -58,8 +58,9 @@ import com.horizon.study.ui.theme.HorizonMotion
 import com.horizon.study.ui.theme.LocalGlassPalette
 
 /**
- * Rich liquid-glass ambient backdrop with emerald-forest glowing orbs
- * blurred via hardware RenderEffect on Android 12+.
+ * GPU-friendly liquid glass ambient backdrop.
+ * Translates pre-shaded blurred orb layers via graphicsLayer (zero per-frame Canvas redraw / blur re-bake)
+ * for silky locked 60-120fps scrolling and tab transitions.
  */
 @Composable
 fun AmbientGlassBackground(
@@ -69,71 +70,88 @@ fun AmbientGlassBackground(
     val palette = LocalGlassPalette.current
     val transition = rememberInfiniteTransition(label = "liquid_drift")
     val drift by transition.animateFloat(
-        initialValue = 0f,
+        initialValue = -1f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 18_000, easing = LinearEasing),
+            animation = tween(durationMillis = 16_000, easing = LinearEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "drift"
     )
 
-    Box(modifier = modifier.fillMaxSize()) {
-        val blurMod = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            Modifier.blur(palette.blurRadiusDp.dp)
+    val bgBrush = remember(palette.bgTop, palette.bgMid, palette.bgBottom) {
+        Brush.linearGradient(
+            colors = listOf(palette.bgTop, palette.bgMid, palette.bgBottom),
+            start = Offset.Zero,
+            end = Offset(900f, 2100f)
+        )
+    }
+
+    val blurMod = remember(palette.blurRadiusDp) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            Modifier.blur((palette.blurRadiusDp * 0.85f).dp)
         } else {
             Modifier
         }
+    }
 
-        Canvas(
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(bgBrush)
+    ) {
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(
-                    Brush.linearGradient(
-                        colors = listOf(palette.bgTop, palette.bgMid, palette.bgBottom),
-                        start = Offset.Zero,
-                        end = Offset(1000f, 2200f)
-                    )
-                )
                 .then(blurMod)
         ) {
-            val w = size.width
-            val h = size.height
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(palette.orbPrimary, Color.Transparent),
-                    center = Offset(w * (0.14f + 0.14f * drift), h * (0.12f + 0.06f * drift)),
-                    radius = w * 0.92f
-                ),
-                radius = w * 0.92f,
-                center = Offset(w * (0.14f + 0.14f * drift), h * (0.12f + 0.06f * drift))
+            Box(
+                modifier = Modifier
+                    .size(420.dp)
+                    .align(Alignment.TopStart)
+                    .graphicsLayer {
+                        translationX = -90f + drift * 42f
+                        translationY = -70f + drift * 28f
+                    }
+                    .background(
+                        Brush.radialGradient(listOf(palette.orbPrimary, Color.Transparent)),
+                        CircleShape
+                    )
             )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(palette.orbSecondary, Color.Transparent),
-                    center = Offset(w * (0.88f - 0.10f * drift), h * (0.34f + 0.09f * drift)),
-                    radius = w * 0.85f
-                ),
-                radius = w * 0.85f,
-                center = Offset(w * (0.88f - 0.10f * drift), h * (0.34f + 0.09f * drift))
+            Box(
+                modifier = Modifier
+                    .size(390.dp)
+                    .align(Alignment.CenterEnd)
+                    .graphicsLayer {
+                        translationX = 110f - drift * 36f
+                        translationY = -40f + drift * 48f
+                    }
+                    .background(
+                        Brush.radialGradient(listOf(palette.orbSecondary, Color.Transparent)),
+                        CircleShape
+                    )
             )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(palette.orbTertiary, Color.Transparent),
-                    center = Offset(w * (0.36f + 0.18f * drift), h * (0.82f - 0.08f * drift)),
-                    radius = w * 0.78f
-                ),
-                radius = w * 0.78f,
-                center = Offset(w * (0.36f + 0.18f * drift), h * (0.82f - 0.08f * drift))
+            Box(
+                modifier = Modifier
+                    .size(380.dp)
+                    .align(Alignment.BottomStart)
+                    .graphicsLayer {
+                        translationX = -30f + drift * 46f
+                        translationY = 120f - drift * 32f
+                    }
+                    .background(
+                        Brush.radialGradient(listOf(palette.orbTertiary, Color.Transparent)),
+                        CircleShape
+                    )
             )
         }
 
-        // Subtle satin refraction veil for crisp legibility over liquid glass
+        // Ultra-subtle satin veil for crisp text readability across both Dark & Light glass
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
-                    if (palette.isDark) Color.Black.copy(alpha = 0.06f)
+                    if (palette.isDark) Color.Black.copy(alpha = 0.05f)
                     else Color.White.copy(alpha = 0.14f)
                 )
         )
@@ -142,10 +160,6 @@ fun AmbientGlassBackground(
     }
 }
 
-/**
- * Multi-layer Apple liquid-glass card with diagonal specular highlight,
- * emerald rim light reflection, and clean crisp contrast.
- */
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
@@ -156,37 +170,41 @@ fun GlassCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val palette = LocalGlassPalette.current
-    val shape: Shape = RoundedCornerShape(cornerRadius)
+    val shape: Shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
     val baseFill = if (strong) palette.surfaceGlassStrong else palette.surfaceGlass
 
-    val specularBorder = BorderStroke(
-        width = 1.1.dp,
-        brush = Brush.linearGradient(
-            colors = listOf(
-                palette.borderHighlight,
-                palette.borderSubtle,
-                palette.borderRimGlow
+    val specularBorder = remember(palette.borderHighlight, palette.borderSubtle, palette.borderRimGlow) {
+        BorderStroke(
+            width = 1.1.dp,
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    palette.borderHighlight,
+                    palette.borderSubtle,
+                    palette.borderRimGlow
+                )
             )
         )
-    )
+    }
 
-    val sheenBrush = Brush.linearGradient(
-        colors = if (palette.isDark) {
-            listOf(
-                Color.White.copy(alpha = 0.11f),
-                Color(0xFF6EE7B7).copy(alpha = 0.04f),
-                Color.Transparent
-            )
-        } else {
-            listOf(
-                Color.White.copy(alpha = 0.65f),
-                Color.White.copy(alpha = 0.18f),
-                Color.Transparent
-            )
-        },
-        start = Offset(0f, 0f),
-        end = Offset(600f, 500f)
-    )
+    val sheenBrush = remember(palette.isDark) {
+        Brush.linearGradient(
+            colors = if (palette.isDark) {
+                listOf(
+                    Color.White.copy(alpha = 0.11f),
+                    Color(0xFF6EE7B7).copy(alpha = 0.04f),
+                    Color.Transparent
+                )
+            } else {
+                listOf(
+                    Color.White.copy(alpha = 0.65f),
+                    Color.White.copy(alpha = 0.18f),
+                    Color.Transparent
+                )
+            },
+            start = Offset(0f, 0f),
+            end = Offset(600f, 500f)
+        )
+    }
 
     val clickMod = if (onClick != null) {
         Modifier.clickable(
@@ -305,8 +323,9 @@ fun GlassSegmentedControl(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalGlassPalette.current
-    val shape = RoundedCornerShape(999.dp)
+    val shape = remember { RoundedCornerShape(999.dp) }
     val outerPadding = 4.dp
+    val safeIndex = selectedIndex.coerceIn(0, (options.size - 1).coerceAtLeast(0))
 
     BoxWithConstraints(
         modifier = modifier
@@ -319,8 +338,8 @@ fun GlassSegmentedControl(
     ) {
         val segmentWidth = maxWidth / options.size.coerceAtLeast(1)
         val indicatorOffset by animateDpAsState(
-            targetValue = segmentWidth * selectedIndex.coerceIn(0, (options.size - 1).coerceAtLeast(0)),
-            animationSpec = HorizonMotion.silky(220),
+            targetValue = segmentWidth * safeIndex,
+            animationSpec = HorizonMotion.silky(210),
             label = "segment_slide"
         )
 
@@ -336,10 +355,10 @@ fun GlassSegmentedControl(
 
         Row(modifier = Modifier.fillMaxSize()) {
             options.forEachIndexed { idx, label ->
-                val selected = idx == selectedIndex
+                val selected = idx == safeIndex
                 val textColor by animateColorAsState(
                     targetValue = if (selected) palette.textPrimary else palette.textSecondary,
-                    animationSpec = HorizonMotion.crisp(160),
+                    animationSpec = HorizonMotion.crisp(150),
                     label = "seg_color"
                 )
                 Box(
@@ -376,7 +395,7 @@ fun GlassProgressBar(
     tint: Color? = null
 ) {
     val palette = LocalGlassPalette.current
-    val fill = (tint ?: palette.accent)
+    val fill = tint ?: palette.accent
     val clamped = progress.coerceIn(0f, 1f)
 
     Box(
@@ -415,7 +434,7 @@ fun GlassBottomBar(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalGlassPalette.current
-    val pillShape = RoundedCornerShape(32.dp)
+    val pillShape = remember { RoundedCornerShape(32.dp) }
 
     Surface(
         modifier = modifier
@@ -423,7 +442,7 @@ fun GlassBottomBar(
             .padding(horizontal = 18.dp, vertical = 10.dp),
         shape = pillShape,
         color = palette.barBackground,
-        shadowElevation = if (palette.isDark) 14.dp else 14.dp,
+        shadowElevation = 14.dp,
         border = BorderStroke(
             1.1.dp,
             Brush.linearGradient(
@@ -440,7 +459,7 @@ fun GlassBottomBar(
             val slotWidth = maxWidth / items.size.coerceAtLeast(1)
             val indicatorOffset by animateDpAsState(
                 targetValue = slotWidth * selectedIndex,
-                animationSpec = HorizonMotion.silky(230),
+                animationSpec = HorizonMotion.silky(220),
                 label = "nav_slide"
             )
 
@@ -463,7 +482,7 @@ fun GlassBottomBar(
                     val selected = idx == selectedIndex
                     val tint by animateColorAsState(
                         targetValue = if (selected) palette.accentBright.takeIf { palette.isDark } ?: palette.accent else palette.textSecondary,
-                        animationSpec = HorizonMotion.crisp(160),
+                        animationSpec = HorizonMotion.crisp(150),
                         label = "nav_tint"
                     )
                     Column(
@@ -513,12 +532,12 @@ fun GlassCheckButton(
     val activeColor = accentColor ?: palette.accent
     val bg by animateColorAsState(
         targetValue = if (checked) activeColor else Color.Transparent,
-        animationSpec = HorizonMotion.crisp(160),
+        animationSpec = HorizonMotion.crisp(150),
         label = "check_bg"
     )
     val border by animateColorAsState(
         targetValue = if (checked) activeColor else palette.textTertiary.copy(alpha = 0.65f),
-        animationSpec = HorizonMotion.crisp(160),
+        animationSpec = HorizonMotion.crisp(150),
         label = "check_border"
     )
 

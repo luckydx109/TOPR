@@ -34,6 +34,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EditNote
@@ -75,6 +76,7 @@ import com.horizon.study.ui.components.GlassProgressBar
 import com.horizon.study.ui.theme.HorizonAccents
 import com.horizon.study.ui.theme.HorizonMotion
 import com.horizon.study.ui.theme.LocalGlassPalette
+import kotlinx.coroutines.launch
 
 private enum class ExplorerDialogMode {
     ADD_SUBJECT, ADD_CHAPTER, ADD_TOPIC, ADD_SUBTOPIC,
@@ -98,11 +100,29 @@ data class NotesStudioTarget(
 @Composable
 fun SyllabusScreen(
     subjects: List<SubjectItem>,
+    isStorageConnected: Boolean,
     repository: HorizonRepository,
     bottomPadding: Dp,
     onOpenNotesStudio: (ownerId: String, ownerTitle: String) -> Unit
 ) {
     val palette = LocalGlassPalette.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val folderPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val res = repository.connectStorageFolder(uri)
+                val msg = when (res) {
+                    "BACKUP_FOUND" -> "Backup found — restore from Manage"
+                    "SYNCED" -> "TOPR folder connected & synced"
+                    else -> "TOPR folder connected"
+                }
+                android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 
     var selectedSubjectId by remember { mutableStateOf<String?>(null) }
     var selectedChapterId by remember { mutableStateOf<String?>(null) }
@@ -187,6 +207,16 @@ fun SyllabusScreen(
                         maxLines = 1
                     )
                 }
+            }
+            if (!isStorageConnected && depth == 0 && !searchOpen) {
+                GlassIconButton(
+                    icon = Icons.Rounded.CreateNewFolder,
+                    contentDescription = "Connect TOPR folder",
+                    size = 38.dp,
+                    tint = palette.accent,
+                    onClick = { folderPicker.launch(null) }
+                )
+                Spacer(Modifier.width(8.dp))
             }
             GlassIconButton(
                 icon = if (searchOpen) Icons.Rounded.Close else Icons.Rounded.Search,

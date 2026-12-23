@@ -35,7 +35,10 @@ class PreferencesStore(context: Context) {
             defaultWidgetCountdownId = prefs.getString(KEY_DEFAULT_WIDGET_COUNTDOWN, null),
             dailyReminderEnabled = prefs.getBoolean(KEY_REMINDER_ENABLED, true),
             dailyReminderHour = prefs.getInt(KEY_REMINDER_HOUR, 22).coerceIn(0, 23),
-            dailyReminderMinute = prefs.getInt(KEY_REMINDER_MINUTE, 0).coerceIn(0, 59)
+            dailyReminderMinute = prefs.getInt(KEY_REMINDER_MINUTE, 0).coerceIn(0, 59),
+            storageTreeUri = prefs.getString(KEY_STORAGE_TREE_URI, null),
+            storageFolderLabel = prefs.getString(KEY_STORAGE_FOLDER_LABEL, null),
+            lastSyncedAtMs = prefs.getLong(KEY_LAST_SYNCED_MS, 0L)
         )
     }
 
@@ -61,6 +64,9 @@ class PreferencesStore(context: Context) {
             .putBoolean(KEY_REMINDER_ENABLED, s.dailyReminderEnabled)
             .putInt(KEY_REMINDER_HOUR, s.dailyReminderHour)
             .putInt(KEY_REMINDER_MINUTE, s.dailyReminderMinute)
+            .putString(KEY_STORAGE_TREE_URI, s.storageTreeUri)
+            .putString(KEY_STORAGE_FOLDER_LABEL, s.storageFolderLabel)
+            .putLong(KEY_LAST_SYNCED_MS, s.lastSyncedAtMs)
             .apply()
     }
 
@@ -145,6 +151,9 @@ class PreferencesStore(context: Context) {
         private const val KEY_REMINDER_ENABLED = "reminder_enabled"
         private const val KEY_REMINDER_HOUR = "reminder_hour"
         private const val KEY_REMINDER_MINUTE = "reminder_minute"
+        private const val KEY_STORAGE_TREE_URI = "storage_tree_uri"
+        private const val KEY_STORAGE_FOLDER_LABEL = "storage_folder_label"
+        private const val KEY_LAST_SYNCED_MS = "last_synced_ms"
 
         private const val KEY_WIDGET_PREFIX = "widget_cd_"
         private const val KEY_WIDGET_THEME_PREFIX = "widget_th_"

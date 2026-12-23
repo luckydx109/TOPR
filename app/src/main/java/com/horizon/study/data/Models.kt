@@ -178,7 +178,10 @@ data class AppSettings(
     val defaultWidgetCountdownId: String? = null,
     val dailyReminderEnabled: Boolean = true,
     val dailyReminderHour: Int = 22,
-    val dailyReminderMinute: Int = 0
+    val dailyReminderMinute: Int = 0,
+    val storageTreeUri: String? = null,
+    val storageFolderLabel: String? = null,
+    val lastSyncedAtMs: Long = 0L
 )
 
 @Immutable

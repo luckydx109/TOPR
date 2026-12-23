@@ -1,6 +1,7 @@
 package com.horizon.study.data
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -14,7 +15,9 @@ import com.horizon.study.service.DailyReviewReminderReceiver
 import com.horizon.study.widget.CountdownWidgetProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,6 +36,7 @@ class HorizonRepository(private val context: Context) {
     private val db = HorizonDatabase(appContext)
     val prefs = PreferencesStore(appContext)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var mirrorJob: Job? = null
 
     private val attachmentsDir: File by lazy {
         File(appContext.filesDir, "attachments").apply { if (!exists()) mkdirs() }
@@ -50,7 +54,7 @@ class HorizonRepository(private val context: Context) {
         }
     }
 
-    fun reloadAll() {
+    fun reloadAll(triggerMirror: Boolean = false) {
         val countdowns = db.getAllCountdowns()
         val subjects = db.getFullSyllabus()
         val reviews = db.getAllReviews()
@@ -68,7 +72,7 @@ class HorizonRepository(private val context: Context) {
             settings.copy(defaultWidgetCountdownId = validDefaultId).also { prefs.saveSettings(it) }
         } else settings
 
-        _state.value = HorizonUiState(
+        val nextState = HorizonUiState(
             countdowns = countdowns,
             subjects = subjects,
             reviews = reviews,
@@ -77,10 +81,94 @@ class HorizonRepository(private val context: Context) {
             timer = timer,
             isLoaded = true
         )
+        _state.value = nextState
+
+        if (triggerMirror) {
+            scheduleStorageMirror(nextState)
+        }
     }
 
     private fun refreshWidgets() {
         CountdownWidgetProvider.refreshAll(appContext)
+    }
+
+    // ---- Connected Mobile Storage (`TOPR/`) Live Mirror ----
+
+    private fun scheduleStorageMirror(snapshot: HorizonUiState = _state.value) {
+        val rawUri = snapshot.settings.storageTreeUri ?: return
+        mirrorJob?.cancel()
+        mirrorJob = scope.launch {
+            delay(450L)
+            val treeUri = runCatching { Uri.parse(rawUri) }.getOrNull() ?: return@launch
+            val json = buildBackupJson(snapshot)
+            val ok = ToprStorageManager.syncFullMirror(appContext, treeUri, snapshot, json)
+            if (ok) {
+                val ts = System.currentTimeMillis()
+                val updated = _state.value.settings.copy(lastSyncedAtMs = ts)
+                prefs.saveSettings(updated)
+                _state.update { it.copy(settings = updated) }
+            }
+        }
+    }
+
+    suspend fun connectStorageFolder(treeUri: Uri): String = withContext(Dispatchers.IO) {
+        val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        runCatching { appContext.contentResolver.takePersistableUriPermission(treeUri, flags) }
+
+        val label = ToprStorageManager.extractFolderLabel(treeUri)
+        val updated = _state.value.settings.copy(
+            storageTreeUri = treeUri.toString(),
+            storageFolderLabel = label
+        )
+        prefs.saveSettings(updated)
+        _state.update { it.copy(settings = updated) }
+
+        // If an existing TOPR backup lives in that folder, inform caller so UI can offer 1-tap restore!
+        val existingBackup = ToprStorageManager.readBackupJsonFromTree(appContext, treeUri)
+        if (existingBackup != null) {
+            return@withContext "BACKUP_FOUND"
+        }
+
+        // Otherwise mirror current app contents into TOPR/ immediately.
+        val ok = ToprStorageManager.syncFullMirror(
+            appContext, treeUri, _state.value, buildBackupJson(_state.value)
+        )
+        if (ok) {
+            val ts = System.currentTimeMillis()
+            val synced = _state.value.settings.copy(lastSyncedAtMs = ts)
+            prefs.saveSettings(synced)
+            _state.update { it.copy(settings = synced) }
+        }
+        if (ok) "SYNCED" else "FAILED"
+    }
+
+    suspend fun syncStorageNow(): Boolean = withContext(Dispatchers.IO) {
+        val rawUri = _state.value.settings.storageTreeUri ?: return@withContext false
+        val treeUri = runCatching { Uri.parse(rawUri) }.getOrNull() ?: return@withContext false
+        val snap = _state.value
+        val ok = ToprStorageManager.syncFullMirror(appContext, treeUri, snap, buildBackupJson(snap))
+        if (ok) {
+            val ts = System.currentTimeMillis()
+            val synced = _state.value.settings.copy(lastSyncedAtMs = ts)
+            prefs.saveSettings(synced)
+            _state.update { it.copy(settings = synced) }
+        }
+        ok
+    }
+
+    suspend fun restoreFromConnectedStorage(): BackupValidationReport = withContext(Dispatchers.IO) {
+        val rawUri = _state.value.settings.storageTreeUri
+            ?: return@withContext BackupValidationReport(false, 0, 0, 0, 0, 0, "No TOPR folder connected")
+        val treeUri = Uri.parse(rawUri)
+        val rawJson = ToprStorageManager.readBackupJsonFromTree(appContext, treeUri)
+            ?: return@withContext BackupValidationReport(false, 0, 0, 0, 0, 0, "No backup found in TOPR/backup")
+        val report = importBackupJson(rawJson, syncAfter = false)
+        if (report.valid) {
+            ToprStorageManager.restoreImagesFromTree(appContext, treeUri, db, attachmentsDir)
+            reloadAll(triggerMirror = false)
+            refreshWidgets()
+        }
+        report
     }
 
     // ---- Countdowns ----
@@ -95,7 +183,7 @@ class HorizonRepository(private val context: Context) {
             if (finalItem.isPinnedToWidget) {
                 prefs.setDefaultWidgetCountdown(finalItem.id)
             }
-            reloadAll()
+            reloadAll(triggerMirror = true)
             refreshWidgets()
         }
     }
@@ -104,7 +192,7 @@ class HorizonRepository(private val context: Context) {
         scope.launch {
             db.pinCountdown(id)
             prefs.setDefaultWidgetCountdown(id)
-            reloadAll()
+            reloadAll(triggerMirror = true)
             refreshWidgets()
         }
     }
@@ -117,12 +205,12 @@ class HorizonRepository(private val context: Context) {
                 prefs.setDefaultWidgetCountdown(fallback)
                 if (fallback != null) db.pinCountdown(fallback)
             }
-            reloadAll()
+            reloadAll(triggerMirror = true)
             refreshWidgets()
         }
     }
 
-    // ---- Syllabus (Subject -> Chapter -> Topic -> Optional Subtopic) ----
+    // ---- Syllabus (mirrored live to TOPR/Syllabus/) ----
 
     fun addSubject(name: String, accentIndex: Int = 0) {
         val clean = name.trim()
@@ -130,7 +218,7 @@ class HorizonRepository(private val context: Context) {
         scope.launch {
             val nextOrder = (_state.value.subjects.maxOfOrNull { it.orderIndex } ?: -1) + 1
             db.upsertSubject(UUID.randomUUID().toString(), clean, accentIndex, false, nextOrder)
-            reloadAll()
+            reloadAll(triggerMirror = true)
         }
     }
 
@@ -139,14 +227,14 @@ class HorizonRepository(private val context: Context) {
         if (clean.isEmpty()) return
         scope.launch {
             db.renameSubject(id, clean)
-            reloadAll()
+            reloadAll(triggerMirror = true)
         }
     }
 
     fun toggleSubjectComplete(id: String, completed: Boolean) {
         scope.launch {
             db.setSubjectCompletedCascade(id, completed)
-            reloadAll()
+            reloadAll(triggerMirror = true)
         }
     }
 
@@ -154,7 +242,7 @@ class HorizonRepository(private val context: Context) {
         scope.launch {
             db.deleteSubject(id)
             pruneOrphanImages()
-            reloadAll()
+            reloadAll(triggerMirror = true)
         }
     }
 
@@ -165,7 +253,7 @@ class HorizonRepository(private val context: Context) {
             val existing = _state.value.subjects.firstOrNull { it.id == subjectId }?.chapters.orEmpty()
             val nextOrder = (existing.maxOfOrNull { it.orderIndex } ?: -1) + 1
             db.upsertChapter(UUID.randomUUID().toString(), subjectId, clean, false, nextOrder)
-            reloadAll()
+            reloadAll(triggerMirror = true)
         }
     }
 
@@ -174,14 +262,14 @@ class HorizonRepository(private val context: Context) {
         if (clean.isEmpty()) return
         scope.launch {
             db.renameChapter(id, clean)
-            reloadAll()
+            reloadAll(triggerMirror = true)
         }
     }
 
     fun toggleChapterComplete(id: String, completed: Boolean) {
         scope.launch {
             db.setChapterCompletedCascade(id, completed)
-            reloadAll()
+            reloadAll(triggerMirror = true)
         }
     }
 
@@ -189,7 +277,7 @@ class HorizonRepository(private val context: Context) {
         scope.launch {
             db.deleteChapter(id)
             pruneOrphanImages()
-            reloadAll()
+            reloadAll(triggerMirror = true)
         }
     }
 
@@ -203,7 +291,7 @@ class HorizonRepository(private val context: Context) {
                 ?.topics.orEmpty()
             val nextOrder = (existing.maxOfOrNull { it.orderIndex } ?: -1) + 1
             db.upsertTopic(UUID.randomUUID().toString(), chapterId, clean, false, nextOrder)
-            reloadAll()
+            reloadAll(triggerMirror = true)
         }
     }
 
@@ -212,14 +300,14 @@ class HorizonRepository(private val context: Context) {
         if (clean.isEmpty()) return
         scope.launch {
             db.renameTopic(id, clean)
-            reloadAll()
+            reloadAll(triggerMirror = true)
         }
     }
 
     fun toggleTopicComplete(id: String, completed: Boolean) {
         scope.launch {
             db.setTopicCompletedCascade(id, completed)
-            reloadAll()
+            reloadAll(triggerMirror = true)
         }
     }
 
@@ -227,7 +315,7 @@ class HorizonRepository(private val context: Context) {
         scope.launch {
             db.deleteTopic(id)
             pruneOrphanImages()
-            reloadAll()
+            reloadAll(triggerMirror = true)
         }
     }
 
@@ -242,7 +330,7 @@ class HorizonRepository(private val context: Context) {
                 ?.subtopics.orEmpty()
             val nextOrder = (existing.maxOfOrNull { it.orderIndex } ?: -1) + 1
             db.upsertSubtopic(UUID.randomUUID().toString(), topicId, clean, false, nextOrder)
-            reloadAll()
+            reloadAll(triggerMirror = true)
         }
     }
 
@@ -251,14 +339,14 @@ class HorizonRepository(private val context: Context) {
         if (clean.isEmpty()) return
         scope.launch {
             db.renameSubtopic(id, clean)
-            reloadAll()
+            reloadAll(triggerMirror = true)
         }
     }
 
     fun toggleSubtopicComplete(id: String, completed: Boolean) {
         scope.launch {
             db.setSubtopicCompleted(id, completed)
-            reloadAll()
+            reloadAll(triggerMirror = true)
         }
     }
 
@@ -266,26 +354,25 @@ class HorizonRepository(private val context: Context) {
         scope.launch {
             db.deleteSubtopic(id)
             pruneOrphanImages()
-            reloadAll()
+            reloadAll(triggerMirror = true)
         }
     }
 
-    // ---- Notes Studio Attachments (Works on Topic OR Subtopic!) ----
+    // ---- Notes Studio Attachments ----
 
     fun upsertTextAttachment(ownerId: String, title: String, content: String, existingId: String? = null) {
-        val cleanContent = content
         val cleanTitle = title.trim().ifEmpty { "Note" }
         val isEmptyRich = runCatching {
-            if (cleanContent.trimStart().startsWith("{")) {
-                JSONObject(cleanContent).optString("text").isBlank()
-            } else cleanContent.isBlank()
-        }.getOrDefault(cleanContent.isBlank())
+            if (content.trimStart().startsWith("{")) {
+                JSONObject(content).optString("text").isBlank()
+            } else content.isBlank()
+        }.getOrDefault(content.isBlank())
 
         if (isEmptyRich && title.trim().isEmpty()) {
             if (existingId != null) {
                 scope.launch {
                     db.deleteAttachment(existingId)
-                    reloadAll()
+                    reloadAll(triggerMirror = true)
                 }
             }
             return
@@ -298,12 +385,12 @@ class HorizonRepository(private val context: Context) {
                     topicId = ownerId,
                     type = "text",
                     title = cleanTitle,
-                    textContent = cleanContent,
+                    textContent = content,
                     imagePath = "",
                     createdAtMs = System.currentTimeMillis()
                 )
             )
-            reloadAll()
+            reloadAll(triggerMirror = true)
         }
     }
 
@@ -344,7 +431,7 @@ class HorizonRepository(private val context: Context) {
                         createdAtMs = System.currentTimeMillis()
                     )
                 )
-                reloadAll()
+                reloadAll(triggerMirror = true)
             }
         }
     }
@@ -368,7 +455,7 @@ class HorizonRepository(private val context: Context) {
                         createdAtMs = System.currentTimeMillis()
                     )
                 )
-                reloadAll()
+                reloadAll(triggerMirror = true)
             }
         }
     }
@@ -380,7 +467,7 @@ class HorizonRepository(private val context: Context) {
                 bitmapCache.evictAll()
                 runCatching { File(attachment.imagePath).delete() }
             }
-            reloadAll()
+            reloadAll(triggerMirror = true)
         }
     }
 
@@ -427,6 +514,7 @@ class HorizonRepository(private val context: Context) {
         }
         scope.launch {
             db.upsertReview(entry)
+            scheduleStorageMirror(_state.value)
         }
     }
 
@@ -449,7 +537,7 @@ class HorizonRepository(private val context: Context) {
         )
         scope.launch {
             db.insertFocusSession(record)
-            reloadAll()
+            reloadAll(triggerMirror = true)
         }
     }
 
@@ -463,7 +551,7 @@ class HorizonRepository(private val context: Context) {
         DailyReviewReminderReceiver.scheduleNext(appContext)
     }
 
-    // ---- Rust-powered Aggregations ----
+    // ---- Rust Aggregations ----
 
     fun computeSyllabusSummary(subjects: List<SubjectItem>): SyllabusProgressSummary {
         val json = JSONArray().apply {
@@ -522,8 +610,7 @@ class HorizonRepository(private val context: Context) {
 
     // ---- Backup & Export ----
 
-    fun buildBackupJson(): String {
-        val s = _state.value
+    fun buildBackupJson(s: HorizonUiState = _state.value): String {
         val root = JSONObject()
         root.put("schemaVersion", 2)
         root.put("exportedAtMs", System.currentTimeMillis())
@@ -632,73 +719,54 @@ class HorizonRepository(private val context: Context) {
         return root.toString(2)
     }
 
-    suspend fun importBackupJson(rawJson: String): BackupValidationReport = withContext(Dispatchers.IO) {
-        val report = HorizonCore.validateBackupJson(rawJson)
-        if (!report.valid) return@withContext report
+    suspend fun importBackupJson(rawJson: String, syncAfter: Boolean = true): BackupValidationReport =
+        withContext(Dispatchers.IO) {
+            val report = HorizonCore.validateBackupJson(rawJson)
+            if (!report.valid) return@withContext report
 
-        runCatching {
-            val root = JSONObject(rawJson)
-            db.clearAllData()
+            runCatching {
+                val root = JSONObject(rawJson)
+                db.clearAllData()
 
-            val countdowns = root.optJSONArray("countdowns") ?: JSONArray()
-            for (i in 0 until countdowns.length()) {
-                val c = countdowns.getJSONObject(i)
-                db.upsertCountdown(
-                    CountdownItem(
-                        id = c.optString("id", UUID.randomUUID().toString()),
-                        title = c.optString("title", "Countdown"),
-                        category = c.optString("category", "General"),
-                        startEpochMs = c.optLong("startEpochMs"),
-                        targetEpochMs = c.optLong("targetEpochMs"),
-                        accentIndex = c.optInt("accentIndex", 0),
-                        isPinnedToWidget = c.optBoolean("isPinnedToWidget", false),
-                        createdAtMs = c.optLong("createdAtMs", System.currentTimeMillis())
+                val countdowns = root.optJSONArray("countdowns") ?: JSONArray()
+                for (i in 0 until countdowns.length()) {
+                    val c = countdowns.getJSONObject(i)
+                    db.upsertCountdown(
+                        CountdownItem(
+                            id = c.optString("id", UUID.randomUUID().toString()),
+                            title = c.optString("title", "Countdown"),
+                            category = c.optString("category", "General"),
+                            startEpochMs = c.optLong("startEpochMs"),
+                            targetEpochMs = c.optLong("targetEpochMs"),
+                            accentIndex = c.optInt("accentIndex", 0),
+                            isPinnedToWidget = c.optBoolean("isPinnedToWidget", false),
+                            createdAtMs = c.optLong("createdAtMs", System.currentTimeMillis())
+                        )
                     )
-                )
-            }
+                }
 
-            val subjects = root.optJSONArray("subjects") ?: JSONArray()
-            for (i in 0 until subjects.length()) {
-                val subj = subjects.getJSONObject(i)
-                val sid = subj.optString("id", UUID.randomUUID().toString())
-                db.upsertSubject(sid, subj.optString("name", "Subject"), subj.optInt("accentIndex", 0), subj.optBoolean("isCompleted", false), subj.optInt("orderIndex", i))
-                val chapters = subj.optJSONArray("chapters") ?: JSONArray()
-                for (j in 0 until chapters.length()) {
-                    val ch = chapters.getJSONObject(j)
-                    val cid = ch.optString("id", UUID.randomUUID().toString())
-                    db.upsertChapter(cid, sid, ch.optString("name", "Chapter"), ch.optBoolean("isCompleted", false), ch.optInt("orderIndex", j))
-                    val topics = ch.optJSONArray("topics") ?: JSONArray()
-                    for (k in 0 until topics.length()) {
-                        val tp = topics.getJSONObject(k)
-                        val tid = tp.optString("id", UUID.randomUUID().toString())
-                        db.upsertTopic(tid, cid, tp.optString("name", "Topic"), tp.optBoolean("isCompleted", false), tp.optInt("orderIndex", k))
-                        val notes = tp.optJSONArray("notes") ?: JSONArray()
-                        for (m in 0 until notes.length()) {
-                            val n = notes.getJSONObject(m)
-                            db.upsertAttachment(
-                                TopicAttachment(
-                                    id = n.optString("id", UUID.randomUUID().toString()),
-                                    topicId = tid,
-                                    type = "text",
-                                    title = n.optString("title", "Note"),
-                                    textContent = n.optString("content", ""),
-                                    imagePath = "",
-                                    createdAtMs = n.optLong("createdAtMs", System.currentTimeMillis())
-                                )
-                            )
-                        }
-                        val subtopics = tp.optJSONArray("subtopics") ?: JSONArray()
-                        for (p in 0 until subtopics.length()) {
-                            val st = subtopics.getJSONObject(p)
-                            val stId = st.optString("id", UUID.randomUUID().toString())
-                            db.upsertSubtopic(stId, tid, st.optString("name", "Subtopic"), st.optBoolean("isCompleted", false), st.optInt("orderIndex", p))
-                            val stNotes = st.optJSONArray("notes") ?: JSONArray()
-                            for (q in 0 until stNotes.length()) {
-                                val n = stNotes.getJSONObject(q)
+                val subjects = root.optJSONArray("subjects") ?: JSONArray()
+                for (i in 0 until subjects.length()) {
+                    val subj = subjects.getJSONObject(i)
+                    val sid = subj.optString("id", UUID.randomUUID().toString())
+                    db.upsertSubject(sid, subj.optString("name", "Subject"), subj.optInt("accentIndex", 0), subj.optBoolean("isCompleted", false), subj.optInt("orderIndex", i))
+                    val chapters = subj.optJSONArray("chapters") ?: JSONArray()
+                    for (j in 0 until chapters.length()) {
+                        val ch = chapters.getJSONObject(j)
+                        val cid = ch.optString("id", UUID.randomUUID().toString())
+                        db.upsertChapter(cid, sid, ch.optString("name", "Chapter"), ch.optBoolean("isCompleted", false), ch.optInt("orderIndex", j))
+                        val topics = ch.optJSONArray("topics") ?: JSONArray()
+                        for (k in 0 until topics.length()) {
+                            val tp = topics.getJSONObject(k)
+                            val tid = tp.optString("id", UUID.randomUUID().toString())
+                            db.upsertTopic(tid, cid, tp.optString("name", "Topic"), tp.optBoolean("isCompleted", false), tp.optInt("orderIndex", k))
+                            val notes = tp.optJSONArray("notes") ?: JSONArray()
+                            for (m in 0 until notes.length()) {
+                                val n = notes.getJSONObject(m)
                                 db.upsertAttachment(
                                     TopicAttachment(
                                         id = n.optString("id", UUID.randomUUID().toString()),
-                                        topicId = stId,
+                                        topicId = tid,
                                         type = "text",
                                         title = n.optString("title", "Note"),
                                         textContent = n.optString("content", ""),
@@ -707,45 +775,65 @@ class HorizonRepository(private val context: Context) {
                                     )
                                 )
                             }
+                            val subtopics = tp.optJSONArray("subtopics") ?: JSONArray()
+                            for (p in 0 until subtopics.length()) {
+                                val st = subtopics.getJSONObject(p)
+                                val stId = st.optString("id", UUID.randomUUID().toString())
+                                db.upsertSubtopic(stId, tid, st.optString("name", "Subtopic"), st.optBoolean("isCompleted", false), st.optInt("orderIndex", p))
+                                val stNotes = st.optJSONArray("notes") ?: JSONArray()
+                                for (q in 0 until stNotes.length()) {
+                                    val n = stNotes.getJSONObject(q)
+                                    db.upsertAttachment(
+                                        TopicAttachment(
+                                            id = n.optString("id", UUID.randomUUID().toString()),
+                                            topicId = stId,
+                                            type = "text",
+                                            title = n.optString("title", "Note"),
+                                            textContent = n.optString("content", ""),
+                                            imagePath = "",
+                                            createdAtMs = n.optLong("createdAtMs", System.currentTimeMillis())
+                                        )
+                                    )
+                                }
+                            }
                         }
                     }
                 }
-            }
 
-            val reviews = root.optJSONArray("reviews") ?: JSONArray()
-            for (i in 0 until reviews.length()) {
-                val r = reviews.getJSONObject(i)
-                db.upsertReview(
-                    DailyReviewEntry(
-                        dateKey = r.optString("dateKey"),
-                        content = r.optString("content"),
-                        mood = r.optInt("mood", 0),
-                        updatedAtMs = r.optLong("updatedAtMs", System.currentTimeMillis())
+                val reviews = root.optJSONArray("reviews") ?: JSONArray()
+                for (i in 0 until reviews.length()) {
+                    val r = reviews.getJSONObject(i)
+                    db.upsertReview(
+                        DailyReviewEntry(
+                            dateKey = r.optString("dateKey"),
+                            content = r.optString("content"),
+                            mood = r.optInt("mood", 0),
+                            updatedAtMs = r.optLong("updatedAtMs", System.currentTimeMillis())
+                        )
                     )
-                )
-            }
+                }
 
-            val sessions = root.optJSONArray("focusSessions") ?: JSONArray()
-            for (i in 0 until sessions.length()) {
-                val f = sessions.getJSONObject(i)
-                db.insertFocusSession(
-                    FocusSessionRecord(
-                        id = f.optString("id", UUID.randomUUID().toString()),
-                        dateKey = f.optString("dateKey"),
-                        mode = f.optInt("mode", 0),
-                        durationMinutes = f.optInt("durationMinutes", 0),
-                        label = f.optString("label", "Focus Session"),
-                        completedAtMs = f.optLong("completedAtMs", System.currentTimeMillis())
+                val sessions = root.optJSONArray("focusSessions") ?: JSONArray()
+                for (i in 0 until sessions.length()) {
+                    val f = sessions.getJSONObject(i)
+                    db.insertFocusSession(
+                        FocusSessionRecord(
+                            id = f.optString("id", UUID.randomUUID().toString()),
+                            dateKey = f.optString("dateKey"),
+                            mode = f.optInt("mode", 0),
+                            durationMinutes = f.optInt("durationMinutes", 0),
+                            label = f.optString("label", "Focus Session"),
+                            completedAtMs = f.optLong("completedAtMs", System.currentTimeMillis())
+                        )
                     )
-                )
+                }
+                reloadAll(triggerMirror = syncAfter)
+                refreshWidgets()
+                report
+            }.getOrElse { err ->
+                report.copy(valid = false, error = err.message ?: "Import failed")
             }
-            reloadAll()
-            refreshWidgets()
-            report
-        }.getOrElse { err ->
-            report.copy(valid = false, error = err.message ?: "Import failed")
         }
-    }
 
     fun buildMarkdownSummary(): String {
         val s = _state.value
@@ -764,13 +852,35 @@ class HorizonRepository(private val context: Context) {
         }
     }
 
-    fun resetAllData() {
+    /**
+     * Resets syllabus completion checkmarks in BOTH the app AND the connected TOPR/ storage backup,
+     * while preserving every Subject, Chapter, Topic, Subtopic, note, image, and doodle!
+     */
+    fun resetProgressOnly() {
         scope.launch {
+            db.resetSyllabusProgressOnly()
+            reloadAll(triggerMirror = true)
+        }
+    }
+
+    /**
+     * Permanently deletes everything inside the app AND wipes all mirrored TOPR/ storage folders.
+     * Note: normal app uninstall NEVER touches the user-owned TOPR/ storage folder.
+     */
+    fun clearAllPermanently() {
+        scope.launch {
+            mirrorJob?.cancel()
+            val rawUri = _state.value.settings.storageTreeUri
+            if (!rawUri.isNullOrBlank()) {
+                runCatching { Uri.parse(rawUri) }.getOrNull()?.let { uri ->
+                    ToprStorageManager.wipeAllStorageSections(appContext, uri)
+                }
+            }
             db.clearAllData()
             bitmapCache.evictAll()
             attachmentsDir.listFiles()?.forEach { runCatching { it.delete() } }
             prefs.setDefaultWidgetCountdown(null)
-            reloadAll()
+            reloadAll(triggerMirror = false)
             refreshWidgets()
         }
     }

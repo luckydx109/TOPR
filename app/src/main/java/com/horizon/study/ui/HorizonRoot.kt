@@ -1,11 +1,13 @@
 package com.horizon.study.ui
 
+import android.app.Activity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -16,7 +18,7 @@ import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -25,8 +27,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import com.horizon.study.data.HorizonRepository
+import com.horizon.study.data.ThemeMode
 import com.horizon.study.ui.components.AmbientGlassBackground
 import com.horizon.study.ui.components.GlassBottomBar
 import com.horizon.study.ui.components.NavTabItem
@@ -51,11 +56,21 @@ fun HorizonRoot(
     var showDailyReview by remember { mutableStateOf(false) }
     var notesOwnerPair by remember { mutableStateOf<Pair<String, String>?>(null) }
 
-    LaunchedEffect(openDailyReviewRequest) {
-        if (openDailyReviewRequest) {
-            notesOwnerPair = null
-            showDailyReview = true
-            onDailyReviewRequestConsumed()
+    val systemDark = isSystemInDarkTheme()
+    val effectiveDark = when (state.settings.themeMode) {
+        ThemeMode.SYSTEM -> systemDark
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+    }
+
+    // Update status bar & navigation bar icon contrast live on Dark / Light / System switch
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as? Activity)?.window ?: return@SideEffect
+            val controller = WindowCompat.getInsetsController(window, view)
+            controller.isAppearanceLightStatusBars = !effectiveDark
+            controller.isAppearanceLightNavigationBars = !effectiveDark
         }
     }
 
@@ -80,7 +95,7 @@ fun HorizonRoot(
 
     HorizonTheme(
         themeMode = state.settings.themeMode,
-        accentIndex = state.settings.accentIndex,
+        accentIndex = 0,
         blurIntensity = state.settings.blurIntensity
     ) {
         AmbientGlassBackground {
@@ -95,16 +110,16 @@ fun HorizonRoot(
                     targetState = destinationId,
                     transitionSpec = {
                         if (targetState >= 99) {
-                            (slideInHorizontally(HorizonMotion.silky(240)) { it / 4 } +
-                                fadeIn(HorizonMotion.silky(180))) togetherWith
-                                fadeOut(HorizonMotion.crisp(130))
-                        } else if (initialState >= 99) {
-                            fadeIn(HorizonMotion.silky(180)) togetherWith
-                                (slideOutHorizontally(HorizonMotion.silky(210)) { it / 4 } +
-                                    fadeOut(HorizonMotion.crisp(130)))
-                        } else {
-                            fadeIn(HorizonMotion.silky(190)) togetherWith
+                            (slideInHorizontally(HorizonMotion.silky(220)) { it / 4 } +
+                                fadeIn(HorizonMotion.silky(170))) togetherWith
                                 fadeOut(HorizonMotion.crisp(120))
+                        } else if (initialState >= 99) {
+                            fadeIn(HorizonMotion.silky(170)) togetherWith
+                                (slideOutHorizontally(HorizonMotion.silky(200)) { it / 4 } +
+                                    fadeOut(HorizonMotion.crisp(120)))
+                        } else {
+                            fadeIn(HorizonMotion.silky(180)) togetherWith
+                                fadeOut(HorizonMotion.crisp(110))
                         }
                     },
                     label = "topr_root_nav",
@@ -147,6 +162,7 @@ fun HorizonRoot(
 
                         1 -> SyllabusScreen(
                             subjects = state.subjects,
+                            isStorageConnected = !state.settings.storageTreeUri.isNullOrBlank(),
                             repository = repository,
                             bottomPadding = listBottomPad,
                             onOpenNotesStudio = { id, title -> notesOwnerPair = id to title }
@@ -183,6 +199,14 @@ fun HorizonRoot(
                     )
                 }
             }
+        }
+    }
+
+    if (openDailyReviewRequest) {
+        androidx.compose.runtime.LaunchedEffect(openDailyReviewRequest) {
+            notesOwnerPair = null
+            showDailyReview = true
+            onDailyReviewRequestConsumed()
         }
     }
 }

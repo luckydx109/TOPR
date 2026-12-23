@@ -620,6 +620,20 @@ class HorizonDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, nul
         writableDatabase.insertWithOnConflict("focus_sessions", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
     }
 
+    fun resetSyllabusProgressOnly() {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.execSQL("UPDATE subjects SET is_completed = 0")
+            db.execSQL("UPDATE chapters SET is_completed = 0")
+            db.execSQL("UPDATE topics SET is_completed = 0")
+            db.execSQL("UPDATE subtopics SET is_completed = 0")
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     fun clearAllData() {
         val db = writableDatabase
         db.beginTransaction()

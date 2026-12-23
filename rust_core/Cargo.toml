@@ -2,7 +2,7 @@
 name = "horizon_core"
 version = "1.0.0"
 edition = "2021"
-license = "MIT"
+license = "MIT OR Apache-2.0"
 description = "Native Rust calculation, state-machine, calendar indexing, and backup engine for Horizon."
 
 [lib]
