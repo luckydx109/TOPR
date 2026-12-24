@@ -158,6 +158,8 @@ enum class BlurIntensity(val key: String, val label: String, val radiusDp: Float
 }
 
 enum class GlassPreset(val key: String, val label: String, val isLightTemplate: Boolean = false) {
+    DEFAULT_TOPR("default_topr", "Default", false),
+    MINIMAL("minimal", "Minimal", false),
     LOGO_GRAPHITE("logo", "Logo", false),
     DEEP_OBSIDIAN("deep_obsidian", "Obsidian", false),
     EMERALD_CLEAR("emerald_clear", "Crystal", false),
@@ -169,7 +171,7 @@ enum class GlassPreset(val key: String, val label: String, val isLightTemplate: 
     WARM_SAND("warm_sand", "Sand", true);
 
     companion object {
-        fun fromKey(key: String?): GlassPreset = entries.firstOrNull { it.key == key } ?: LOGO_GRAPHITE
+        fun fromKey(key: String?): GlassPreset = entries.firstOrNull { it.key == key } ?: DEFAULT_TOPR
     }
 }
 
@@ -229,14 +231,39 @@ enum class LiveBgStyle(val key: String, val label: String) {
 
 @Immutable
 data class ShapeGlassStyle(
-    val glassThickness: Float = 0.62f, // 0..1: thick vs thin glass look
-    val opacity: Float = 0.64f,        // 0.12..0.98: heavy vs light translucent fill
-    val depth3d: Float = 0.66f,        // 0..1: exterior shadow & bevel depth
-    val innerLight: Float = 0.72f,     // 0..1.4: inner specular rim & caustic brightness
-    val bend: Float = 0.48f,           // 0..1: optical edge light bend (no waves!)
+    val glassThickness: Float = 0.62f, // 0..1: thick vs thin sculpted glass bevel
+    val opacity: Float = 0.64f,        // 0.08..0.98: clear translucent vs heavy slab
+    val blurDp: Float = 14f,           // 0..36: frosted backdrop blur / haze
+    val depth3d: Float = 0.66f,        // 0..1: exterior shadow & underside depth
+    val innerLight: Float = 0.72f,     // 0..1.4: top/directional specular inner glow
+    val outerGlow: Float = 0.0f,       // 0..1: progressive outer rim halo (0 = OFF)
+    val bend: Float = 0.48f,           // 0..1: optical edge light bend (NO waves!)
+    val dispersion: Float = 0.25f,     // 0..1: subtle prism cyan/amber edge split
     val magnification: Float = 1.06f,  // 0.95..1.25: convex lens magnification factor
-    val bounce: Float = 0.65f,         // 0..1: spring elasticity on tap/toggle/slide
-    val ripple: Float = 0.48f          // 0..1: feathered touch ripple strength
+    val borderWidthDp: Float = 1.15f,  // 0.4..3.4: outer crisp glass border thickness
+    val cornerScale: Float = 1.0f,     // 0.45..1.45: corner roundness multiplier
+    val tintMix: Float = 0.12f,        // 0..1: neutral frost vs accent-tinted glass
+    val bounce: Float = 0.60f,         // 0..1: progressive spring elasticity (0 = instant)
+    val pressMorph: Float = 0.35f,     // 0..1: press squash/stretch deformation
+    val ripple: Float = 0.42f          // 0..1: progressive touch ripple (low=off/soft, high=harsh)
+)
+
+private val DEFAULT_SHAPE_STYLE = ShapeGlassStyle(
+    glassThickness = 0.5f,
+    opacity = 0.08f,
+    blurDp = 0f,
+    depth3d = 1.0f,
+    innerLight = 0f,
+    outerGlow = 0f,
+    bend = 0.01f,
+    dispersion = 0.78f,
+    magnification = 1.04f,
+    borderWidthDp = 0.76f,
+    cornerScale = 1.45f,
+    tintMix = 0.98f,
+    bounce = 0.61f,
+    pressMorph = 0.61f,
+    ripple = 0f
 )
 
 enum class ShapeCategory(val key: String, val label: String) {
@@ -254,98 +281,81 @@ data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.DARK,
     val accentIndex: Int = 0,
     val blurIntensity: BlurIntensity = BlurIntensity.STANDARD,
-    val glassPreset: GlassPreset = GlassPreset.LOGO_GRAPHITE,
+    val glassPreset: GlassPreset = GlassPreset.DEFAULT_TOPR,
     // Master unified material switch: when true, Section Bar settings apply cleanly to ALL cards, buttons & icons
     val syncBarToAllUi: Boolean = true,
     // Automatic WCAG contrast protection so text never hides in dark or light mode
     val autoContrastLock: Boolean = true,
     // Surface & opacity controls
-    val glassOpacity: Float = 0.36f,
-    val strongGlassOpacity: Float = 0.72f,
-    val blurRadiusDp: Float = 22f,
-    val barOpacity: Float = 0.46f,
+    val glassOpacity: Float = 0.42f,
+    val strongGlassOpacity: Float = 0.78f,
+    val blurRadiusDp: Float = 0f,
+    val barOpacity: Float = 0.23f,
     // Real Optical Lens / Refraction controls (bottom section bar & preview)
     val lensEnabled: Boolean = true,
-    val lensBendStrength: Float = 0.60f,
-    val glassThickness: Float = 0.56f,
-    val chromaticDispersion: Float = 0.30f,
-    val lensMagnification: Float = 1.06f,
+    val lensBendStrength: Float = 1.0f,
+    val glassThickness: Float = 0.36f,
+    val chromaticDispersion: Float = 1.0f,
+    val lensMagnification: Float = 1.2f,
     val lensOnCardsBevel: Boolean = true,
     // Real 3D Depth, Edge Glow & Lighting Angle (soft seamless, zero fake circle)
     val iconGlow3d: Boolean = true,
-    val iconDepth3d: Float = 0.64f,
-    val cardDepth3d: Float = 0.54f,
-    val barDepth3d: Float = 0.70f,
-    val borderGlow: Float = 0.72f,
-    val iconGlowStrength: Float = 0.72f,
-    val lightAngleDeg: Float = 300f,
-    val cornerScale: Float = 1.0f,
-    val borderWidthDp: Float = 1.1f,
+    val iconDepth3d: Float = 0.72f,
+    val cardDepth3d: Float = 0.87f,
+    val barDepth3d: Float = 1.0f,
+    val borderGlow: Float = 1.5f,
+    val iconGlowStrength: Float = 0.74f,
+    val lightAngleDeg: Float = 234.24f,
+    val cornerScale: Float = 1.4f,
+    val borderWidthDp: Float = 1.23f,
     // Background, Gradient, Custom Colors & Live Animated Backgrounds
-    val customAccentArgb: Long = 0L,
-    val customBgTopArgb: Long = 0L,
-    val customBgMidArgb: Long = 0L,
-    val customBgBottomArgb: Long = 0L,
-    val gradientAngleDeg: Float = 135f,
-    val gradientCenterStop: Float = 0.48f,
-    val gradientIntensity: Float = 1.0f,
-    val cardTintMode: CardTintMode = CardTintMode.MATCH_THEME,
+    val customAccentArgb: Long = -15516054L,
+    val customBgTopArgb: Long = -16184556L,
+    val customBgMidArgb: Long = -16777216L,
+    val customBgBottomArgb: Long = -16777216L,
+    val gradientAngleDeg: Float = 347.22f,
+    val gradientCenterStop: Float = 0.44f,
+    val gradientIntensity: Float = 0.33f,
+    val cardTintMode: CardTintMode = CardTintMode.SILVER,
     val liveBgEnabled: Boolean = true,
-    val liveBgStyle: LiveBgStyle = LiveBgStyle.AURORA,
-    val liveBgIntensity: Float = 0.64f,
-    val liveBgSpeed: Float = 0.85f,
+    val liveBgStyle: LiveBgStyle = LiveBgStyle.MESH,
+    val liveBgIntensity: Float = 0f,
+    val liveBgSpeed: Float = 0.2f,
     val showAmbientOrbs: Boolean = false,
     val orbIntensity: Float = 0.35f,
     // Motion, Creative Animations & Bar separation
-    val motionStyle: MotionStyle = MotionStyle.WATERY_BOUNCE,
-    val tabTransitionStyle: TabTransitionStyle = TabTransitionStyle.CREATIVE,
+    val motionStyle: MotionStyle = MotionStyle.CINEMATIC,
+    val tabTransitionStyle: TabTransitionStyle = TabTransitionStyle.FOLD,
     val staggerCards: Boolean = true,
     val tickBurstEnabled: Boolean = true,
     val rollingDigits: Boolean = true,
+    val ambientAnimsEnabled: Boolean = false,
     val sheenSweepEnabled: Boolean = false,
-    val glassSheenSweep: Float = 0.42f,
-    val densityScale: Float = 1.0f,
-    val bounceStrength: Float = 0.65f,
-    val pressMorph: Float = 0.55f,
-    val animSpeed: Float = 1.0f,
-    val outerGlow: Float = 0.12f,
+    val glassSheenSweep: Float = 0.86f,
+    val densityScale: Float = 1.11f,
+    val bounceStrength: Float = 1.0f,
+    val pressMorph: Float = 0.85f,
+    val animSpeed: Float = 1.1f,
+    val outerGlow: Float = 0.02f,
     // Independent Scroll & Slide Liquid Glass settings (disconnected from bottom section bar)
     val scrollEdgeEnabled: Boolean = true,
-    val scrollEdgeHorizontal: Boolean = true,
-    val scrollEdgeDirection: Float = -0.75f, // -1.0 = Inward (Andar), 0 = Flat, +1.0 = Outward (Bahar)
-    val scrollEdgeIntensity: Float = 0.72f,
-    val scrollEdgeMorph: Float = 0.50f,
-    val scrollEdgeBlur: Float = 0.45f,
-    val scrollEdgeBend: Float = 0.62f,
-    val scrollEdgeSizeDp: Float = 48f,
-    val scrollEdgeDepth: Float = 0.55f,
-    val scrollEdgeFade: Float = 0.75f,
-    // Common Shape Material Categories (edit individually OR all together via ShapeCategory.ALL)
-    val selectorStyle: ShapeGlassStyle = ShapeGlassStyle(
-        glassThickness = 0.68f, opacity = 0.74f, depth3d = 0.70f, innerLight = 0.82f,
-        bend = 0.58f, magnification = 1.08f, bounce = 0.72f, ripple = 0.54f
-    ),
-    val barStyle: ShapeGlassStyle = ShapeGlassStyle(
-        glassThickness = 0.58f, opacity = 0.56f, depth3d = 0.64f, innerLight = 0.68f,
-        bend = 0.46f, magnification = 1.04f, bounce = 0.50f, ripple = 0.34f
-    ),
-    val boxStyle: ShapeGlassStyle = ShapeGlassStyle(
-        glassThickness = 0.68f, opacity = 0.70f, depth3d = 0.70f, innerLight = 0.72f,
-        bend = 0.46f, magnification = 1.03f, bounce = 0.46f, ripple = 0.32f
-    ),
-    val switchStyle: ShapeGlassStyle = ShapeGlassStyle(
-        glassThickness = 0.68f, opacity = 0.70f, depth3d = 0.76f, innerLight = 0.80f,
-        bend = 0.52f, magnification = 1.07f, bounce = 0.76f, ripple = 0.60f
-    ),
-    val controlStyle: ShapeGlassStyle = ShapeGlassStyle(
-        glassThickness = 0.62f, opacity = 0.66f, depth3d = 0.72f, innerLight = 0.76f,
-        bend = 0.46f, magnification = 1.05f, bounce = 0.74f, ripple = 0.56f
-    ),
-    val widgetStyle: ShapeGlassStyle = ShapeGlassStyle(
-        glassThickness = 0.72f, opacity = 0.86f, depth3d = 0.74f, innerLight = 0.78f,
-        bend = 0.52f, magnification = 1.05f, bounce = 0.0f, ripple = 0.0f
-    ),
-    val barSeparationStyle: BarSeparationStyle = BarSeparationStyle.FROSTED_FLOAT,
+    val scrollEdgeHorizontal: Boolean = false,
+    val scrollEdgeDirection: Float = 0.1f,
+    val scrollEdgeIntensity: Float = 0.52f,
+    val scrollEdgeMorph: Float = 0.64f,
+    val scrollEdgeBlur: Float = 1.0f,
+    val scrollEdgeBend: Float = 0.4f,
+    val scrollEdgeSizeDp: Float = 54.77f,
+    val scrollEdgeDepth: Float = 0.47f,
+    val scrollEdgeFade: Float = 1.0f,
+    // Common Shape Material Categories (exact user-tuned Default profile)
+    val selectorStyle: ShapeGlassStyle = DEFAULT_SHAPE_STYLE,
+    val barStyle: ShapeGlassStyle = DEFAULT_SHAPE_STYLE,
+    val boxStyle: ShapeGlassStyle = DEFAULT_SHAPE_STYLE,
+    val switchStyle: ShapeGlassStyle = DEFAULT_SHAPE_STYLE,
+    val controlStyle: ShapeGlassStyle = DEFAULT_SHAPE_STYLE,
+    val widgetStyle: ShapeGlassStyle = DEFAULT_SHAPE_STYLE,
+    val barSeparationStyle: BarSeparationStyle = BarSeparationStyle.ULTRA_FROST,
     // Study timer & app prefs
     val stdFocusMin: Int = 25,
     val stdShortBreakMin: Int = 5,

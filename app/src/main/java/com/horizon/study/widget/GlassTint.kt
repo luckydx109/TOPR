@@ -69,35 +69,60 @@ fun RemoteViews.glassTint(context: Context, rootId: Int, mgr: AppWidgetManager, 
         val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val ws = s.widgetStyle
-        val stroke = (p.borderWidthDp.coerceIn(0.6f, 2.8f) * (0.75f + ws.glassThickness * 0.65f) * fitScale).coerceAtLeast(1f)
-        val radius = 24f * p.cornerScale.coerceIn(0.55f, 1.40f) * fitScale
+        val stroke = (ws.borderWidthDp.coerceIn(0.4f, 3.4f) * fitScale).coerceAtLeast(1f)
+        val radius = 24f * ws.cornerScale.coerceIn(0.45f, 1.45f) * fitScale
         val rect = RectF(stroke / 2f, stroke / 2f, w - stroke / 2f, h - stroke / 2f)
-        val opacity = ws.opacity.coerceIn(0.40f, 1f)
-        fun solid(c: Color) = c.compositeOver(p.bgMid).copy(alpha = opacity).toArgb()
+        val opacity = ws.opacity.coerceIn(0.20f, 1f)
+        val tintMix = ws.tintMix.coerceIn(0f, 1f)
+        fun solid(c: Color): Int {
+            val tinted = androidx.compose.ui.graphics.lerp(c, p.accent, tintMix * 0.42f)
+            return tinted.compositeOver(p.bgMid).copy(alpha = opacity).toArgb()
+        }
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         fun draw(x: Float, y0: Float, y1: Float, from: Int, to: Int, r: RectF = rect, rad: Float = radius) {
             paint.shader = LinearGradient(0f, y0, x, y1, from, to, Shader.TileMode.CLAMP)
             canvas.drawRoundRect(r, rad, rad, paint)
         }
         val height = h.toFloat()
+        // Optional subtle outer halo glow (progressive curve)
+        val ogK = com.horizon.study.ui.components.progressiveCurve(ws.outerGlow)
+        if (ogK > 0.02f) {
+            val gW = (2.0f + ogK * 4.0f) * fitScale
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = gW
+            paint.shader = null
+            paint.color = p.accentBright.copy(alpha = (ogK * 0.34f).coerceIn(0f, 0.40f)).toArgb()
+            canvas.drawRoundRect(RectF(gW * 0.5f, gW * 0.5f, w - gW * 0.5f, h - gW * 0.5f), radius, radius, paint)
+            paint.style = Paint.Style.FILL
+        }
         // Base thick glass body
         draw(0f, 0f, height, solid(p.barBackgroundTop), solid(p.barBackground))
+        // Frosted haze boost driven by widget blurDp slider
+        val blurHint = (ws.blurDp / 36f).coerceIn(0f, 1f)
+        if (blurHint > 0.04f) {
+            paint.shader = null
+            paint.color = Color.White.copy(alpha = blurHint * (if (isDark) 0.08f else 0.24f)).toArgb()
+            canvas.drawRoundRect(rect, radius, radius, paint)
+        }
         // 3D depth underside shading (heavy sculpted glass feel)
-        draw(
-            0f, height * 0.42f, height,
-            0,
-            Color.Black.copy(alpha = (0.34f * ws.depth3d.coerceIn(0f, 1f)).coerceIn(0f, 0.45f)).toArgb()
-        )
+        if (ws.depth3d > 0.02f) {
+            draw(
+                0f, height * 0.38f, height,
+                0,
+                Color.Black.copy(alpha = (0.38f * ws.depth3d.coerceIn(0f, 1f)).coerceIn(0f, 0.48f)).toArgb()
+            )
+        }
         // Upper convex inner specular light sheen (NO waves!)
-        val specA = (0.14f + ws.innerLight.coerceIn(0f, 1.4f) * 0.16f) * (if (isDark) 1.0f else 1.35f)
+        val magBoost = ((ws.magnification - 1f).coerceIn(0f, 0.25f) * 1.4f)
+        val specA = (0.10f + ws.innerLight.coerceIn(0f, 1.4f) * 0.18f + magBoost * 0.12f) * (if (isDark) 1.0f else 1.35f)
         draw(
             w.toFloat() * 0.35f, 0f, height * 0.56f,
-            Color.White.copy(alpha = specA.coerceIn(0f, 0.42f)).toArgb(),
+            Color.White.copy(alpha = specA.coerceIn(0f, 0.48f)).toArgb(),
             0
         )
         // Thick inner glass bevel rim
-        if (ws.glassThickness > 0.08f) {
-            val bevelW = (1.5f + ws.glassThickness * 5.0f) * fitScale
+        if (ws.glassThickness > 0.04f) {
+            val bevelW = (1.0f + ws.glassThickness * 7.2f) * fitScale
             val innerInset = bevelW * 0.52f + stroke
             val innerRect = RectF(
                 innerInset, innerInset,
@@ -106,30 +131,40 @@ fun RemoteViews.glassTint(context: Context, rootId: Int, mgr: AppWidgetManager, 
             )
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = bevelW
-            val bevA = (if (isDark) 0.18f else 0.44f) * (0.4f + ws.innerLight * 0.45f)
+            val bevA = (if (isDark) 0.22f else 0.52f) * (0.32f + ws.innerLight * 0.52f)
             draw(
                 w.toFloat(), 0f, height,
-                Color.White.copy(alpha = bevA.coerceIn(0f, 0.56f)).toArgb(),
-                Color.White.copy(alpha = (bevA * 0.25f).coerceIn(0f, 0.24f)).toArgb(),
+                Color.White.copy(alpha = bevA.coerceIn(0f, 0.65f)).toArgb(),
+                Color.White.copy(alpha = (bevA * 0.28f).coerceIn(0f, 0.28f)).toArgb(),
                 innerRect, (radius - innerInset * 0.5f).coerceAtLeast(2f)
             )
         }
-        // Subtle optical edge bend prism dispersion hairline (zero waves!)
-        if (ws.bend > 0.06f) {
-            val magBoost = ((ws.magnification - 1f).coerceIn(0f, 0.25f) * 1.8f)
-            val prismA = (0.06f + ws.bend * 0.16f + magBoost * 0.08f) * (if (isDark) 1f else 0.55f)
-            val pInset = stroke + (1.2f + ws.glassThickness * 1.8f) * fitScale
-            val pRect = RectF(
-                pInset, pInset,
-                (w - pInset).coerceAtLeast(pInset + 4f),
-                (h - pInset).coerceAtLeast(pInset + 4f)
-            )
+        // Curved inner bend specular band (NO waves!)
+        val bendK = com.horizon.study.ui.components.progressiveCurve(ws.bend)
+        if (bendK > 0.02f) {
+            val bInset = stroke + (1.4f + ws.glassThickness * 3.0f) * fitScale
+            val bRect = RectF(bInset, bInset, (w - bInset).coerceAtLeast(bInset + 4f), (h - bInset).coerceAtLeast(bInset + 4f))
             paint.style = Paint.Style.STROKE
-            paint.strokeWidth = (1.0f + ws.bend * 1.1f) * fitScale
+            paint.strokeWidth = (1.0f + ws.bend * 1.8f) * fitScale
             draw(
                 w.toFloat(), 0f, height,
-                Color(0xFF7CE8FF).copy(alpha = prismA.coerceIn(0f, 0.30f)).toArgb(),
-                Color(0xFFFFB28A).copy(alpha = (prismA * 0.7f).coerceIn(0f, 0.24f)).toArgb(),
+                Color.White.copy(alpha = (0.10f + bendK * 0.34f).coerceIn(0f, 0.48f)).toArgb(),
+                Color.White.copy(alpha = (0.04f + bendK * 0.16f).coerceIn(0f, 0.24f)).toArgb(),
+                bRect, (radius - bInset * 0.5f).coerceAtLeast(2f)
+            )
+        }
+        // Prism dispersion hairline (cyan/amber split — zero waves!)
+        val dispK = com.horizon.study.ui.components.progressiveCurve(ws.dispersion)
+        if (dispK > 0.02f) {
+            val pInset = stroke + (1.1f + ws.glassThickness * 1.8f) * fitScale
+            val pRect = RectF(pInset, pInset, (w - pInset).coerceAtLeast(pInset + 4f), (h - pInset).coerceAtLeast(pInset + 4f))
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = (1.0f + ws.dispersion * 1.4f) * fitScale
+            val prismA = (0.06f + dispK * 0.36f) * (if (isDark) 1f else 0.62f)
+            draw(
+                w.toFloat(), 0f, height,
+                Color(0xFF7CE8FF).copy(alpha = prismA.coerceIn(0f, 0.42f)).toArgb(),
+                Color(0xFFFFB28A).copy(alpha = (prismA * 0.75f).coerceIn(0f, 0.34f)).toArgb(),
                 pRect, (radius - pInset * 0.5f).coerceAtLeast(2f)
             )
         }

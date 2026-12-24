@@ -18,49 +18,49 @@ class PreferencesStore(context: Context) {
             themeMode = ThemeMode.fromKey(prefs.getString(KEY_THEME_MODE, ThemeMode.DARK.key)),
             accentIndex = prefs.getInt(KEY_ACCENT_INDEX, 0).coerceIn(0, 7),
             blurIntensity = legacyBlur,
-            glassPreset = GlassPreset.fromKey(prefs.getString(KEY_GLASS_PRESET, GlassPreset.LOGO_GRAPHITE.key)),
+            glassPreset = GlassPreset.fromKey(prefs.getString(KEY_GLASS_PRESET, GlassPreset.DEFAULT_TOPR.key)),
             syncBarToAllUi = prefs.getBoolean(KEY_SYNC_BAR_TO_ALL, true),
             autoContrastLock = prefs.getBoolean(KEY_AUTO_CONTRAST_LOCK, true),
-            glassOpacity = prefs.getFloat(KEY_GLASS_OPACITY, 0.36f).coerceIn(0.08f, 0.96f),
-            strongGlassOpacity = prefs.getFloat(KEY_STRONG_GLASS_OPACITY, 0.72f).coerceIn(0.20f, 0.98f),
-            blurRadiusDp = prefs.getFloat(KEY_BLUR_RADIUS_DP, 22f).coerceIn(0f, 60f),
-            barOpacity = prefs.getFloat(KEY_BAR_OPACITY, 0.46f).coerceIn(0.18f, 0.98f),
+            glassOpacity = prefs.getFloat(KEY_GLASS_OPACITY, 0.42f).coerceIn(0.08f, 0.96f),
+            strongGlassOpacity = prefs.getFloat(KEY_STRONG_GLASS_OPACITY, 0.78f).coerceIn(0.20f, 0.98f),
+            blurRadiusDp = prefs.getFloat(KEY_BLUR_RADIUS_DP, 0f).coerceIn(0f, 60f),
+            barOpacity = prefs.getFloat(KEY_BAR_OPACITY, 0.23f).coerceIn(0.12f, 0.98f),
             lensEnabled = prefs.getBoolean(KEY_LENS_ENABLED, true),
-            lensBendStrength = prefs.getFloat(KEY_LENS_BEND, 0.60f).coerceIn(0f, 1f),
-            glassThickness = prefs.getFloat(KEY_GLASS_THICKNESS, 0.56f).coerceIn(0f, 1f),
-            chromaticDispersion = prefs.getFloat(KEY_CHROMATIC_DISP, 0.30f).coerceIn(0f, 1f),
-            lensMagnification = prefs.getFloat(KEY_LENS_MAG, 1.06f).coerceIn(0.95f, 1.20f),
+            lensBendStrength = prefs.getFloat(KEY_LENS_BEND, 1.0f).coerceIn(0f, 1f),
+            glassThickness = prefs.getFloat(KEY_GLASS_THICKNESS, 0.36f).coerceIn(0f, 1f),
+            chromaticDispersion = prefs.getFloat(KEY_CHROMATIC_DISP, 1.0f).coerceIn(0f, 1f),
+            lensMagnification = prefs.getFloat(KEY_LENS_MAG, 1.2f).coerceIn(0.95f, 1.25f),
             lensOnCardsBevel = prefs.getBoolean(KEY_LENS_CARDS_BEVEL, true),
             iconGlow3d = prefs.getBoolean(KEY_ICON_GLOW_3D, true),
-            iconDepth3d = prefs.getFloat(KEY_ICON_DEPTH_3D, 0.64f).coerceIn(0f, 1f),
-            cardDepth3d = prefs.getFloat(KEY_CARD_DEPTH_3D, 0.54f).coerceIn(0f, 1f),
-            barDepth3d = prefs.getFloat(KEY_BAR_DEPTH_3D, 0.70f).coerceIn(0f, 1f),
-            borderGlow = prefs.getFloat(KEY_BORDER_GLOW, 0.72f).coerceIn(0f, 1.5f),
-            iconGlowStrength = prefs.getFloat(KEY_ICON_GLOW_STRENGTH, 0.72f).coerceIn(0f, 1.5f),
-            lightAngleDeg = prefs.getFloat(KEY_LIGHT_ANGLE, 300f).coerceIn(0f, 360f),
-            cornerScale = prefs.getFloat(KEY_CORNER_SCALE, 1.0f).coerceIn(0.55f, 1.40f),
-            borderWidthDp = prefs.getFloat(KEY_BORDER_WIDTH_DP, 1.1f).coerceIn(0.5f, 3.0f),
-            customAccentArgb = prefs.getLong(KEY_CUSTOM_ACCENT, 0L),
-            customBgTopArgb = prefs.getLong(KEY_CUSTOM_BG_TOP, 0L),
-            customBgMidArgb = prefs.getLong(KEY_CUSTOM_BG_MID, 0L),
-            customBgBottomArgb = prefs.getLong(KEY_CUSTOM_BG_BOTTOM, 0L),
-            gradientAngleDeg = prefs.getFloat(KEY_GRADIENT_ANGLE, 135f).coerceIn(0f, 360f),
-            gradientCenterStop = prefs.getFloat(KEY_GRADIENT_CENTER, 0.48f).coerceIn(0.10f, 0.90f),
-            gradientIntensity = prefs.getFloat(KEY_GRADIENT_INTENSITY, 1.0f).coerceIn(0f, 1.5f),
-            cardTintMode = CardTintMode.fromKey(prefs.getString(KEY_CARD_TINT_MODE, CardTintMode.MATCH_THEME.key)),
-            pressMorph = prefs.getFloat("fx_morph", 0.55f).coerceIn(0f, 1f),
-            animSpeed = prefs.getFloat("fx_speed", 1.0f).coerceIn(0.5f, 2.0f),
-            outerGlow = prefs.getFloat("fx_glow", 0.12f).coerceIn(0f, 1f),
+            iconDepth3d = prefs.getFloat(KEY_ICON_DEPTH_3D, 0.72f).coerceIn(0f, 1f),
+            cardDepth3d = prefs.getFloat(KEY_CARD_DEPTH_3D, 0.87f).coerceIn(0f, 1f),
+            barDepth3d = prefs.getFloat(KEY_BAR_DEPTH_3D, 1.0f).coerceIn(0f, 1f),
+            borderGlow = prefs.getFloat(KEY_BORDER_GLOW, 1.5f).coerceIn(0f, 1.5f),
+            iconGlowStrength = prefs.getFloat(KEY_ICON_GLOW_STRENGTH, 0.74f).coerceIn(0f, 1.5f),
+            lightAngleDeg = prefs.getFloat(KEY_LIGHT_ANGLE, 234.24f).coerceIn(0f, 360f),
+            cornerScale = prefs.getFloat(KEY_CORNER_SCALE, 1.4f).coerceIn(0.55f, 1.40f),
+            borderWidthDp = prefs.getFloat(KEY_BORDER_WIDTH_DP, 1.23f).coerceIn(0.4f, 3.4f),
+            customAccentArgb = prefs.getLong(KEY_CUSTOM_ACCENT, -15516054L),
+            customBgTopArgb = prefs.getLong(KEY_CUSTOM_BG_TOP, -16184556L),
+            customBgMidArgb = prefs.getLong(KEY_CUSTOM_BG_MID, -16777216L),
+            customBgBottomArgb = prefs.getLong(KEY_CUSTOM_BG_BOTTOM, -16777216L),
+            gradientAngleDeg = prefs.getFloat(KEY_GRADIENT_ANGLE, 347.22f).coerceIn(0f, 360f),
+            gradientCenterStop = prefs.getFloat(KEY_GRADIENT_CENTER, 0.44f).coerceIn(0.10f, 0.90f),
+            gradientIntensity = prefs.getFloat(KEY_GRADIENT_INTENSITY, 0.33f).coerceIn(0f, 1.5f),
+            cardTintMode = CardTintMode.fromKey(prefs.getString(KEY_CARD_TINT_MODE, CardTintMode.SILVER.key)),
+            pressMorph = prefs.getFloat("fx_morph", 0.85f).coerceIn(0f, 1f),
+            animSpeed = prefs.getFloat("fx_speed", 1.1f).coerceIn(0.5f, 2.0f),
+            outerGlow = prefs.getFloat("fx_glow", 0.02f).coerceIn(0f, 1f),
             scrollEdgeEnabled = prefs.getBoolean("se_enabled", true),
-            scrollEdgeHorizontal = prefs.getBoolean("se_horiz", true),
-            scrollEdgeDirection = prefs.getFloat("se_dir", -0.75f).coerceIn(-1f, 1f),
-            scrollEdgeIntensity = prefs.getFloat("se_intensity", 0.72f).coerceIn(0f, 1f),
-            scrollEdgeMorph = prefs.getFloat("se_morph", 0.50f).coerceIn(0f, 1f),
-            scrollEdgeBlur = prefs.getFloat("se_blur", 0.45f).coerceIn(0f, 1f),
-            scrollEdgeBend = prefs.getFloat("se_bend", 0.62f).coerceIn(0f, 1f),
-            scrollEdgeSizeDp = prefs.getFloat("se_size_dp", 48f).coerceIn(18f, 96f),
-            scrollEdgeDepth = prefs.getFloat("se_depth", 0.55f).coerceIn(0f, 1f),
-            scrollEdgeFade = prefs.getFloat("se_fade", 0.75f).coerceIn(0f, 1f),
+            scrollEdgeHorizontal = prefs.getBoolean("se_horiz", false),
+            scrollEdgeDirection = prefs.getFloat("se_dir", 0.1f).coerceIn(-1f, 1f),
+            scrollEdgeIntensity = prefs.getFloat("se_intensity", 0.52f).coerceIn(0f, 1f),
+            scrollEdgeMorph = prefs.getFloat("se_morph", 0.64f).coerceIn(0f, 1f),
+            scrollEdgeBlur = prefs.getFloat("se_blur", 1.0f).coerceIn(0f, 1f),
+            scrollEdgeBend = prefs.getFloat("se_bend", 0.4f).coerceIn(0f, 1f),
+            scrollEdgeSizeDp = prefs.getFloat("se_size_dp", 54.77f).coerceIn(18f, 96f),
+            scrollEdgeDepth = prefs.getFloat("se_depth", 0.47f).coerceIn(0f, 1f),
+            scrollEdgeFade = prefs.getFloat("se_fade", 1.0f).coerceIn(0f, 1f),
             selectorStyle = readShapeStyle("sh_sel", AppSettings().selectorStyle),
             barStyle = readShapeStyle("sh_bar", AppSettings().barStyle),
             boxStyle = readShapeStyle("sh_box", AppSettings().boxStyle),
@@ -68,22 +68,23 @@ class PreferencesStore(context: Context) {
             controlStyle = readShapeStyle("sh_ctl", AppSettings().controlStyle),
             widgetStyle = readShapeStyle("sh_wdg", AppSettings().widgetStyle),
             liveBgEnabled = prefs.getBoolean(KEY_LIVE_BG_ENABLED, true),
-            liveBgStyle = LiveBgStyle.fromKey(prefs.getString(KEY_LIVE_BG_STYLE, LiveBgStyle.AURORA.key)),
-            liveBgIntensity = prefs.getFloat(KEY_LIVE_BG_INTENSITY, 0.64f).coerceIn(0f, 1f),
-            liveBgSpeed = prefs.getFloat(KEY_LIVE_BG_SPEED, 0.85f).coerceIn(0.2f, 2.0f),
+            liveBgStyle = LiveBgStyle.fromKey(prefs.getString(KEY_LIVE_BG_STYLE, LiveBgStyle.MESH.key)),
+            liveBgIntensity = prefs.getFloat(KEY_LIVE_BG_INTENSITY, 0f).coerceIn(0f, 1f),
+            liveBgSpeed = prefs.getFloat(KEY_LIVE_BG_SPEED, 0.2f).coerceIn(0.2f, 2.0f),
             showAmbientOrbs = prefs.getBoolean(KEY_AMBIENT_ORBS, false),
             orbIntensity = prefs.getFloat(KEY_ORB_INTENSITY, 0.35f).coerceIn(0f, 1f),
-            motionStyle = MotionStyle.fromKey(prefs.getString(KEY_MOTION_STYLE, MotionStyle.WATERY_BOUNCE.key)),
-            tabTransitionStyle = TabTransitionStyle.fromKey(prefs.getString(KEY_TAB_TRANSITION, TabTransitionStyle.CREATIVE.key)),
+            motionStyle = MotionStyle.fromKey(prefs.getString(KEY_MOTION_STYLE, MotionStyle.CINEMATIC.key)),
+            tabTransitionStyle = TabTransitionStyle.fromKey(prefs.getString(KEY_TAB_TRANSITION, TabTransitionStyle.FOLD.key)),
             staggerCards = prefs.getBoolean(KEY_STAGGER_CARDS, true),
             tickBurstEnabled = prefs.getBoolean(KEY_TICK_BURST, true),
             rollingDigits = prefs.getBoolean(KEY_ROLLING_DIGITS, true),
+            ambientAnimsEnabled = prefs.getBoolean("fx_ambient_anims", false),
             sheenSweepEnabled = prefs.getBoolean("fx_sheen_enabled", false),
-            glassSheenSweep = prefs.getFloat(KEY_SHEEN_SWEEP, 0.42f).coerceIn(0f, 1f),
-            densityScale = prefs.getFloat(KEY_DENSITY_SCALE, 1.0f).coerceIn(0.85f, 1.15f),
-            bounceStrength = prefs.getFloat(KEY_BOUNCE_STRENGTH, 0.65f).coerceIn(0f, 1f),
+            glassSheenSweep = prefs.getFloat(KEY_SHEEN_SWEEP, 0.86f).coerceIn(0f, 1f),
+            densityScale = prefs.getFloat(KEY_DENSITY_SCALE, 1.11f).coerceIn(0.85f, 1.15f),
+            bounceStrength = prefs.getFloat(KEY_BOUNCE_STRENGTH, 1.0f).coerceIn(0f, 1f),
             barSeparationStyle = BarSeparationStyle.fromKey(
-                prefs.getString(KEY_BAR_SEPARATION, BarSeparationStyle.FROSTED_FLOAT.key)
+                prefs.getString(KEY_BAR_SEPARATION, BarSeparationStyle.ULTRA_FROST.key)
             ),
             stdFocusMin = prefs.getInt(KEY_STD_FOCUS, 25).coerceIn(5, 180),
             stdShortBreakMin = prefs.getInt(KEY_STD_SHORT, 5).coerceIn(1, 60),
@@ -112,23 +113,37 @@ class PreferencesStore(context: Context) {
 
     private fun readShapeStyle(p: String, d: ShapeGlassStyle): ShapeGlassStyle = ShapeGlassStyle(
         glassThickness = prefs.getFloat("${p}_th", d.glassThickness).coerceIn(0f, 1f),
-        opacity = prefs.getFloat("${p}_op", d.opacity).coerceIn(0.12f, 0.98f),
+        opacity = prefs.getFloat("${p}_op", d.opacity).coerceIn(0.08f, 0.98f),
+        blurDp = prefs.getFloat("${p}_bl", d.blurDp).coerceIn(0f, 36f),
         depth3d = prefs.getFloat("${p}_dp", d.depth3d).coerceIn(0f, 1f),
         innerLight = prefs.getFloat("${p}_lt", d.innerLight).coerceIn(0f, 1.4f),
+        outerGlow = prefs.getFloat("${p}_og", d.outerGlow).coerceIn(0f, 1f),
         bend = prefs.getFloat("${p}_bd", d.bend).coerceIn(0f, 1f),
+        dispersion = prefs.getFloat("${p}_ds", d.dispersion).coerceIn(0f, 1f),
         magnification = prefs.getFloat("${p}_mg", d.magnification).coerceIn(0.95f, 1.25f),
+        borderWidthDp = prefs.getFloat("${p}_bw", d.borderWidthDp).coerceIn(0.4f, 3.4f),
+        cornerScale = prefs.getFloat("${p}_cs", d.cornerScale).coerceIn(0.45f, 1.45f),
+        tintMix = prefs.getFloat("${p}_tm", d.tintMix).coerceIn(0f, 1f),
         bounce = prefs.getFloat("${p}_bn", d.bounce).coerceIn(0f, 1f),
+        pressMorph = prefs.getFloat("${p}_pm", d.pressMorph).coerceIn(0f, 1f),
         ripple = prefs.getFloat("${p}_rp", d.ripple).coerceIn(0f, 1f)
     )
 
     private fun android.content.SharedPreferences.Editor.putShapeStyle(p: String, s: ShapeGlassStyle) = this
         .putFloat("${p}_th", s.glassThickness)
         .putFloat("${p}_op", s.opacity)
+        .putFloat("${p}_bl", s.blurDp)
         .putFloat("${p}_dp", s.depth3d)
         .putFloat("${p}_lt", s.innerLight)
+        .putFloat("${p}_og", s.outerGlow)
         .putFloat("${p}_bd", s.bend)
+        .putFloat("${p}_ds", s.dispersion)
         .putFloat("${p}_mg", s.magnification)
+        .putFloat("${p}_bw", s.borderWidthDp)
+        .putFloat("${p}_cs", s.cornerScale)
+        .putFloat("${p}_tm", s.tintMix)
         .putFloat("${p}_bn", s.bounce)
+        .putFloat("${p}_pm", s.pressMorph)
         .putFloat("${p}_rp", s.ripple)
 
     fun saveSettings(s: AppSettings) {
@@ -196,6 +211,7 @@ class PreferencesStore(context: Context) {
             .putBoolean(KEY_STAGGER_CARDS, s.staggerCards)
             .putBoolean(KEY_TICK_BURST, s.tickBurstEnabled)
             .putBoolean(KEY_ROLLING_DIGITS, s.rollingDigits)
+            .putBoolean("fx_ambient_anims", s.ambientAnimsEnabled)
             .putBoolean("fx_sheen_enabled", s.sheenSweepEnabled)
             .putFloat(KEY_SHEEN_SWEEP, s.glassSheenSweep)
             .putFloat(KEY_DENSITY_SCALE, s.densityScale)

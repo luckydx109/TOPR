@@ -2,7 +2,6 @@ package com.horizon.study.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -12,10 +11,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -53,27 +50,77 @@ import kotlinx.coroutines.launch
 import kotlin.math.max
 
 /**
- * Spring physics derived directly from a shape category's own Bounce slider (0..1).
+ * Progressive exponential curve so low slider positions stay whisper-soft/off,
+ * middle sits smoothly balanced, and high positions deliver bold, strong punch!
  */
-fun shapeBounceDpSpring(bounce: Float) = spring<Dp>(
-    dampingRatio = (0.94f - bounce.coerceIn(0f, 1f) * 0.56f).coerceIn(0.36f, 0.96f),
-    stiffness = 380f + bounce.coerceIn(0f, 1f) * 140f
-)
-
-fun shapeBounceTailDpSpring(bounce: Float) = spring<Dp>(
-    dampingRatio = (0.98f - bounce.coerceIn(0f, 1f) * 0.44f).coerceIn(0.48f, 0.98f),
-    stiffness = 210f + (1f - bounce.coerceIn(0f, 1f)) * 120f
-)
-
-fun shapeBounceFloatSpring(bounce: Float) = spring<Float>(
-    dampingRatio = (0.94f - bounce.coerceIn(0f, 1f) * 0.56f).coerceIn(0.36f, 0.96f),
-    stiffness = 400f + bounce.coerceIn(0f, 1f) * 130f
-)
+fun progressiveCurve(raw: Float): Float {
+    val k = raw.coerceIn(0f, 1f)
+    return k * k * (0.65f + 0.35f * k)
+}
 
 /**
- * Non-consuming feathered liquid-glass touch ripple.
- * Expands a soft radial caustic wave from the exact tap point without blocking clicks.
- * Zero allocations and zero animation overhead when [strength] <= 0.01f.
+ * Spring physics derived directly from a shape category's own Bounce slider (0..1).
+ * Bounce <= 0.02 produces a crisp zero-overshoot snap.
+ */
+fun shapeBounceDpSpring(bounce: Float) = if (bounce <= 0.02f) {
+    tween<Dp>(durationMillis = 85)
+} else {
+    val b = bounce.coerceIn(0f, 1f)
+    spring<Dp>(
+        dampingRatio = (0.96f - b * 0.62f).coerceIn(0.32f, 0.96f),
+        stiffness = 380f + b * 170f
+    )
+}
+
+fun shapeBounceTailDpSpring(bounce: Float) = if (bounce <= 0.02f) {
+    tween<Dp>(durationMillis = 85)
+} else {
+    val b = bounce.coerceIn(0f, 1f)
+    spring<Dp>(
+        dampingRatio = (0.99f - b * 0.48f).coerceIn(0.45f, 0.99f),
+        stiffness = 220f + (1f - b) * 140f
+    )
+}
+
+fun shapeBounceFloatSpring(bounce: Float) = if (bounce <= 0.02f) {
+    tween<Float>(durationMillis = 85)
+} else {
+    val b = bounce.coerceIn(0f, 1f)
+    spring<Float>(
+        dampingRatio = (0.96f - b * 0.62f).coerceIn(0.32f, 0.96f),
+        stiffness = 400f + b * 160f
+    )
+}
+
+/**
+ * Soft progressive outer rim halo (0 = completely OFF, mid = subtle glow, 1 = strong bright glow).
+ */
+fun DrawScope.drawShapeOuterGlow(
+    cornerRadiusPx: Float,
+    outerGlow: Float,
+    glowColor: Color
+) {
+    val k = progressiveCurve(outerGlow)
+    if (k <= 0.008f || size.width <= 1f || size.height <= 1f) return
+    val baseStroke = (2.4f + k * 2.8f).dp.toPx()
+    for (i in 1..4) {
+        val d = (2.0f + k * 2.2f).dp.toPx() * i
+        drawRoundRect(
+            color = glowColor.copy(alpha = (k * 0.24f / i).coerceIn(0f, 0.30f)),
+            topLeft = Offset(-d, -d),
+            size = Size(size.width + 2f * d, size.height + 2f * d),
+            cornerRadius = CornerRadius(cornerRadiusPx + d),
+            style = Stroke(width = baseStroke)
+        )
+    }
+}
+
+/**
+ * Non-consuming progressive liquid-glass touch ripple.
+ * - Low (0–30%): completely off or ultra-gentle mist whisper
+ * - Medium (50%): smooth balanced caustic ring
+ * - High (80–100%): sharp, bright, bold liquid shockwave
+ * Zero pointerInput / allocation overhead when [strength] <= 0.02f.
  */
 fun Modifier.liquidTouchRipple(
     strength: Float,
@@ -81,8 +128,9 @@ fun Modifier.liquidTouchRipple(
     enabled: Boolean = true
 ): Modifier = composed {
     val k = strength.coerceIn(0f, 1f)
-    if (!enabled || k <= 0.01f) return@composed this
+    if (!enabled || k <= 0.02f) return@composed this
 
+    val curve = progressiveCurve(k)
     val scope = rememberCoroutineScope()
     val progress = remember { Animatable(0f) }
     var tapPos by remember { mutableStateOf(Offset.Unspecified) }
@@ -96,7 +144,10 @@ fun Modifier.liquidTouchRipple(
                     progress.snapTo(0f)
                     progress.animateTo(
                         targetValue = 1f,
-                        animationSpec = tween(durationMillis = (340 + (k * 200)).toInt(), easing = HorizonMotion.WaterEase)
+                        animationSpec = tween(
+                            durationMillis = (260 + (k * 240)).toInt(),
+                            easing = HorizonMotion.WaterEase
+                        )
                     )
                 }
             }
@@ -109,17 +160,21 @@ fun Modifier.liquidTouchRipple(
             val h = size.height
             if (w <= 1f || h <= 1f) return@drawWithContent
 
-            val maxR = max(w, h) * (0.62f + p * 0.58f)
-            val r = (maxR * (0.15f + p * 0.85f)).coerceAtLeast(1f)
+            val maxR = max(w, h) * (0.58f + p * (0.45f + k * 0.25f))
+            val r = (maxR * (0.14f + p * 0.86f)).coerceAtLeast(1f)
             val fade = (1f - p) * (1f - p)
-            val alpha = (0.34f * k * fade).coerceIn(0f, 0.42f)
+            val alpha = (0.04f + curve * 0.58f) * fade
+            if (alpha <= 0.003f) return@drawWithContent
 
+            // Low settings are wide soft mist; high settings tighten into a crisp punchy caustic crest
+            val innerStop = (0.30f + k * 0.34f).coerceIn(0.30f, 0.68f)
+            val peakStop = (0.68f + k * 0.16f).coerceIn(0.68f, 0.88f)
             drawCircle(
                 brush = Brush.radialGradient(
                     colorStops = arrayOf(
-                        0f to color.copy(alpha = alpha * 0.28f),
-                        0.48f to color.copy(alpha = alpha * 0.72f),
-                        0.76f to color.copy(alpha = alpha),
+                        0f to color.copy(alpha = alpha * (0.18f + (1f - k) * 0.22f)),
+                        innerStop to color.copy(alpha = alpha * 0.60f),
+                        peakStop to color.copy(alpha = alpha.coerceAtMost(0.64f)),
                         1f to Color.Transparent
                     ),
                     center = tapPos,
@@ -132,8 +187,8 @@ fun Modifier.liquidTouchRipple(
 }
 
 /**
- * Clean thick-glass specular bevel + edge light-bending highlight (NO waves!).
- * Reusable across Boxes, Bars, Selectors, Switches & Circle Controls.
+ * Rich multi-layer optical glass bevel, curved refraction arc, prism dispersion edge split,
+ * frosted haze & convex center dome sheen (ZERO fake waves!).
  */
 fun DrawScope.drawOpticalGlassBevel(
     cornerRadiusPx: Float,
@@ -142,7 +197,11 @@ fun DrawScope.drawOpticalGlassBevel(
     bend: Float,
     magnification: Float,
     lightAngleDeg: Float,
-    isDark: Boolean
+    isDark: Boolean,
+    dispersion: Float = bend * 0.45f,
+    blurHint: Float = 0f,
+    tintMix: Float = 0f,
+    accentColor: Color = Color.White
 ) {
     val w = size.width
     val h = size.height
@@ -150,60 +209,110 @@ fun DrawScope.drawOpticalGlassBevel(
     val t = thickness.coerceIn(0f, 1f)
     val l = innerLight.coerceIn(0f, 1.4f)
     val b = bend.coerceIn(0f, 1f)
-    val magBoost = ((magnification - 1f).coerceIn(0f, 0.25f) * 2.4f)
+    val d = dispersion.coerceIn(0f, 1f)
+    val bh = blurHint.coerceIn(0f, 1f)
+    val magDelta = (magnification - 1f).coerceIn(-0.05f, 0.25f)
     val lightDir = lightVector(lightAngleDeg)
     val start = Offset(if (lightDir.x > 0) 0f else w, if (lightDir.y > 0) 0f else h)
     val end = Offset(if (lightDir.x > 0) w else 0f, if (lightDir.y > 0) h else 0f)
     val r = cornerRadiusPx.coerceIn(0f, minOf(w, h) * 0.5f)
 
-    // 1. Thick curved glass lip bevel (inner thickness refraction)
-    if (t > 0.04f || l > 0.04f) {
-        val bevelStroke = (1.5.dp.toPx() + t * 5.5.dp.toPx()).coerceAtMost(minOf(w, h) * 0.35f)
-        val topA = ((if (isDark) 0.20f else 0.56f) * (0.35f + t * 0.50f) * (0.4f + l * 0.45f)).coerceIn(0f, 0.68f)
+    // 1. Optional frosted haze boost (gives non-AGSL boxes/switches/controls clear milky blur response)
+    if (bh > 0.04f) {
+        val hazeColor = lerp(Color.White, accentColor, tintMix.coerceIn(0f, 1f) * 0.5f)
+        drawRoundRect(
+            color = hazeColor.copy(alpha = (bh * if (isDark) 0.075f else 0.22f).coerceIn(0f, 0.26f)),
+            cornerRadius = CornerRadius(r)
+        )
+    }
+
+    // 2. Convex dome magnification sheen (center brighter when magnifying > 1.0x)
+    if (magDelta > 0.01f) {
+        val domeR = maxOf(w, h) * (0.48f + magDelta * 1.4f)
+        val domeCenter = Offset(w * (0.5f + lightDir.x * 0.14f), h * (0.38f + lightDir.y * 0.14f))
+        drawRoundRect(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = (magDelta * (if (isDark) 0.62f else 0.85f)).coerceIn(0f, 0.28f)),
+                    Color.Transparent
+                ),
+                center = domeCenter,
+                radius = domeR
+            ),
+            cornerRadius = CornerRadius(r)
+        )
+    }
+
+    // 3. Thick curved sculpted glass lip bevel (dramatic 0..8.5dp inner edge depth)
+    if (t > 0.02f || l > 0.04f) {
+        val bevelStroke = (0.8.dp.toPx() + t * 7.8.dp.toPx()).coerceAtMost(minOf(w, h) * 0.38f)
+        val topA = ((if (isDark) 0.24f else 0.64f) * (0.28f + t * 0.62f) * (0.35f + l * 0.52f)).coerceIn(0f, 0.78f)
         drawRoundRect(
             brush = Brush.linearGradient(
                 colorStops = arrayOf(
                     0f to Color.White.copy(alpha = topA),
-                    0.34f to Color.Transparent,
-                    0.72f to Color.Transparent,
-                    1f to Color.White.copy(alpha = topA * 0.42f)
+                    0.32f to Color.Transparent,
+                    0.70f to Color.Transparent,
+                    1f to Color.White.copy(alpha = topA * 0.48f)
                 ),
                 start = start,
                 end = end
             ),
-            topLeft = Offset(bevelStroke * 0.42f, bevelStroke * 0.42f),
-            size = Size((w - bevelStroke * 0.84f).coerceAtLeast(1f), (h - bevelStroke * 0.84f).coerceAtLeast(1f)),
-            cornerRadius = CornerRadius((r - bevelStroke * 0.35f).coerceAtLeast(0f)),
+            topLeft = Offset(bevelStroke * 0.44f, bevelStroke * 0.44f),
+            size = Size((w - bevelStroke * 0.88f).coerceAtLeast(1f), (h - bevelStroke * 0.88f).coerceAtLeast(1f)),
+            cornerRadius = CornerRadius((r - bevelStroke * 0.38f).coerceAtLeast(0f)),
             style = Stroke(width = bevelStroke)
         )
     }
 
-    // 2. Subtle optical prism edge bend (R/B hairline dispersion along glass curve — ZERO waves!)
-    if (b > 0.05f || magBoost > 0.05f) {
-        val prismA = ((0.06f + b * 0.14f + magBoost * 0.08f) * (if (isDark) 1.0f else 0.58f)).coerceIn(0f, 0.28f)
-        val inset = (1.2f + t * 2.2f).dp.toPx()
-        val strokeW = (0.9f + b * 1.1f).dp.toPx()
+    // 4. Curved inner optical bend band (crisp specular meniscus line — zero waves!)
+    if (b > 0.04f) {
+        val bendInset = (1.5f + t * 3.8f).dp.toPx().coerceAtMost(minOf(w, h) * 0.25f)
+        val bendAlpha = ((0.06f + progressiveCurve(b) * 0.34f) * (0.5f + l * 0.35f)).coerceIn(0f, 0.50f)
+        drawRoundRect(
+            brush = Brush.linearGradient(
+                colorStops = arrayOf(
+                    0f to Color.White.copy(alpha = bendAlpha),
+                    0.26f to Color.White.copy(alpha = bendAlpha * 0.22f),
+                    0.50f to Color.Transparent,
+                    0.78f to Color.White.copy(alpha = bendAlpha * 0.16f),
+                    1f to Color.White.copy(alpha = bendAlpha * 0.75f)
+                ),
+                start = Offset(0f, 0f),
+                end = Offset(w, h)
+            ),
+            topLeft = Offset(bendInset, bendInset),
+            size = Size((w - bendInset * 2f).coerceAtLeast(1f), (h - bendInset * 2f).coerceAtLeast(1f)),
+            cornerRadius = CornerRadius((r - bendInset * 0.6f).coerceAtLeast(0f)),
+            style = Stroke(width = (0.9f + b * 1.8f).dp.toPx())
+        )
+    }
+
+    // 5. Prism chromatic edge dispersion (cyan/amber split — zero waves!)
+    if (d > 0.03f) {
+        val prismA = ((0.05f + progressiveCurve(d) * 0.38f) * (if (isDark) 1.0f else 0.65f)).coerceIn(0f, 0.42f)
+        val pInset = (1.0f + t * 2.4f).dp.toPx().coerceAtMost(minOf(w, h) * 0.22f)
+        val pW = (0.9f + d * 1.6f).dp.toPx()
         drawRoundRect(
             brush = Brush.linearGradient(
                 colorStops = arrayOf(
                     0f to Color(0xFF7CE8FF).copy(alpha = prismA),
-                    0.5f to Color.Transparent,
-                    1f to Color(0xFFFFB28A).copy(alpha = prismA * 0.72f)
+                    0.48f to Color.Transparent,
+                    1f to Color(0xFFFFB28A).copy(alpha = prismA * 0.78f)
                 ),
                 start = start,
                 end = end
             ),
-            topLeft = Offset(inset, inset),
-            size = Size((w - inset * 2f).coerceAtLeast(1f), (h - inset * 2f).coerceAtLeast(1f)),
-            cornerRadius = CornerRadius((r - inset * 0.6f).coerceAtLeast(0f)),
-            style = Stroke(width = strokeW)
+            topLeft = Offset(pInset, pInset),
+            size = Size((w - pInset * 2f).coerceAtLeast(1f), (h - pInset * 2f).coerceAtLeast(1f)),
+            cornerRadius = CornerRadius((r - pInset * 0.6f).coerceAtLeast(0f)),
+            style = Stroke(width = pW)
         )
     }
 }
 
 /**
- * Bespoke sculpted 3D Liquid Glass Toggle Switch driven entirely by `fx.switchStyle`
- * (Thickness, Opacity/Heavy, 3D Depth, Inner Light, Light Bend, Magnification, Bounce & Touch Ripple).
+ * Bespoke sculpted 3D Liquid Glass Toggle Switch driven 100% by `fx.switchStyle` (all 15 controls!).
  */
 @Composable
 fun GlassLiquidSwitch(
@@ -220,9 +329,12 @@ fun GlassLiquidSwitch(
     val thumbSize = 23.dp
     val pad = 4.dp
     val travelDist = trackW - thumbSize - pad * 2
-    val trackShape = remember { RoundedCornerShape(999.dp) }
-    val trackRadPx = with(density) { (trackH * 0.5f).toPx() }
-    val thumbRadPx = with(density) { (thumbSize * 0.5f).toPx() }
+    val scaledTrackRad = (15.5f * st.cornerScale.coerceIn(0.45f, 1.45f)).dp
+    val scaledThumbRad = (11.5f * st.cornerScale.coerceIn(0.45f, 1.45f)).dp
+    val trackShape = remember(scaledTrackRad) { RoundedCornerShape(scaledTrackRad) }
+    val thumbShape = remember(scaledThumbRad) { RoundedCornerShape(scaledThumbRad) }
+    val trackRadPx = with(density) { scaledTrackRad.toPx() }
+    val thumbRadPx = with(density) { scaledThumbRad.toPx() }
 
     val targetOffset = if (checked) travelDist else 0.dp
     val leadX by animateDpAsState(
@@ -236,26 +348,28 @@ fun GlassLiquidSwitch(
         label = "sw_tail"
     )
     val thumbX = minOf(leadX, tailX)
-    val stretchW = (maxOf(leadX, tailX) - thumbX + thumbSize).coerceIn(thumbSize, trackW - pad * 2)
+    val stretchExtra = (maxOf(leadX, tailX) - thumbX) * (0.35f + st.pressMorph * 0.85f)
+    val stretchW = (thumbSize + stretchExtra).coerceIn(thumbSize, trackW - pad * 2)
 
     val thumbScale by animateFloatAsState(
-        targetValue = if (checked) 1f + (st.magnification - 1f).coerceIn(0f, 0.25f) * 0.35f else 0.96f,
+        targetValue = if (checked) 1f + (st.magnification - 1f).coerceIn(-0.05f, 0.25f) * 0.55f else 0.94f,
         animationSpec = shapeBounceFloatSpring(st.bounce),
         label = "sw_scale"
     )
+    val onTint = lerp(if (palette.isDark) Color(0xFF98B0A8) else Color(0xFF6B7F78), palette.accent, st.tintMix.coerceIn(0f, 1f))
     val trackBaseColor by animateColorAsState(
         targetValue = if (checked) {
-            palette.accent.copy(alpha = (0.48f + st.opacity * 0.48f).coerceIn(0.32f, 0.98f))
+            onTint.copy(alpha = (0.30f + st.opacity * 0.68f).coerceIn(0.18f, 0.98f))
         } else if (palette.isDark) {
-            Color.White.copy(alpha = (0.08f + st.opacity * 0.16f).coerceIn(0.08f, 0.32f))
+            lerp(Color.White, palette.accent, st.tintMix * 0.28f).copy(alpha = (0.06f + st.opacity * 0.28f).coerceIn(0.06f, 0.42f))
         } else {
-            Color(0xFF14211D).copy(alpha = (0.08f + st.opacity * 0.14f).coerceIn(0.08f, 0.28f))
+            lerp(Color(0xFF14211D), palette.accent, st.tintMix * 0.25f).copy(alpha = (0.06f + st.opacity * 0.24f).coerceIn(0.06f, 0.36f))
         },
-        animationSpec = HorizonMotion.crisp(160),
+        animationSpec = HorizonMotion.crisp(150),
         label = "sw_track"
     )
 
-    val borderW = (0.8f + st.glassThickness * 1.15f).dp
+    val borderW = st.borderWidthDp.coerceIn(0.4f, 3.4f).dp
     val effectiveAlpha = if (enabled) 1f else 0.45f
 
     Box(
@@ -264,12 +378,14 @@ fun GlassLiquidSwitch(
             .height(trackH)
             .graphicsLayer { alpha = effectiveAlpha }
             .drawBehind {
-                if (st.depth3d > 0.05f && size.width > 1f) {
+                if (size.width <= 1f) return@drawBehind
+                drawShapeOuterGlow(trackRadPx, st.outerGlow, if (checked) palette.accentBright else Color.White)
+                if (st.depth3d > 0.04f) {
                     drawOuterOnlyShadow(
                         cornerRadiusPx = trackRadPx,
-                        elevationDp = 1.5f + st.depth3d * 5.5f,
+                        elevationDp = 1.2f + st.depth3d * 7.5f,
                         lightAngleDeg = palette.lightAngleDeg,
-                        alphaStrength = if (palette.isDark) 0.85f else 0.34f
+                        alphaStrength = if (palette.isDark) 0.92f else 0.38f
                     )
                 }
             }
@@ -277,9 +393,9 @@ fun GlassLiquidSwitch(
             .background(
                 Brush.verticalGradient(
                     listOf(
-                        lerp(trackBaseColor, Color.White, if (checked) 0.16f * st.innerLight.coerceAtMost(1.2f) else 0.06f),
+                        lerp(trackBaseColor, Color.White, if (checked) 0.16f * st.innerLight.coerceAtMost(1.3f) else 0.08f),
                         trackBaseColor,
-                        lerp(trackBaseColor, Color.Black, 0.18f * st.depth3d)
+                        lerp(trackBaseColor, Color.Black, 0.24f * st.depth3d)
                     )
                 )
             )
@@ -292,20 +408,24 @@ fun GlassLiquidSwitch(
                 drawContent()
                 drawOpticalGlassBevel(
                     cornerRadiusPx = trackRadPx,
-                    thickness = st.glassThickness * 0.72f,
-                    innerLight = st.innerLight * 0.85f,
-                    bend = st.bend * 0.80f,
+                    thickness = st.glassThickness * 0.78f,
+                    innerLight = st.innerLight * 0.90f,
+                    bend = st.bend * 0.85f,
                     magnification = st.magnification,
                     lightAngleDeg = palette.lightAngleDeg,
-                    isDark = palette.isDark
+                    isDark = palette.isDark,
+                    dispersion = st.dispersion,
+                    blurHint = st.blurDp / 36f,
+                    tintMix = st.tintMix,
+                    accentColor = palette.accent
                 )
             }
             .border(
                 width = borderW,
                 brush = Brush.verticalGradient(
                     listOf(
-                        Color.White.copy(alpha = ((if (palette.isDark) 0.38f else 0.82f) * (0.45f + st.innerLight * 0.40f)).coerceIn(0.14f, 0.88f)),
-                        Color.White.copy(alpha = (0.10f + st.bend * 0.18f).coerceAtMost(0.42f))
+                        Color.White.copy(alpha = ((if (palette.isDark) 0.42f else 0.86f) * (0.42f + st.innerLight * 0.42f)).coerceIn(0.12f, 0.92f)),
+                        Color.White.copy(alpha = (0.10f + st.bend * 0.22f).coerceAtMost(0.48f))
                     )
                 ),
                 shape = trackShape
@@ -332,18 +452,18 @@ fun GlassLiquidSwitch(
                     if (st.depth3d > 0.04f && size.width > 1f) {
                         drawOuterOnlyShadow(
                             cornerRadiusPx = thumbRadPx,
-                            elevationDp = 1.5f + st.depth3d * 5.0f,
+                            elevationDp = 1.4f + st.depth3d * 6.0f,
                             lightAngleDeg = palette.lightAngleDeg,
-                            alphaStrength = if (checked || palette.isDark) 0.70f else 0.34f
+                            alphaStrength = if (checked || palette.isDark) 0.76f else 0.36f
                         )
                     }
                 }
-                .clip(CircleShape)
+                .clip(thumbShape)
                 .background(
                     Brush.verticalGradient(
                         listOf(
-                            Color.White.copy(alpha = (0.86f + st.opacity * 0.14f).coerceAtMost(1f)),
-                            lerp(Color.White, if (checked) palette.accentBright else Color(0xFFD5DFDB), 0.14f + st.glassThickness * 0.14f)
+                            Color.White.copy(alpha = (0.76f + st.opacity * 0.24f).coerceAtMost(1f)),
+                            lerp(Color.White, if (checked) palette.accentBright else Color(0xFFD5DFDB), 0.10f + st.glassThickness * 0.18f + st.tintMix * 0.12f)
                         )
                     )
                 )
@@ -351,20 +471,24 @@ fun GlassLiquidSwitch(
                     drawContent()
                     drawOpticalGlassBevel(
                         cornerRadiusPx = thumbRadPx,
-                        thickness = st.glassThickness * 0.90f,
+                        thickness = st.glassThickness * 0.92f,
                         innerLight = st.innerLight,
                         bend = st.bend,
                         magnification = st.magnification,
                         lightAngleDeg = palette.lightAngleDeg,
-                        isDark = false
+                        isDark = false,
+                        dispersion = st.dispersion,
+                        blurHint = st.blurDp / 48f,
+                        tintMix = st.tintMix * 0.5f,
+                        accentColor = palette.accent
                     )
                 }
                 .border(
-                    width = (0.7f + st.glassThickness * 0.5f).dp,
+                    width = (borderW * 0.65f).coerceIn(0.4.dp, 2.2.dp),
                     brush = Brush.verticalGradient(
                         listOf(Color.White, Color.White.copy(alpha = 0.25f))
                     ),
-                    shape = CircleShape
+                    shape = thumbShape
                 )
         )
     }

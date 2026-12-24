@@ -85,10 +85,10 @@ fun Glass3DIconBadge(
     val cs = com.horizon.study.ui.theme.LocalFx.current.controlStyle
     val density = LocalDensity.current
     val use3d = palette.iconGlow3d
-    val depth = if (use3d) ((palette.iconDepth3d * 0.45f + cs.depth3d * 0.55f)).coerceIn(0f, 1f) else 0f
-    val edgeGlow = if (use3d) ((palette.iconGlowStrength * 0.45f + cs.innerLight * 0.55f)).coerceIn(0f, 1.5f) else 0f
+    val depth = if (use3d) cs.depth3d.coerceIn(0f, 1f) else 0f
+    val edgeGlow = if (use3d) cs.innerLight.coerceIn(0f, 1.4f) else 0f
     val coreTint = tint ?: if (emphasized) palette.accent else if (palette.isDark) palette.accentBright else palette.accent
-    val scaledRadius = cornerRadius * palette.cornerScale.coerceIn(0.55f, 1.40f)
+    val scaledRadius = cornerRadius * cs.cornerScale.coerceIn(0.45f, 1.45f)
     val radiusPx = with(density) { scaledRadius.toPx() }
     val shape = remember(scaledRadius) { RoundedCornerShape(scaledRadius) }
 
@@ -100,20 +100,23 @@ fun Glass3DIconBadge(
         modifier = modifier
             .size(size)
             .drawBehind {
-                if (use3d && depth > 0.05f && this@drawBehind.size.width > 1f) {
+                if (this@drawBehind.size.width <= 1f) return@drawBehind
+                drawShapeOuterGlow(radiusPx, cs.outerGlow, coreTint)
+                if (use3d && depth > 0.04f) {
                     drawOuterOnlyShadow(
                         cornerRadiusPx = radiusPx,
-                        elevationDp = 2f + depth * 5f,
+                        elevationDp = 1.5f + depth * 6.5f,
                         lightAngleDeg = palette.lightAngleDeg,
-                        alphaStrength = if (palette.isDark) 0.92f else 0.48f
+                        alphaStrength = if (palette.isDark) 0.94f else 0.48f
                     )
                 }
             }
             .clip(shape)
             .background(
                 if (!use3d) {
+                    val baseCol = lerp(palette.surfaceGlassStrong, coreTint, cs.tintMix.coerceIn(0f, 1f))
                     Brush.linearGradient(
-                        listOf(coreTint.copy(alpha = 0.24f), coreTint.copy(alpha = 0.14f)),
+                        listOf(baseCol.copy(alpha = cs.opacity.coerceIn(0.18f, 0.98f)), baseCol.copy(alpha = (cs.opacity * 0.88f).coerceIn(0.14f, 0.96f))),
                         start = litStart,
                         end = litEnd
                     )
@@ -121,29 +124,31 @@ fun Glass3DIconBadge(
                     Brush.linearGradient(
                         colorStops = arrayOf(
                             0f to lerp(coreTint, Color.White, (0.20f * (0.6f + edgeGlow * 0.35f)).coerceAtMost(0.38f)),
-                            0.48f to coreTint,
+                            0.48f to coreTint.copy(alpha = (0.45f + cs.opacity * 0.55f).coerceIn(0.35f, 1f)),
                             1f to lerp(coreTint, Color.Black, 0.28f * (0.5f + depth * 0.5f))
                         ),
                         start = litStart,
                         end = litEnd
                     )
                 } else if (palette.isDark) {
+                    val baseTint = lerp(palette.barTintBase, coreTint, cs.tintMix.coerceIn(0f, 1f) * 0.55f)
                     Brush.linearGradient(
                         colorStops = arrayOf(
-                            0f to lerp(palette.barTintBase, Color.White, 0.12f * (0.5f + edgeGlow * 0.4f))
-                                .copy(alpha = (0.36f + cs.opacity * 0.54f).coerceIn(0.28f, 0.92f)),
-                            0.55f to palette.barTintBase.copy(alpha = (0.28f + cs.opacity * 0.48f).coerceIn(0.22f, 0.84f)),
-                            1f to Color.Black.copy(alpha = (0.22f + depth * 0.20f).coerceIn(0.14f, 0.48f))
+                            0f to lerp(baseTint, Color.White, 0.12f * (0.45f + edgeGlow * 0.45f))
+                                .copy(alpha = (0.20f + cs.opacity * 0.76f).coerceIn(0.12f, 0.98f)),
+                            0.55f to baseTint.copy(alpha = (0.14f + cs.opacity * 0.72f).coerceIn(0.10f, 0.94f)),
+                            1f to Color.Black.copy(alpha = (0.18f + depth * 0.28f).coerceIn(0.10f, 0.54f))
                         ),
                         start = litStart,
                         end = litEnd
                     )
                 } else {
+                    val baseTint = lerp(Color.White, coreTint, cs.tintMix.coerceIn(0f, 1f) * 0.45f)
                     Brush.linearGradient(
                         colorStops = arrayOf(
-                            0f to Color.White.copy(alpha = (0.78f + cs.opacity * 0.20f).coerceAtMost(0.98f)),
-                            0.58f to lerp(Color.White, coreTint, 0.12f).copy(alpha = (0.66f + cs.opacity * 0.26f).coerceAtMost(0.94f)),
-                            1f to lerp(Color(0xFFD5E1DC), coreTint, 0.12f).copy(alpha = (0.70f + cs.opacity * 0.24f).coerceAtMost(0.96f))
+                            0f to Color.White.copy(alpha = (0.48f + cs.opacity * 0.50f).coerceAtMost(0.99f)),
+                            0.58f to baseTint.copy(alpha = (0.42f + cs.opacity * 0.50f).coerceAtMost(0.96f)),
+                            1f to lerp(Color(0xFFD5E1DC), coreTint, cs.tintMix * 0.35f).copy(alpha = (0.48f + cs.opacity * 0.46f).coerceAtMost(0.96f))
                         ),
                         start = litStart,
                         end = litEnd
@@ -151,25 +156,29 @@ fun Glass3DIconBadge(
                 }
             )
             .drawBehind {
-                if (use3d) {
+                if (use3d && this@drawBehind.size.width > 1f) {
                     drawOpticalGlassBevel(
                         cornerRadiusPx = radiusPx,
-                        thickness = cs.glassThickness * 0.85f,
-                        innerLight = edgeGlow * 0.90f,
+                        thickness = cs.glassThickness * 0.88f,
+                        innerLight = edgeGlow,
                         bend = cs.bend,
                         magnification = cs.magnification,
                         lightAngleDeg = palette.lightAngleDeg,
-                        isDark = palette.isDark
+                        isDark = palette.isDark,
+                        dispersion = cs.dispersion,
+                        blurHint = cs.blurDp / 36f,
+                        tintMix = cs.tintMix,
+                        accentColor = coreTint
                     )
                 }
             }
             .border(
-                width = (if (use3d) (0.75f + cs.glassThickness * 0.60f) else 0.75f).dp,
+                width = cs.borderWidthDp.coerceIn(0.4f, 3.4f).dp,
                 brush = Brush.linearGradient(
                     colors = listOf(
-                        Color.White.copy(alpha = ((if (palette.isDark) 0.36f else 0.92f) * (0.40f + edgeGlow * 0.40f)).coerceIn(0.14f, 0.92f)),
-                        coreTint.copy(alpha = 0.14f),
-                        Color.White.copy(alpha = (0.10f * edgeGlow).coerceIn(0f, 0.24f))
+                        Color.White.copy(alpha = ((if (palette.isDark) 0.38f else 0.92f) * (0.38f + edgeGlow * 0.44f)).coerceIn(0.12f, 0.95f)),
+                        coreTint.copy(alpha = 0.14f + cs.tintMix * 0.22f),
+                        Color.White.copy(alpha = (0.12f * edgeGlow).coerceIn(0f, 0.30f))
                     ),
                     start = litStart,
                     end = litEnd

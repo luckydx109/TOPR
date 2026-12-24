@@ -317,8 +317,10 @@ fun ManageScreen(
                 onSelect = { idx -> repository.updateSettings { it.copy(themeMode = themeModes[idx]) } }
             )
             Spacer(Modifier.height(10.dp))
-            // Quick 1-Tap Template Swatches (Dark + Light, Rose removed)
+            // Quick 1-Tap Template Swatches (Default + Minimal + Dark + Light)
             val quickPresets = listOf(
+                GlassPreset.DEFAULT_TOPR,
+                GlassPreset.MINIMAL,
                 GlassPreset.LOGO_GRAPHITE,
                 GlassPreset.DEEP_OBSIDIAN,
                 GlassPreset.NEBULA_INDIGO,
@@ -651,7 +653,7 @@ fun ManageScreen(
                 )
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("TOPR v2.6.0", color = palette.textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("TOPR v2.7.0", color = palette.textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.ExtraBold)
                     Text(
                         text = "Made by luckyXdevelopers",
                         color = palette.accentText,

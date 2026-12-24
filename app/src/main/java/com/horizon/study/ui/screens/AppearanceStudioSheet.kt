@@ -195,9 +195,9 @@ fun AppearanceStudioScreen(
             }
             GlassIconButton(
                 icon = Icons.Rounded.Refresh,
-                contentDescription = "Reset to Logo Default",
+                contentDescription = "Reset to Default",
                 size = 38.dp,
-                onClick = { repository.updateSettings { applyGlassPreset(GlassPreset.LOGO_GRAPHITE, it) } }
+                onClick = { repository.updateSettings { applyGlassPreset(GlassPreset.DEFAULT_TOPR, it) } }
             )
         }
 
@@ -762,15 +762,25 @@ fun AppearanceStudioScreen(
                             )
                         }
 
-                        // Live Interactive Preview Card
-                        GlassCard(cornerRadius = 24.dp, padding = PaddingValues(14.dp)) {
-                            Text(
-                                text = "LIVE PREVIEW · TAP TO TEST",
-                                color = palette.textTertiary,
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = 0.8.sp
-                            )
+                        // Live Interactive Preview Card (tappable to test Boxes ripple, bounce & morph!)
+                        GlassCard(
+                            cornerRadius = 24.dp,
+                            padding = PaddingValues(14.dp),
+                            onClick = { previewSwitchOn = !previewSwitchOn }
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "LIVE PREVIEW · TAP BOX OR CONTROLS",
+                                    color = palette.textTertiary,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = 0.7.sp
+                                )
+                            }
                             Spacer(Modifier.height(10.dp))
                             GlassSegmentedControl(
                                 options = listOf("Tab A", "Tab B", "Tab C"),
@@ -813,19 +823,19 @@ fun AppearanceStudioScreen(
                             }
                         }
 
-                        // 1-Tap Material Presets + All 8 Sliders
+                        // 1-Tap Material Presets + All 15 Bar-Grade Sliders
                         GlassCard(cornerRadius = 24.dp, padding = PaddingValues(16.dp)) {
-                            StudioHeader(Icons.Rounded.Layers, "${shapeCategory.label} Glass Material")
+                            StudioHeader(Icons.Rounded.Layers, "${shapeCategory.label} · Glass Body")
                             Spacer(Modifier.height(10.dp))
                             val shapePresets = listOf(
-                                "Clear" to ShapeGlassStyle(0.28f, 0.34f, 0.35f, 0.45f, 0.25f, 1.02f, 0.40f, 0.28f),
-                                "Thick" to ShapeGlassStyle(0.82f, 0.78f, 0.80f, 0.76f, 0.62f, 1.08f, 0.52f, 0.40f),
-                                "Liquid" to ShapeGlassStyle(0.68f, 0.68f, 0.72f, 0.82f, 0.65f, 1.10f, 0.82f, 0.72f),
-                                "Heavy" to ShapeGlassStyle(0.95f, 0.90f, 0.92f, 0.84f, 0.70f, 1.10f, 0.48f, 0.38f)
+                                "Minimal" to ShapeGlassStyle(0.10f, 0.90f, 0f, 0.0f, 0.12f, 0.0f, 0.0f, 0.0f, 1.0f, 0.9f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f),
+                                "Clear" to ShapeGlassStyle(0.28f, 0.30f, 10f, 0.35f, 0.45f, 0.0f, 0.25f, 0.12f, 1.02f, 0.85f, 1.0f, 0.04f, 0.38f, 0.20f, 0.22f),
+                                "Thick" to ShapeGlassStyle(0.84f, 0.78f, 22f, 0.80f, 0.80f, 0.15f, 0.65f, 0.38f, 1.08f, 1.55f, 1.05f, 0.10f, 0.50f, 0.32f, 0.42f),
+                                "Heavy" to ShapeGlassStyle(0.96f, 0.92f, 28f, 0.94f, 0.88f, 0.25f, 0.74f, 0.45f, 1.12f, 2.0f, 1.0f, 0.16f, 0.46f, 0.28f, 0.38f)
                             )
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 shapePresets.forEach { (label, stylePreset) ->
                                     Box(
@@ -836,9 +846,9 @@ fun AppearanceStudioScreen(
                                             .wateryPress(scaleDown = 0.92f) {
                                                 applyShape { old ->
                                                     if (shapeCategory == ShapeCategory.WIDGETS) {
-                                                        stylePreset.copy(bounce = 0f, ripple = 0f)
+                                                        stylePreset.copy(bounce = 0f, pressMorph = 0f, ripple = 0f)
                                                     } else {
-                                                        stylePreset
+                                                        stylePreset.copy(tintMix = old.tintMix)
                                                     }
                                                 }
                                             }
@@ -849,7 +859,7 @@ fun AppearanceStudioScreen(
                                         Text(
                                             text = label,
                                             color = palette.textPrimary,
-                                            fontSize = 11.5.sp,
+                                            fontSize = 11.sp,
                                             fontWeight = FontWeight.ExtraBold
                                         )
                                     }
@@ -867,8 +877,15 @@ fun AppearanceStudioScreen(
                                 label = "Opacity / Heavy",
                                 valueText = "${(curShape.opacity * 100).roundToInt()}%",
                                 value = curShape.opacity,
-                                range = 0.12f..0.98f,
+                                range = 0.08f..0.98f,
                                 onChange = { v -> applyShape { it.copy(opacity = v) } }
+                            )
+                            StudioSliderRow(
+                                label = "Blur / Frost Haze",
+                                valueText = "${curShape.blurDp.roundToInt()} dp",
+                                value = curShape.blurDp,
+                                range = 0f..36f,
+                                onChange = { v -> applyShape { it.copy(blurDp = v) } }
                             )
                             StudioSliderRow(
                                 label = "3D Depth",
@@ -878,11 +895,45 @@ fun AppearanceStudioScreen(
                                 onChange = { v -> applyShape { it.copy(depth3d = v) } }
                             )
                             StudioSliderRow(
+                                label = "Corner Roundness",
+                                valueText = "${(curShape.cornerScale * 100).roundToInt()}%",
+                                value = curShape.cornerScale,
+                                range = 0.45f..1.45f,
+                                onChange = { v -> applyShape { it.copy(cornerScale = v) } }
+                            )
+                            StudioSliderRow(
+                                label = "Border Thickness",
+                                valueText = String.format("%.1f dp", curShape.borderWidthDp),
+                                value = curShape.borderWidthDp,
+                                range = 0.4f..3.4f,
+                                onChange = { v -> applyShape { it.copy(borderWidthDp = v) } }
+                            )
+                            StudioSliderRow(
+                                label = "Accent Tint Mix",
+                                valueText = "${(curShape.tintMix * 100).roundToInt()}%",
+                                value = curShape.tintMix,
+                                range = 0f..1f,
+                                onChange = { v -> applyShape { it.copy(tintMix = v) } }
+                            )
+                        }
+
+                        // Optical Lens & Edges Card
+                        GlassCard(cornerRadius = 24.dp, padding = PaddingValues(16.dp)) {
+                            StudioHeader(Icons.Rounded.AutoAwesome, "Optical Lens & Edges")
+                            Spacer(Modifier.height(6.dp))
+                            StudioSliderRow(
                                 label = "Inner Light",
                                 valueText = "${(curShape.innerLight * 100).roundToInt()}%",
                                 value = curShape.innerLight,
                                 range = 0f..1.4f,
                                 onChange = { v -> applyShape { it.copy(innerLight = v) } }
+                            )
+                            StudioSliderRow(
+                                label = "Outer Glow (0=Off → 100%=Strong)",
+                                valueText = "${(curShape.outerGlow * 100).roundToInt()}%",
+                                value = curShape.outerGlow,
+                                range = 0f..1f,
+                                onChange = { v -> applyShape { it.copy(outerGlow = v) } }
                             )
                             StudioSliderRow(
                                 label = "Optical Light Bend",
@@ -892,20 +943,45 @@ fun AppearanceStudioScreen(
                                 onChange = { v -> applyShape { it.copy(bend = v) } }
                             )
                             StudioSliderRow(
+                                label = "Prism Dispersion",
+                                valueText = "${(curShape.dispersion * 100).roundToInt()}%",
+                                value = curShape.dispersion,
+                                range = 0f..1f,
+                                onChange = { v -> applyShape { it.copy(dispersion = v) } }
+                            )
+                            StudioSliderRow(
                                 label = "Magnification",
                                 valueText = String.format("%.2fx", curShape.magnification),
                                 value = curShape.magnification,
                                 range = 0.95f..1.25f,
                                 onChange = { v -> applyShape { it.copy(magnification = v) } }
                             )
-                            if (shapeCategory != ShapeCategory.WIDGETS) {
-                                HorizontalDivider(color = palette.divider, modifier = Modifier.padding(vertical = 6.dp))
+                        }
+
+                        // Touch & Motion Card (progressive soft→medium→harsh curve)
+                        if (shapeCategory != ShapeCategory.WIDGETS) {
+                            GlassCard(cornerRadius = 24.dp, padding = PaddingValues(16.dp)) {
+                                StudioHeader(Icons.Rounded.WaterDrop, "Touch & Motion")
+                                Text(
+                                    text = "Low = off / whisper soft · Mid = smooth · High = bold & harsh",
+                                    color = palette.textTertiary,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(top = 4.dp, bottom = 6.dp)
+                                )
                                 StudioSliderRow(
                                     label = "Bounce Elasticity",
                                     valueText = "${(curShape.bounce * 100).roundToInt()}%",
                                     value = curShape.bounce,
                                     range = 0f..1f,
                                     onChange = { v -> applyShape { it.copy(bounce = v) } }
+                                )
+                                StudioSliderRow(
+                                    label = "Press Morph / Squash",
+                                    valueText = "${(curShape.pressMorph * 100).roundToInt()}%",
+                                    value = curShape.pressMorph,
+                                    range = 0f..1f,
+                                    onChange = { v -> applyShape { it.copy(pressMorph = v) } }
                                 )
                                 StudioSliderRow(
                                     label = "Touch Ripple",
@@ -915,11 +991,37 @@ fun AppearanceStudioScreen(
                                     onChange = { v -> applyShape { it.copy(ripple = v) } }
                                 )
                             }
-                            Spacer(Modifier.height(6.dp))
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (shapeCategory != ShapeCategory.ALL) {
+                                GlassPillButton(
+                                    label = "Reset ${shapeCategory.label}",
+                                    icon = Icons.Rounded.Refresh,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = {
+                                        val def = AppSettings()
+                                        repository.updateSettings { s ->
+                                            when (shapeCategory) {
+                                                ShapeCategory.SELECTOR -> s.copy(selectorStyle = def.selectorStyle)
+                                                ShapeCategory.BARS -> s.copy(barStyle = def.barStyle)
+                                                ShapeCategory.BOXES -> s.copy(boxStyle = def.boxStyle)
+                                                ShapeCategory.SWITCHES -> s.copy(switchStyle = def.switchStyle)
+                                                ShapeCategory.CONTROLS -> s.copy(controlStyle = def.controlStyle)
+                                                ShapeCategory.WIDGETS -> s.copy(widgetStyle = def.widgetStyle)
+                                                ShapeCategory.ALL -> s
+                                            }
+                                        }
+                                    }
+                                )
+                            }
                             GlassPillButton(
-                                label = "Reset Shapes to Default",
+                                label = "Reset All Shapes",
                                 icon = Icons.Rounded.Refresh,
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.weight(1f),
                                 onClick = {
                                     val def = AppSettings()
                                     repository.updateSettings { s ->
@@ -1202,6 +1304,13 @@ fun AppearanceStudioScreen(
                                 checked = settings.sheenSweepEnabled,
                                 onToggle = { on -> repository.updateSettings { it.copy(sheenSweepEnabled = on) } }
                             )
+                            HorizontalDivider(color = palette.divider, modifier = Modifier.padding(vertical = 4.dp))
+                            StudioSwitchRow(
+                                title = "Ambient Idle Animations",
+                                subtitle = "Focus comet & floating empty orbs (off saves battery)",
+                                checked = settings.ambientAnimsEnabled,
+                                onToggle = { on -> repository.updateSettings { it.copy(ambientAnimsEnabled = on) } }
+                            )
                         }
 
                         GlassCard(cornerRadius = 24.dp, padding = PaddingValues(16.dp)) {
@@ -1246,10 +1355,10 @@ fun AppearanceStudioScreen(
                         }
 
                         GlassPillButton(
-                            label = "Reset to Logo Default",
+                            label = "Reset to Default",
                             icon = Icons.Rounded.Refresh,
                             modifier = Modifier.fillMaxWidth(),
-                            onClick = { repository.updateSettings { applyGlassPreset(GlassPreset.LOGO_GRAPHITE, it) } }
+                            onClick = { repository.updateSettings { applyGlassPreset(GlassPreset.DEFAULT_TOPR, it) } }
                         )
                     }
                 }
@@ -1309,8 +1418,12 @@ private fun LiveOpticalLensPreview(
                 .fillMaxSize()
                 .onGloballyPositioned { coords -> rootOrigin = coords.positionInRoot() }
                 .drawWithContent {
-                    previewBackdrop.record { this@drawWithContent.drawContent() }
-                    drawLayer(previewBackdrop)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && (palette.lensEnabled || palette.blurRadiusDp > 0.7f)) {
+                        previewBackdrop.record { this@drawWithContent.drawContent() }
+                        drawLayer(previewBackdrop)
+                    } else {
+                        drawContent()
+                    }
                 }
                 .drawBehind {
                     if (size.width <= 1f || size.height <= 1f) return@drawBehind
@@ -1435,7 +1548,7 @@ private fun LiveOpticalLensPreview(
                 )
         ) {
             OpticalBackdropSurface(
-                backdropLayer = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) previewBackdrop else null,
+                backdropLayer = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && (palette.lensEnabled || palette.blurRadiusDp > 0.7f)) previewBackdrop else null,
                 offsetInBackdrop = lensOrigin - rootOrigin,
                 cornerRadiusPx = lensRadiusPx,
                 blurPx = blurPx,

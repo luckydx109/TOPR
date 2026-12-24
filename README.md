@@ -8,13 +8,13 @@
 
 *Made by **luckyXdevelopers***
 
-[![Download APK](https://img.shields.io/badge/Download%20APK-v2.6.0%20(Release)-2F7D63?style=for-the-badge&logo=android&logoColor=white)](https://github.com/luckydx109/TOPR/raw/main/releases/TOPR-v2.6.0-release.apk)
+[![Download APK](https://img.shields.io/badge/Download%20APK-v2.7.0%20(Release)-2F7D63?style=for-the-badge&logo=android&logoColor=white)](https://github.com/luckydx109/TOPR/raw/main/releases/TOPR-v2.7.0-release.apk)
 [![License: MIT / Apache-2.0](https://img.shields.io/badge/License-MIT%20%7C%20Apache--2.0-05553C?style=for-the-badge)](LICENSE-MIT)
 [![Platform](https://img.shields.io/badge/Android-8.0%2B%20(API%2026–35)-0B7A54?style=for-the-badge&logo=android&logoColor=white)](https://github.com/luckydx109/TOPR/releases)
 
 <br/>
 
-**[⬇️ Direct Download — TOPR-v2.6.0-release.apk](https://github.com/luckydx109/TOPR/raw/main/releases/TOPR-v2.6.0-release.apk)**  
+**[⬇️ Direct Download — TOPR-v2.7.0-release.apk](https://github.com/luckydx109/TOPR/raw/main/releases/TOPR-v2.7.0-release.apk)**  
 *(Fast direct install for Android 8.0+ · `arm64-v8a`, `armeabi-v7a`, `x86_64` · 16 KB page aligned)*
 
 <br/>
@@ -27,11 +27,16 @@
 
 ## Why TOPR?
 
-**TOPR** is a fast, clutter-free, open-source productivity companion designed for **every student** — school exams, university finals, competitive prep, coding contests, research deadlines, or personal goals. Built with a **native Rust calculation engine**, **Apple iOS-inspired soft bold rounded typography (Nunito, SIL OFL 1.1)**, **creative per-tab choreography**, **9 Dark & Light glass templates**, **WCAG Auto Contrast Lock**, and a **real light-bending optical glass Jetpack Compose UI**.
+**TOPR** is a fast, clutter-free, open-source productivity companion designed for **every student** — school exams, university finals, competitive prep, coding contests, research deadlines, or personal goals. Built with a **native Rust calculation engine**, **Apple iOS-inspired soft bold rounded typography (Nunito, SIL OFL 1.1)**, **creative per-tab choreography**, **11 presets (Default + Minimal + 5 Dark + 4 Light)**, **WCAG Auto Contrast Lock**, and a **real light-bending optical glass Jetpack Compose UI**.
 
 ## Key Features
 
-- **Unified Shape Materials Studio, 3D Liquid Switch & Refracting Selector** *(New in v2.6.0)* —
+- **New `Default` & Ultra-Light `Minimal` Templates, 15 Shape Controls & Battery Fixes** *(New in v2.7.0)* —
+  - New signature **`Default`** template (`#090B14 → #000000` OLED midnight slate with deep sapphire `#133E6A` glass, tuned optical lens & scroll edges, zero idle background animations) ships out of the box and sits right alongside **`Minimal`**, **`Logo`**, **`Obsidian`**, **`Crystal`**, **`Lens`**, **`Nebula`**, **`Frost`**, **`Daylight`**, **`Pearl`**, and **`Sand`**.
+  - New **`Minimal`** template turns **OFF** all liquid glass effects, shaders, blurs, live backgrounds, ambient orbs, light rays, scroll edge warps, bounce, morph, and touch ripples for maximum battery life and cool thermals.
+  - Upgraded all 6 shape categories (`Selector`, `Bars`, `Boxes`, `Switches`, `Controls`, `Widgets`) with **15 direct bar-grade controls** (zero muffled blending), progressive **`Touch Ripple` / `Outer Glow` / `Bounce`** curves (`0% = off/soft · 50% = medium · 100% = harsh`), and smart `backdropLayer` / capsule shader skipping to eliminate idle GPU drain.
+  - Added **`Ambient Idle Animations`** battery toggle in **Appearance Studio → Motion**.
+- **Unified Shape Materials Studio, 3D Liquid Switch & Refracting Selector** *(v2.6.0)* —
   - New **`Shapes`** tab in **Appearance Studio** groups every UI element into **common categories** (`All`, `Selector`, `Bars`, `Boxes`, `Switches`, `Controls`, `Widgets`) so you can customize **all shapes together** in one sweep or tune each category individually.
   - Per-category controls for **Thickness**, **Opacity / Heavy**, **3D Depth**, **Inner Light**, **Light Bend** *(real optical bevel & subtle prism edge dispersion — zero waves)*, **Magnification**, **Bounce**, and feathered **Touch Ripple**, plus **`Clear / Thick / Liquid / Heavy`** presets and a live interactive preview.
   - Moving **`Selector`** pill inside both the floating bottom section bar and every segmented control (Focus, Tasks, Manage) now renders its own thick-glass optical bevel, bounce elasticity, touch ripple, and live AGSL lens bending/magnification (Android 13+) — edited separately from background **`Bars`**.

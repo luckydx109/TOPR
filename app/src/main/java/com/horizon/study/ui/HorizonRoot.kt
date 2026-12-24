@@ -124,10 +124,14 @@ fun HorizonRoot(
         else -> selectedTab
     }
 
-    // Only record sibling backdrop GraphicsLayer when hardware blur/AGSL lens is active on API 31+
+    // Only record sibling backdrop GraphicsLayer when hardware blur/AGSL lens is genuinely active on API 31+
+    val needsBarBackdrop = state.settings.barStyle.blurDp > 0.7f ||
+        (state.settings.lensEnabled && (state.settings.barStyle.bend > 0.02f || state.settings.barStyle.dispersion > 0.02f || state.settings.barStyle.magnification > 1.015f))
+    val needsSelBackdrop = state.settings.selectorStyle.blurDp > 0.7f ||
+        (state.settings.lensEnabled && (state.settings.selectorStyle.bend > 0.03f || state.settings.selectorStyle.dispersion > 0.03f || state.settings.selectorStyle.magnification > 1.015f))
     val captureBackdrop = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
         destinationId < 99 &&
-        (state.settings.lensEnabled || state.settings.blurRadiusDp > 0.7f)
+        (needsBarBackdrop || needsSelBackdrop)
     val backdropLayer = rememberGraphicsLayer()
     var backdropOriginInRoot by remember { mutableStateOf(Offset.Zero) }
 

@@ -433,7 +433,7 @@ fun OrbitHaloRing(
     ringColor: Color,
     modifier: Modifier = Modifier
 ) {
-    if (!isRunning) return
+    if (!isRunning || !LocalFx.current.ambientAnimsEnabled) return
 
     val transition = rememberInfiniteTransition(label = "focus_orbit")
     val orbitAngle by transition.animateFloat(
@@ -498,6 +498,7 @@ fun OrbitHaloRing(
 
 /**
  * Gently levitating 3D glass emblem with breathing ring for clean, living empty states.
+ * Renders statically (zero infinite animation) when ambientAnimsEnabled is OFF to save battery.
  */
 @Composable
 fun EmptyStateOrb(
@@ -506,25 +507,35 @@ fun EmptyStateOrb(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalGlassPalette.current
-    val transition = rememberInfiniteTransition(label = "empty_orb")
-    val floatY by transition.animateFloat(
-        initialValue = -3.5f,
-        targetValue = 3.5f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2_800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "empty_float"
-    )
-    val halo by transition.animateFloat(
-        initialValue = 0.12f,
-        targetValue = 0.30f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2_800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "empty_halo"
-    )
+    val ambientOn = LocalFx.current.ambientAnimsEnabled
+    val floatY: Float
+    val halo: Float
+    if (ambientOn) {
+        val transition = rememberInfiniteTransition(label = "empty_orb")
+        val fY by transition.animateFloat(
+            initialValue = -3.5f,
+            targetValue = 3.5f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 2_800, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "empty_float"
+        )
+        val hA by transition.animateFloat(
+            initialValue = 0.12f,
+            targetValue = 0.30f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 2_800, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "empty_halo"
+        )
+        floatY = fY
+        halo = hA
+    } else {
+        floatY = 0f
+        halo = 0.14f
+    }
 
     Box(modifier = modifier.size(size + 26.dp), contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.fillMaxSize()) {

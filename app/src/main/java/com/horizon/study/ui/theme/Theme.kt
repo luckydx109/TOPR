@@ -103,6 +103,12 @@ data class PresetPreviewColors(
 )
 
 fun presetPreviewColors(preset: GlassPreset): PresetPreviewColors = when (preset) {
+    GlassPreset.DEFAULT_TOPR -> PresetPreviewColors(
+        Color(0xFF090B14), Color(0xFF000000), Color(0xFF10243C), Color(0xFF133E6A), Color(0xFFF5F8FF), "Signature Sapphire"
+    )
+    GlassPreset.MINIMAL -> PresetPreviewColors(
+        Color(0xFF121214), Color(0xFF0C0C0E), Color(0xFF1E1E22), Color(0xFF2F7D63), Color(0xFFF2F2F7), "Zero-Anim Battery"
+    )
     GlassPreset.LOGO_GRAPHITE -> PresetPreviewColors(
         Color(0xFF14211D), Color(0xFF070C0A), Color(0xFF1E322C), Color(0xFF2F7D63), Color(0xFFF2F7F5), "Signature Emerald"
     )
@@ -132,12 +138,218 @@ fun presetPreviewColors(preset: GlassPreset): PresetPreviewColors = when (preset
     )
 }
 
+private val CLASSIC_GLASS_SHAPE_SELECTOR = com.horizon.study.data.ShapeGlassStyle(
+    glassThickness = 0.68f, opacity = 0.74f, blurDp = 12f, depth3d = 0.70f, innerLight = 0.82f,
+    outerGlow = 0.0f, bend = 0.55f, dispersion = 0.28f, magnification = 1.08f,
+    borderWidthDp = 1.2f, cornerScale = 1.0f, tintMix = 0.85f, bounce = 0.66f, pressMorph = 0.35f, ripple = 0.45f
+)
+private val CLASSIC_GLASS_SHAPE_BAR = com.horizon.study.data.ShapeGlassStyle(
+    glassThickness = 0.58f, opacity = 0.54f, blurDp = 22f, depth3d = 0.64f, innerLight = 0.68f,
+    outerGlow = 0.0f, bend = 0.52f, dispersion = 0.28f, magnification = 1.05f,
+    borderWidthDp = 1.1f, cornerScale = 1.0f, tintMix = 0.08f, bounce = 0.45f, pressMorph = 0.20f, ripple = 0.30f
+)
+private val CLASSIC_GLASS_SHAPE_BOX = com.horizon.study.data.ShapeGlassStyle(
+    glassThickness = 0.68f, opacity = 0.70f, blurDp = 14f, depth3d = 0.70f, innerLight = 0.72f,
+    outerGlow = 0.0f, bend = 0.46f, dispersion = 0.22f, magnification = 1.03f,
+    borderWidthDp = 1.15f, cornerScale = 1.0f, tintMix = 0.06f, bounce = 0.40f, pressMorph = 0.20f, ripple = 0.32f
+)
+private val CLASSIC_GLASS_SHAPE_SWITCH = com.horizon.study.data.ShapeGlassStyle(
+    glassThickness = 0.68f, opacity = 0.70f, blurDp = 10f, depth3d = 0.76f, innerLight = 0.80f,
+    outerGlow = 0.0f, bend = 0.52f, dispersion = 0.26f, magnification = 1.07f,
+    borderWidthDp = 1.15f, cornerScale = 1.0f, tintMix = 0.75f, bounce = 0.70f, pressMorph = 0.42f, ripple = 0.48f
+)
+private val CLASSIC_GLASS_SHAPE_CONTROL = com.horizon.study.data.ShapeGlassStyle(
+    glassThickness = 0.62f, opacity = 0.66f, blurDp = 10f, depth3d = 0.72f, innerLight = 0.76f,
+    outerGlow = 0.0f, bend = 0.46f, dispersion = 0.22f, magnification = 1.05f,
+    borderWidthDp = 1.1f, cornerScale = 1.0f, tintMix = 0.14f, bounce = 0.64f, pressMorph = 0.36f, ripple = 0.46f
+)
+private val CLASSIC_GLASS_SHAPE_WIDGET = com.horizon.study.data.ShapeGlassStyle(
+    glassThickness = 0.72f, opacity = 0.86f, blurDp = 14f, depth3d = 0.74f, innerLight = 0.78f,
+    outerGlow = 0.0f, bend = 0.52f, dispersion = 0.25f, magnification = 1.05f,
+    borderWidthDp = 1.3f, cornerScale = 1.0f, tintMix = 0.08f, bounce = 0.0f, pressMorph = 0.0f, ripple = 0.0f
+)
+
+private val MINIMAL_FLAT_SHAPE = com.horizon.study.data.ShapeGlassStyle(
+    glassThickness = 0.0f, opacity = 0.96f, blurDp = 0f, depth3d = 0.0f, innerLight = 0.0f,
+    outerGlow = 0.0f, bend = 0.0f, dispersion = 0.0f, magnification = 1.0f,
+    borderWidthDp = 0.8f, cornerScale = 1.0f, tintMix = 0.0f, bounce = 0.0f, pressMorph = 0.0f, ripple = 0.0f
+)
+
+private fun restoreClassicGlassBase(s: AppSettings): AppSettings = s.copy(
+    ambientAnimsEnabled = true,
+    sheenSweepEnabled = false,
+    staggerCards = true,
+    tickBurstEnabled = true,
+    rollingDigits = true,
+    motionStyle = MotionStyle.WATERY_BOUNCE,
+    tabTransitionStyle = TabTransitionStyle.CREATIVE,
+    bounceStrength = 0.65f,
+    pressMorph = 0.55f,
+    animSpeed = 1.0f,
+    scrollEdgeEnabled = true,
+    scrollEdgeHorizontal = true,
+    scrollEdgeDirection = -0.75f,
+    scrollEdgeIntensity = 0.72f,
+    scrollEdgeMorph = 0.50f,
+    scrollEdgeBlur = 0.45f,
+    scrollEdgeBend = 0.62f,
+    scrollEdgeSizeDp = 48f,
+    scrollEdgeDepth = 0.55f,
+    scrollEdgeFade = 0.75f,
+    selectorStyle = CLASSIC_GLASS_SHAPE_SELECTOR,
+    barStyle = CLASSIC_GLASS_SHAPE_BAR,
+    boxStyle = CLASSIC_GLASS_SHAPE_BOX,
+    switchStyle = CLASSIC_GLASS_SHAPE_SWITCH,
+    controlStyle = CLASSIC_GLASS_SHAPE_CONTROL,
+    widgetStyle = CLASSIC_GLASS_SHAPE_WIDGET
+)
+
 /**
- * Ten studio-crafted complete optical presets (6 Dark + 4 Light).
+ * Eleven studio-crafted complete presets (Default + Minimal + 5 Dark + 4 Light).
  * Keeps user's timer, storage & reminder preferences untouched.
  */
 fun applyGlassPreset(preset: GlassPreset, s: AppSettings): AppSettings = when (preset) {
-    GlassPreset.LOGO_GRAPHITE -> s.copy(
+    GlassPreset.DEFAULT_TOPR -> {
+        val def = AppSettings()
+        s.copy(
+            themeMode = def.themeMode,
+            glassPreset = preset,
+            syncBarToAllUi = def.syncBarToAllUi,
+            autoContrastLock = def.autoContrastLock,
+            cardTintMode = def.cardTintMode,
+            barSeparationStyle = def.barSeparationStyle,
+            glassOpacity = def.glassOpacity,
+            strongGlassOpacity = def.strongGlassOpacity,
+            blurRadiusDp = def.blurRadiusDp,
+            barOpacity = def.barOpacity,
+            lensEnabled = def.lensEnabled,
+            lensBendStrength = def.lensBendStrength,
+            glassThickness = def.glassThickness,
+            chromaticDispersion = def.chromaticDispersion,
+            lensMagnification = def.lensMagnification,
+            lensOnCardsBevel = def.lensOnCardsBevel,
+            iconGlow3d = def.iconGlow3d,
+            iconDepth3d = def.iconDepth3d,
+            cardDepth3d = def.cardDepth3d,
+            barDepth3d = def.barDepth3d,
+            borderGlow = def.borderGlow,
+            iconGlowStrength = def.iconGlowStrength,
+            lightAngleDeg = def.lightAngleDeg,
+            cornerScale = def.cornerScale,
+            borderWidthDp = def.borderWidthDp,
+            outerGlow = def.outerGlow,
+            customAccentArgb = def.customAccentArgb,
+            customBgTopArgb = def.customBgTopArgb,
+            customBgMidArgb = def.customBgMidArgb,
+            customBgBottomArgb = def.customBgBottomArgb,
+            gradientAngleDeg = def.gradientAngleDeg,
+            gradientCenterStop = def.gradientCenterStop,
+            gradientIntensity = def.gradientIntensity,
+            liveBgEnabled = def.liveBgEnabled,
+            liveBgStyle = def.liveBgStyle,
+            liveBgIntensity = def.liveBgIntensity,
+            liveBgSpeed = def.liveBgSpeed,
+            showAmbientOrbs = def.showAmbientOrbs,
+            orbIntensity = def.orbIntensity,
+            motionStyle = def.motionStyle,
+            tabTransitionStyle = def.tabTransitionStyle,
+            staggerCards = def.staggerCards,
+            tickBurstEnabled = def.tickBurstEnabled,
+            rollingDigits = def.rollingDigits,
+            ambientAnimsEnabled = def.ambientAnimsEnabled,
+            sheenSweepEnabled = def.sheenSweepEnabled,
+            glassSheenSweep = def.glassSheenSweep,
+            densityScale = def.densityScale,
+            bounceStrength = def.bounceStrength,
+            pressMorph = def.pressMorph,
+            animSpeed = def.animSpeed,
+            scrollEdgeEnabled = def.scrollEdgeEnabled,
+            scrollEdgeHorizontal = def.scrollEdgeHorizontal,
+            scrollEdgeDirection = def.scrollEdgeDirection,
+            scrollEdgeIntensity = def.scrollEdgeIntensity,
+            scrollEdgeMorph = def.scrollEdgeMorph,
+            scrollEdgeBlur = def.scrollEdgeBlur,
+            scrollEdgeBend = def.scrollEdgeBend,
+            scrollEdgeSizeDp = def.scrollEdgeSizeDp,
+            scrollEdgeDepth = def.scrollEdgeDepth,
+            scrollEdgeFade = def.scrollEdgeFade,
+            selectorStyle = def.selectorStyle,
+            barStyle = def.barStyle,
+            boxStyle = def.boxStyle,
+            switchStyle = def.switchStyle,
+            controlStyle = def.controlStyle,
+            widgetStyle = def.widgetStyle
+        )
+    }
+
+    GlassPreset.MINIMAL -> s.copy(
+        themeMode = ThemeMode.DARK,
+        glassPreset = preset,
+        syncBarToAllUi = true,
+        autoContrastLock = true,
+        cardTintMode = CardTintMode.MATCH_THEME,
+        barSeparationStyle = BarSeparationStyle.FROSTED_FLOAT,
+        glassOpacity = 0.94f,
+        strongGlassOpacity = 0.98f,
+        blurRadiusDp = 0f,
+        barOpacity = 0.96f,
+        lensEnabled = false,
+        lensBendStrength = 0f,
+        glassThickness = 0f,
+        chromaticDispersion = 0f,
+        lensMagnification = 1.0f,
+        lensOnCardsBevel = false,
+        iconGlow3d = false,
+        iconDepth3d = 0f,
+        cardDepth3d = 0f,
+        barDepth3d = 0f,
+        borderGlow = 0f,
+        iconGlowStrength = 0f,
+        lightAngleDeg = 270f,
+        cornerScale = 1.0f,
+        borderWidthDp = 0.8f,
+        outerGlow = 0f,
+        customAccentArgb = Color(0xFF2F7D63).toArgb().toLong(),
+        customBgTopArgb = Color(0xFF0E0E10).toArgb().toLong(),
+        customBgMidArgb = Color(0xFF0C0C0E).toArgb().toLong(),
+        customBgBottomArgb = Color(0xFF0A0A0C).toArgb().toLong(),
+        gradientAngleDeg = 180f,
+        gradientCenterStop = 0.5f,
+        gradientIntensity = 0f,
+        liveBgEnabled = false,
+        liveBgIntensity = 0f,
+        showAmbientOrbs = false,
+        orbIntensity = 0f,
+        motionStyle = MotionStyle.CRISP,
+        tabTransitionStyle = TabTransitionStyle.SLIDE,
+        staggerCards = false,
+        tickBurstEnabled = false,
+        rollingDigits = false,
+        ambientAnimsEnabled = false,
+        sheenSweepEnabled = false,
+        glassSheenSweep = 0f,
+        densityScale = 1.0f,
+        bounceStrength = 0f,
+        pressMorph = 0f,
+        animSpeed = 0.5f,
+        scrollEdgeEnabled = false,
+        scrollEdgeHorizontal = false,
+        scrollEdgeDirection = 0f,
+        scrollEdgeIntensity = 0f,
+        scrollEdgeMorph = 0f,
+        scrollEdgeBlur = 0f,
+        scrollEdgeBend = 0f,
+        scrollEdgeDepth = 0f,
+        scrollEdgeFade = 0f,
+        selectorStyle = MINIMAL_FLAT_SHAPE.copy(opacity = 0.98f, tintMix = 0.85f),
+        barStyle = MINIMAL_FLAT_SHAPE.copy(opacity = 0.96f),
+        boxStyle = MINIMAL_FLAT_SHAPE.copy(opacity = 0.94f),
+        switchStyle = MINIMAL_FLAT_SHAPE.copy(opacity = 0.96f, tintMix = 0.85f),
+        controlStyle = MINIMAL_FLAT_SHAPE.copy(opacity = 0.94f),
+        widgetStyle = MINIMAL_FLAT_SHAPE.copy(opacity = 0.96f)
+    )
+
+    GlassPreset.LOGO_GRAPHITE -> restoreClassicGlassBase(s).copy(
         themeMode = ThemeMode.DARK,
         glassPreset = preset,
         syncBarToAllUi = true,
@@ -189,7 +401,7 @@ fun applyGlassPreset(preset: GlassPreset, s: AppSettings): AppSettings = when (p
         barSeparationStyle = BarSeparationStyle.FROSTED_FLOAT
     )
 
-    GlassPreset.DEEP_OBSIDIAN -> s.copy(
+    GlassPreset.DEEP_OBSIDIAN -> restoreClassicGlassBase(s).copy(
         themeMode = ThemeMode.DARK,
         glassPreset = preset,
         syncBarToAllUi = true,
@@ -224,7 +436,7 @@ fun applyGlassPreset(preset: GlassPreset, s: AppSettings): AppSettings = when (p
         outerGlow = 0.18f
     )
 
-    GlassPreset.EMERALD_CLEAR -> s.copy(
+    GlassPreset.EMERALD_CLEAR -> restoreClassicGlassBase(s).copy(
         themeMode = ThemeMode.DARK,
         glassPreset = preset,
         syncBarToAllUi = true,
@@ -258,7 +470,7 @@ fun applyGlassPreset(preset: GlassPreset, s: AppSettings): AppSettings = when (p
         outerGlow = 0.22f
     )
 
-    GlassPreset.THICK_LENS -> s.copy(
+    GlassPreset.THICK_LENS -> restoreClassicGlassBase(s).copy(
         themeMode = ThemeMode.DARK,
         glassPreset = preset,
         syncBarToAllUi = true,
@@ -293,7 +505,7 @@ fun applyGlassPreset(preset: GlassPreset, s: AppSettings): AppSettings = when (p
         outerGlow = 0.20f
     )
 
-    GlassPreset.NEBULA_INDIGO -> s.copy(
+    GlassPreset.NEBULA_INDIGO -> restoreClassicGlassBase(s).copy(
         themeMode = ThemeMode.DARK,
         glassPreset = preset,
         syncBarToAllUi = true,
@@ -327,7 +539,7 @@ fun applyGlassPreset(preset: GlassPreset, s: AppSettings): AppSettings = when (p
         outerGlow = 0.24f
     )
 
-    GlassPreset.FROSTED_MIST -> s.copy(
+    GlassPreset.FROSTED_MIST -> restoreClassicGlassBase(s).copy(
         themeMode = ThemeMode.LIGHT,
         glassPreset = preset,
         syncBarToAllUi = true,
@@ -361,7 +573,7 @@ fun applyGlassPreset(preset: GlassPreset, s: AppSettings): AppSettings = when (p
         outerGlow = 0.0f
     )
 
-    GlassPreset.IOS_DAYLIGHT -> s.copy(
+    GlassPreset.IOS_DAYLIGHT -> restoreClassicGlassBase(s).copy(
         themeMode = ThemeMode.LIGHT,
         glassPreset = preset,
         syncBarToAllUi = true,
@@ -395,7 +607,7 @@ fun applyGlassPreset(preset: GlassPreset, s: AppSettings): AppSettings = when (p
         outerGlow = 0.0f
     )
 
-    GlassPreset.PEARL_SAGE -> s.copy(
+    GlassPreset.PEARL_SAGE -> restoreClassicGlassBase(s).copy(
         themeMode = ThemeMode.LIGHT,
         glassPreset = preset,
         syncBarToAllUi = true,
@@ -429,7 +641,7 @@ fun applyGlassPreset(preset: GlassPreset, s: AppSettings): AppSettings = when (p
         outerGlow = 0.0f
     )
 
-    GlassPreset.WARM_SAND -> s.copy(
+    GlassPreset.WARM_SAND -> restoreClassicGlassBase(s).copy(
         themeMode = ThemeMode.LIGHT,
         glassPreset = preset,
         syncBarToAllUi = true,
