@@ -19,25 +19,26 @@ class PreferencesStore(context: Context) {
             accentIndex = prefs.getInt(KEY_ACCENT_INDEX, 0).coerceIn(0, 5),
             blurIntensity = legacyBlur,
             glassPreset = GlassPreset.fromKey(prefs.getString(KEY_GLASS_PRESET, GlassPreset.LOGO_GRAPHITE.key)),
-            glassOpacity = prefs.getFloat(KEY_GLASS_OPACITY, 0.42f).coerceIn(0.08f, 0.96f),
-            strongGlassOpacity = prefs.getFloat(KEY_STRONG_GLASS_OPACITY, 0.86f).coerceIn(0.20f, 0.98f),
-            blurRadiusDp = prefs.getFloat(KEY_BLUR_RADIUS_DP, 18f).coerceIn(0f, 60f),
-            barOpacity = prefs.getFloat(KEY_BAR_OPACITY, 0.56f).coerceIn(0.22f, 0.98f),
+            syncBarToAllUi = prefs.getBoolean(KEY_SYNC_BAR_TO_ALL, true),
+            glassOpacity = prefs.getFloat(KEY_GLASS_OPACITY, 0.36f).coerceIn(0.08f, 0.96f),
+            strongGlassOpacity = prefs.getFloat(KEY_STRONG_GLASS_OPACITY, 0.72f).coerceIn(0.20f, 0.98f),
+            blurRadiusDp = prefs.getFloat(KEY_BLUR_RADIUS_DP, 20f).coerceIn(0f, 60f),
+            barOpacity = prefs.getFloat(KEY_BAR_OPACITY, 0.44f).coerceIn(0.18f, 0.98f),
             lensEnabled = prefs.getBoolean(KEY_LENS_ENABLED, true),
-            lensBendStrength = prefs.getFloat(KEY_LENS_BEND, 0.58f).coerceIn(0f, 1f),
-            glassThickness = prefs.getFloat(KEY_GLASS_THICKNESS, 0.55f).coerceIn(0f, 1f),
-            chromaticDispersion = prefs.getFloat(KEY_CHROMATIC_DISP, 0.35f).coerceIn(0f, 1f),
-            lensMagnification = prefs.getFloat(KEY_LENS_MAG, 1.07f).coerceIn(0.95f, 1.20f),
+            lensBendStrength = prefs.getFloat(KEY_LENS_BEND, 0.56f).coerceIn(0f, 1f),
+            glassThickness = prefs.getFloat(KEY_GLASS_THICKNESS, 0.52f).coerceIn(0f, 1f),
+            chromaticDispersion = prefs.getFloat(KEY_CHROMATIC_DISP, 0.28f).coerceIn(0f, 1f),
+            lensMagnification = prefs.getFloat(KEY_LENS_MAG, 1.06f).coerceIn(0.95f, 1.20f),
             lensOnCardsBevel = prefs.getBoolean(KEY_LENS_CARDS_BEVEL, true),
             iconGlow3d = prefs.getBoolean(KEY_ICON_GLOW_3D, true),
-            iconDepth3d = prefs.getFloat(KEY_ICON_DEPTH_3D, 0.70f).coerceIn(0f, 1f),
-            cardDepth3d = prefs.getFloat(KEY_CARD_DEPTH_3D, 0.60f).coerceIn(0f, 1f),
-            barDepth3d = prefs.getFloat(KEY_BAR_DEPTH_3D, 0.78f).coerceIn(0f, 1f),
-            borderGlow = prefs.getFloat(KEY_BORDER_GLOW, 0.75f).coerceIn(0f, 1.5f),
-            iconGlowStrength = prefs.getFloat(KEY_ICON_GLOW_STRENGTH, 0.75f).coerceIn(0f, 1.5f),
-            lightAngleDeg = prefs.getFloat(KEY_LIGHT_ANGLE, 305f).coerceIn(0f, 360f),
+            iconDepth3d = prefs.getFloat(KEY_ICON_DEPTH_3D, 0.62f).coerceIn(0f, 1f),
+            cardDepth3d = prefs.getFloat(KEY_CARD_DEPTH_3D, 0.52f).coerceIn(0f, 1f),
+            barDepth3d = prefs.getFloat(KEY_BAR_DEPTH_3D, 0.68f).coerceIn(0f, 1f),
+            borderGlow = prefs.getFloat(KEY_BORDER_GLOW, 0.68f).coerceIn(0f, 1.5f),
+            iconGlowStrength = prefs.getFloat(KEY_ICON_GLOW_STRENGTH, 0.68f).coerceIn(0f, 1.5f),
+            lightAngleDeg = prefs.getFloat(KEY_LIGHT_ANGLE, 300f).coerceIn(0f, 360f),
             cornerScale = prefs.getFloat(KEY_CORNER_SCALE, 1.0f).coerceIn(0.55f, 1.40f),
-            borderWidthDp = prefs.getFloat(KEY_BORDER_WIDTH_DP, 1.25f).coerceIn(0.5f, 3.0f),
+            borderWidthDp = prefs.getFloat(KEY_BORDER_WIDTH_DP, 1.15f).coerceIn(0.5f, 3.0f),
             customAccentArgb = prefs.getLong(KEY_CUSTOM_ACCENT, 0L),
             customBgTopArgb = prefs.getLong(KEY_CUSTOM_BG_TOP, 0L),
             customBgMidArgb = prefs.getLong(KEY_CUSTOM_BG_MID, 0L),
@@ -46,6 +47,10 @@ class PreferencesStore(context: Context) {
             gradientCenterStop = prefs.getFloat(KEY_GRADIENT_CENTER, 0.48f).coerceIn(0.10f, 0.90f),
             gradientIntensity = prefs.getFloat(KEY_GRADIENT_INTENSITY, 1.0f).coerceIn(0f, 1.5f),
             cardTintMode = CardTintMode.fromKey(prefs.getString(KEY_CARD_TINT_MODE, CardTintMode.MATCH_THEME.key)),
+            liveBgEnabled = prefs.getBoolean(KEY_LIVE_BG_ENABLED, true),
+            liveBgStyle = LiveBgStyle.fromKey(prefs.getString(KEY_LIVE_BG_STYLE, LiveBgStyle.AURORA.key)),
+            liveBgIntensity = prefs.getFloat(KEY_LIVE_BG_INTENSITY, 0.62f).coerceIn(0f, 1f),
+            liveBgSpeed = prefs.getFloat(KEY_LIVE_BG_SPEED, 0.85f).coerceIn(0.2f, 2.0f),
             showAmbientOrbs = prefs.getBoolean(KEY_AMBIENT_ORBS, false),
             orbIntensity = prefs.getFloat(KEY_ORB_INTENSITY, 0.35f).coerceIn(0f, 1f),
             motionStyle = MotionStyle.fromKey(prefs.getString(KEY_MOTION_STYLE, MotionStyle.WATERY_BOUNCE.key)),
@@ -84,6 +89,7 @@ class PreferencesStore(context: Context) {
             .putInt(KEY_ACCENT_INDEX, s.accentIndex)
             .putString(KEY_BLUR_INTENSITY, s.blurIntensity.key)
             .putString(KEY_GLASS_PRESET, s.glassPreset.key)
+            .putBoolean(KEY_SYNC_BAR_TO_ALL, s.syncBarToAllUi)
             .putFloat(KEY_GLASS_OPACITY, s.glassOpacity)
             .putFloat(KEY_STRONG_GLASS_OPACITY, s.strongGlassOpacity)
             .putFloat(KEY_BLUR_RADIUS_DP, s.blurRadiusDp)
@@ -111,6 +117,10 @@ class PreferencesStore(context: Context) {
             .putFloat(KEY_GRADIENT_CENTER, s.gradientCenterStop)
             .putFloat(KEY_GRADIENT_INTENSITY, s.gradientIntensity)
             .putString(KEY_CARD_TINT_MODE, s.cardTintMode.key)
+            .putBoolean(KEY_LIVE_BG_ENABLED, s.liveBgEnabled)
+            .putString(KEY_LIVE_BG_STYLE, s.liveBgStyle.key)
+            .putFloat(KEY_LIVE_BG_INTENSITY, s.liveBgIntensity)
+            .putFloat(KEY_LIVE_BG_SPEED, s.liveBgSpeed)
             .putBoolean(KEY_AMBIENT_ORBS, s.showAmbientOrbs)
             .putFloat(KEY_ORB_INTENSITY, s.orbIntensity)
             .putString(KEY_MOTION_STYLE, s.motionStyle.key)
@@ -212,6 +222,7 @@ class PreferencesStore(context: Context) {
         private const val KEY_ACCENT_INDEX = "accent_index"
         private const val KEY_BLUR_INTENSITY = "blur_intensity"
         private const val KEY_GLASS_PRESET = "glass_preset"
+        private const val KEY_SYNC_BAR_TO_ALL = "sync_bar_to_all_ui"
         private const val KEY_GLASS_OPACITY = "glass_opacity"
         private const val KEY_STRONG_GLASS_OPACITY = "strong_glass_opacity"
         private const val KEY_BLUR_RADIUS_DP = "blur_radius_dp"
@@ -239,6 +250,10 @@ class PreferencesStore(context: Context) {
         private const val KEY_GRADIENT_CENTER = "gradient_center_stop"
         private const val KEY_GRADIENT_INTENSITY = "gradient_intensity"
         private const val KEY_CARD_TINT_MODE = "card_tint_mode"
+        private const val KEY_LIVE_BG_ENABLED = "live_bg_enabled"
+        private const val KEY_LIVE_BG_STYLE = "live_bg_style"
+        private const val KEY_LIVE_BG_INTENSITY = "live_bg_intensity"
+        private const val KEY_LIVE_BG_SPEED = "live_bg_speed"
         private const val KEY_AMBIENT_ORBS = "ambient_orbs"
         private const val KEY_ORB_INTENSITY = "orb_intensity"
         private const val KEY_MOTION_STYLE = "motion_style"

@@ -45,7 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -70,6 +70,7 @@ import com.horizon.study.ui.components.GlassCard
 import com.horizon.study.ui.components.GlassIconButton
 import com.horizon.study.ui.components.GlassPillButton
 import com.horizon.study.ui.components.GlassSegmentedControl
+import com.horizon.study.ui.components.drawOuterOnlyShadow
 import com.horizon.study.ui.components.wateryPress
 import com.horizon.study.ui.theme.LocalGlassPalette
 import com.horizon.study.widget.FocusWidgetProvider
@@ -395,43 +396,36 @@ fun FocusScreen(
                     Box(
                         modifier = Modifier
                             .size(74.dp)
-                            .wateryPress(scaleDown = 0.87f, onClick = { toggleStartPause() })
-                            .shadow(
-                                elevation = if (palette.iconGlow3d) (14f * palette.iconGlowStrength.coerceIn(0f, 1.3f)).dp else 0.dp,
-                                shape = CircleShape,
-                                ambientColor = ringColor,
-                                spotColor = ringColor
-                            )
+                            .wateryPress(scaleDown = 0.88f, onClick = { toggleStartPause() })
+                            .drawBehind {
+                                if (palette.iconGlow3d && palette.iconDepth3d > 0.05f) {
+                                    drawOuterOnlyShadow(
+                                        cornerRadiusPx = size.minDimension / 2f,
+                                        elevationDp = 4f + palette.iconDepth3d * 8f,
+                                        lightAngleDeg = palette.lightAngleDeg,
+                                        alphaStrength = 0.95f
+                                    )
+                                }
+                            }
                             .clip(CircleShape)
                             .background(
-                                Brush.verticalGradient(
-                                    listOf(
-                                        ringColor.copy(alpha = 0.92f),
-                                        ringColor,
-                                        Color(0xFF044632)
+                                Brush.linearGradient(
+                                    colorStops = arrayOf(
+                                        0f to androidx.compose.ui.graphics.lerp(ringColor, Color.White, 0.16f),
+                                        0.52f to ringColor,
+                                        1f to androidx.compose.ui.graphics.lerp(ringColor, Color.Black, 0.28f)
                                     )
                                 )
                             )
                             .border(
-                                1.3.dp,
+                                palette.borderWidthDp.coerceIn(0.8f, 1.5f).dp,
                                 Brush.verticalGradient(
-                                    listOf(Color.White.copy(alpha = 0.65f), ringColor.copy(alpha = 0.45f))
+                                    listOf(Color.White.copy(alpha = 0.50f), ringColor.copy(alpha = 0.28f))
                                 ),
                                 CircleShape
                             ),
                         contentAlignment = Alignment.Center
                     ) {
-                        if (palette.iconGlow3d) {
-                            Canvas(modifier = Modifier.fillMaxSize()) {
-                                drawOval(
-                                    brush = Brush.verticalGradient(
-                                        listOf(Color.White.copy(alpha = 0.40f), Color.Transparent)
-                                    ),
-                                    topLeft = Offset(this.size.width * 0.16f, 3f),
-                                    size = Size(this.size.width * 0.68f, this.size.height * 0.42f)
-                                )
-                            }
-                        }
                         Icon(
                             imageVector = if (timer.isRunning) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                             contentDescription = if (timer.isRunning) "Pause" else "Start",

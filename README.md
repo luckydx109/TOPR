@@ -8,13 +8,13 @@
 
 *Made by **luckyXdevelopers***
 
-[![Download APK](https://img.shields.io/badge/Download%20APK-v1.6.0%20(Release)-2F7D63?style=for-the-badge&logo=android&logoColor=white)](https://github.com/luckydx109/TOPR/raw/main/releases/TOPR-v1.6.0-release.apk)
+[![Download APK](https://img.shields.io/badge/Download%20APK-v1.7.0%20(Release)-2F7D63?style=for-the-badge&logo=android&logoColor=white)](https://github.com/luckydx109/TOPR/raw/main/releases/TOPR-v1.7.0-release.apk)
 [![License: MIT / Apache-2.0](https://img.shields.io/badge/License-MIT%20%7C%20Apache--2.0-05553C?style=for-the-badge)](LICENSE-MIT)
 [![Platform](https://img.shields.io/badge/Android-8.0%2B%20(API%2026–35)-0B7A54?style=for-the-badge&logo=android&logoColor=white)](https://github.com/luckydx109/TOPR/releases)
 
 <br/>
 
-**[⬇️ Direct Download — TOPR-v1.6.0-release.apk](https://github.com/luckydx109/TOPR/raw/main/releases/TOPR-v1.6.0-release.apk)**  
+**[⬇️ Direct Download — TOPR-v1.7.0-release.apk](https://github.com/luckydx109/TOPR/raw/main/releases/TOPR-v1.7.0-release.apk)**  
 *(Fast direct install for Android 8.0+ · `arm64-v8a`, `armeabi-v7a`, `x86_64` · 16 KB page aligned)*
 
 <br/>
@@ -27,7 +27,7 @@
 
 ## Why TOPR?
 
-**TOPR** is a fast, clutter-free, open-source productivity companion designed for **every student** — school exams, university finals, competitive prep, coding contests, research deadlines, or personal goals. Built with a **native Rust calculation engine** and a customizable **graphite-emerald optical liquid glass Jetpack Compose UI** with real light-bending lens refraction, physically-lit 3D glass depth, and watery spring motion.
+**TOPR** is a fast, clutter-free, open-source productivity companion designed for **every student** — school exams, university finals, competitive prep, coding contests, research deadlines, or personal goals. Built with a **native Rust calculation engine** and a seamless **graphite-emerald optical liquid glass Jetpack Compose UI** with live backgrounds, real light-bending lens refraction, and unified material controls.
 
 ## Key Features
 
@@ -37,10 +37,11 @@
   - **`TOPR Countdown`** — Compact, standard, and large emerald liquid glass layouts with native `Chronometer` second-by-second ticking and exact Rust rollover alarms.
   - **`TOPR Tasks & Notes`** — Switch live between **`Tasks | To-Do | Notes`** tabs right on the home screen, **tick/complete items directly without opening the app**, and jump straight to the active tab with **`+`**.
   - **`TOPR Focus Timer`** — Switch between **Standard Pomodoro (`Std`)**, **Infinite Pomodoro (`Inf`)**, and **Stopwatch (`Watch`)** live on the home screen with **Start / Pause / Reset** controls and a live ticking `Chronometer`. Tap **`Custom`** to open the app straight into Custom interval setup.
-- **Optical Lens Refraction & Appearance Studio** *(New in v1.6.0)* —
-  - **Real AGSL Thick-Glass Lens Shader (Android 13+)** — Light actually bends, magnifies, and subtly splits into chromatic prism edges behind the floating bottom section bar (with hardware blur + Fresnel optical bevel fallback on Android 8–12).
-  - **Real Physically-Lit 3D Depth (No Fake Circle Glow)** — Directional cast shadows, extruded bottom chamfer lips, angled specular meniscus reflections, and unified **`Light Source Angle (0°–360°)`** across icons, cards, and section bars.
-  - **Full Live Customization (`Manage → Appearance → Lens, Depth & Color Studio`)** — Draggable **Live Optical Lens Preview** + 5 presets (`Logo`, `Lens`, `Frost`, `Crystal`, `Obsidian`) + 4 tabs: **`Lens`** (refraction toggle, bend, thickness, prism edge, magnification, opacities, frost blur), **`Depth`** (icon/card/bar 3D depth, specular rim, light angle, corners, border width), **`Colors`** (custom Accent & Top/Mid/Bottom gradient colors with Hue/Sat/Brightness sliders, gradient angle, middle stop position, intensity, card tint, orbs), and **`Motion`** (`Crisp / Fluid / Watery`, bounce elasticity, bar separation).
+- **Seamless Optical Glass, Live Backgrounds & Unified Appearance Studio** *(Upgraded in v1.7.0)* —
+  - **Crystal-Clear Exterior Shadows & Soft Merged Highlights** — Uses `ClipOp.Difference` exterior-only shadows (zero dark square bleeding inside translucent cards) and full-surface directional gradients (zero harsh oval glare stickers or double seams).
+  - **4 Soft Live Animated Backgrounds** (`Live Bg ON/OFF`, Intensity & Speed) — **`Aurora`**, **`Mesh`**, **`Waves`**, and **`Bokeh`**, dynamically tinted with your custom theme colors and refracted live through the glass bottom bar.
+  - **Master `Apply Bar Style to All UI` Tick Box** — One checkbox automatically syncs your section bar's opacity, frost, 3D depth, glow, and tint across every card, button, and icon app-wide (or uncheck for per-layer tuning).
+  - **Real AGSL Thick-Glass Lens Shader (Android 13+)** — Light actually bends, magnifies, and splits subtly into prism edges behind the floating section bar (`mota kanch`).
 - **Syllabus Explorer + Optional Subtopics** — Navigate smoothly with breadcrumbs:
   `Subject › Chapter › Topic › Subtopic (optional)`  
   Completion checkboxes roll up automatically across nested levels in Rust.

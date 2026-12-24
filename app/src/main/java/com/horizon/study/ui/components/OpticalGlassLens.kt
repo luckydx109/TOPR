@@ -14,27 +14,30 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
 /**
  * Real AGSL optical thick-glass refraction shader (Android 13 / API 33+).
- * Warps and magnifies sibling backdrop pixels along a rounded-rect convex bezel,
- * adds real RGB chromatic dispersion fringes, directional Fresnel rim lighting,
- * opposite internal bounce light, and recessed edge depth (no fake circle glows).
+ * Refined in v1.7.0 for softer, seamlessly blended specular rims (zero harsh milky edges)
+ * while preserving real light bending, convex magnification, and subtle prism dispersion.
+ * All pow() inputs are clamped >= 0.0001 and all smoothstep() use edge0 < edge1 for GPU safety.
  */
 private const val LIQUID_LENS_AGSL = """
 uniform shader content;
@@ -79,8 +82,8 @@ half4 main(float2 coord) {
 
     float bw = max(uBezelWidth, 2.0);
     float t = clamp(-dist / bw, 0.0, 1.0);
-    // Snell-inspired curved thick-glass slope: steepest near edge, smooth flat plateau inside
-    float curve = pow(max(1.0 - t, 0.0001), 2.15);
+    // Smooth optical curve: bends strongly at rim, fades silkily into flat glass plateau
+    float curve = pow(max(1.0 - t, 0.0001), 2.35);
     float2 dir = roundRectNormal(p, halfSize, r);
 
     // Optical refraction displacement + subtle convex lens zoom
@@ -89,45 +92,77 @@ half4 main(float2 coord) {
     float2 maxC = max(uSize - float2(1.0), float2(1.0));
     float2 sampleBase = clamp(coord + refrOffset + magOffset, float2(0.0), maxC);
 
-    // Real chromatic prism dispersion only where bezel bends light
+    // Real chromatic prism dispersion along curved glass bezel
     float2 dispVec = dir * (curve * uDispPx);
     half4 cR = content.eval(clamp(sampleBase - dispVec, float2(0.0), maxC));
     half4 cG = content.eval(sampleBase);
     half4 cB = content.eval(clamp(sampleBase + dispVec, float2(0.0), maxC));
     half3 refracted = half3(cR.r, cG.g, cB.b);
 
-    // Subtle glass thickness body darkening right inside the curved rim
+    // Soft glass body shading (no harsh inner rectangle seam!)
     float2 lightDir = float2(cos(uLightAngle), sin(uLightAngle));
     float lit = dot(dir, lightDir);
-    float innerShadow = (1.0 - smoothstep(0.14, 0.65, t)) * clamp(-lit, 0.0, 1.0) * (0.22 * uDepth);
-    float topBevelFill = (1.0 - smoothstep(0.05, 0.70, t)) * clamp(lit, 0.0, 1.0) * (0.14 * uDepth);
+    float innerShadow = (1.0 - smoothstep(0.0, 0.85, t)) * clamp(-lit, 0.0, 1.0) * (0.14 * uDepth);
+    float topBevelFill = (1.0 - smoothstep(0.0, 0.85, t)) * clamp(lit, 0.0, 1.0) * (0.09 * uDepth);
 
-    // Apply body tint smoothly (lower bar opacity = clearer dramatic lens bend!)
     half3 body = mix(refracted, half3(uTintColor.rgb), half(uTintColor.a));
     body *= half(1.0 - innerShadow);
     body += half3(topBevelFill);
 
-    // Directional Fresnel specular edge light + opposite internal bounce reflection
-    float specRim = pow(max(clamp(lit, 0.0, 1.0), 0.0001), 2.6) * (1.0 - smoothstep(0.0, 0.38, t)) * (0.50 + 0.50 * curve) * uEdgeGlow;
-    float razorEdge = (1.0 - smoothstep(0.0, 2.4, -dist)) * (0.35 + 0.65 * clamp(lit, 0.0, 1.0)) * uEdgeGlow;
-    float bounceRim = pow(max(clamp(-lit, 0.0, 1.0), 0.0001), 2.2) * (1.0 - smoothstep(0.0, 0.24, t)) * 0.34 * uEdgeGlow;
+    // Smooth, restrained Fresnel rim light (refined so top edge never looks chalky white)
+    float specRim = pow(max(clamp(lit, 0.0, 1.0), 0.0001), 2.8) * (1.0 - smoothstep(0.0, 0.45, t)) * (0.45 + 0.55 * curve) * uEdgeGlow;
+    float razorEdge = (1.0 - smoothstep(0.0, 2.2, -dist)) * (0.28 + 0.72 * clamp(lit, 0.0, 1.0)) * uEdgeGlow;
+    float bounceRim = pow(max(clamp(-lit, 0.0, 1.0), 0.0001), 2.4) * (1.0 - smoothstep(0.0, 0.30, t)) * 0.22 * uEdgeGlow;
 
-    // Micro chromatic edge glint along thick glass chamfer
-    float prismBand = (1.0 - smoothstep(0.02, 0.18, abs(t - 0.12))) * clamp(uDispPx / 6.0, 0.0, 1.0) * 0.16;
-    half3 prismTint = half3(0.42 * clamp(dir.x + 0.5, 0.0, 1.0), 0.90, 0.98 * clamp(-dir.x + 0.5, 0.0, 1.0)) * half(prismBand);
+    // Subtle prism glint along glass edge
+    float prismBand = (1.0 - smoothstep(0.02, 0.22, abs(t - 0.14))) * clamp(uDispPx / 7.0, 0.0, 1.0) * 0.12;
+    half3 prismTint = half3(0.45 * clamp(dir.x + 0.5, 0.0, 1.0), 0.88, 0.96 * clamp(-dir.x + 0.5, 0.0, 1.0)) * half(prismBand);
 
-    body += half3(specRim * 0.62 + razorEdge * 0.38 + bounceRim * 0.28) + prismTint;
+    body += half3(specRim * 0.34 + razorEdge * 0.22 + bounceRim * 0.18) + prismTint;
 
-    // Anti-aliased outer edge mask
     float alpha = 1.0 - smoothstep(-0.7, 0.8, dist);
     return half4(clamp(body, half3(0.0), half3(1.0)) * half(alpha), half(alpha));
 }
 """
 
-/** Normalized unit light direction vector from angle in degrees (0° = right, 270° = top, 305° = top-left/top). */
+/** Normalized unit light direction vector from angle in degrees (0° = right, 270° = top, 300° = top-left). */
 fun lightVector(angleDeg: Float): Offset {
     val rad = angleDeg * (PI / 180.0)
     return Offset(cos(rad).toFloat(), sin(rad).toFloat())
+}
+
+/**
+ * Draws a strictly EXTERIOR-ONLY soft rounded shadow using ClipOp.Difference!
+ * Eliminates the ugly dark inner rectangle/square bleeding through translucent glass cards & buttons.
+ */
+fun DrawScope.drawOuterOnlyShadow(
+    cornerRadiusPx: Float,
+    elevationDp: Float,
+    lightAngleDeg: Float,
+    alphaStrength: Float = 1f
+) {
+    if (elevationDp <= 0.3f || alphaStrength <= 0.02f) return
+    val l = lightVector(lightAngleDeg)
+    val offX = (-l.x * (elevationDp * 0.24f)).coerceIn(-6f, 6f)
+    val offY = (-l.y * (elevationDp * 0.36f)).coerceIn(-4f, 10f)
+
+    val innerClip = Path().apply {
+        addRoundRect(RoundRect(Rect(0f, 0f, size.width, size.height), CornerRadius(cornerRadiusPx, cornerRadiusPx)))
+    }
+    clipPath(innerClip, clipOp = ClipOp.Difference) {
+        val steps = 4
+        for (i in steps downTo 1) {
+            val frac = i / steps.toFloat()
+            val spread = elevationDp * density * frac * 0.55f
+            val a = ((1f - frac * 0.72f) * 0.11f * alphaStrength).coerceIn(0f, 0.18f)
+            drawRoundRect(
+                color = Color.Black.copy(alpha = a),
+                topLeft = Offset(offX - spread, offY - spread * 0.8f),
+                size = Size(size.width + spread * 2f, size.height + spread * 1.85f),
+                cornerRadius = CornerRadius(cornerRadiusPx + spread, cornerRadiusPx + spread)
+            )
+        }
+    }
 }
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
@@ -157,11 +192,11 @@ private fun buildOpticalLensRenderEffect(
         setFloatUniform("uSize", widthPx.coerceAtLeast(2f), heightPx.coerceAtLeast(2f))
         setFloatUniform("uCornerRadius", cornerRadiusPx.coerceAtLeast(1f))
         val minDim = minOf(widthPx, heightPx).coerceAtLeast(2f)
-        val bezel = (minDim * (0.14f + thickness.coerceIn(0f, 1f) * 0.44f)).coerceAtLeast(6f)
+        val bezel = (minDim * (0.15f + thickness.coerceIn(0f, 1f) * 0.44f)).coerceAtLeast(6f)
         setFloatUniform("uBezelWidth", bezel)
         val bendPx = (bendStrength.coerceIn(0f, 1f) * (10f + thickness * 28f) * (minDim / 150f).coerceIn(0.65f, 1.45f))
         setFloatUniform("uBendPx", bendPx)
-        val dispPx = dispersion.coerceIn(0f, 1f) * (3.5f + bendStrength * 8.0f)
+        val dispPx = dispersion.coerceIn(0f, 1f) * (3.0f + bendStrength * 7.0f)
         setFloatUniform("uDispPx", dispPx)
         setFloatUniform("uMagnification", magnification.coerceIn(0.95f, 1.20f))
         setFloatUniform("uLightAngle", (lightAngleDeg * PI / 180.0).toFloat())
@@ -180,10 +215,7 @@ private fun buildOpticalLensRenderEffect(
 
 /**
  * Draws a live refracted thick-glass backdrop lens slice from a sibling GraphicsLayer.
- * Safe across all Android versions:
- *  - API 33+: Full AGSL optical refraction + chromatic prism + Fresnel bevel shader
- *  - API 31–32: Live hardware Gaussian blur + layered Fresnel specular rim fallback
- *  - API 26–30: Clean translucent tinted slab + directional optical bevel highlight
+ * Safe across API 26–35 with zero double-rim seam artifacts.
  */
 @Composable
 fun OpticalBackdropSurface(
@@ -208,8 +240,6 @@ fun OpticalBackdropSurface(
             runCatching { RuntimeShader(LIQUID_LENS_AGSL) }.getOrNull()
         } else null
     }
-
-    val canUseBackdrop = backdropLayer != null
 
     Box(modifier = modifier) {
         if (backdropLayer != null) {
@@ -265,15 +295,14 @@ fun OpticalBackdropSurface(
             )
         }
 
-        // Physical Fresnel optical bevel & fallback chromatic edge rim (adds crisp thickness on every API)
-        if (!canUseBackdrop || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || !lensEnabled) {
+        // Only draw hairline bevel fallback when AGSL shader isn't already painting the rim (zero double seam!)
+        if (backdropLayer == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || !lensEnabled) {
             Canvas(modifier = Modifier.fillMaxSize()) {
-                drawPhysicalGlassBevel(
+                drawSoftGlassRim(
                     cornerRadius = cornerRadiusPx,
                     lightAngleDeg = lightAngleDeg,
                     depth = depth,
                     edgeGlow = edgeGlow,
-                    thickness = thickness,
                     dispersion = dispersion,
                     isDark = isDark
                 )
@@ -283,83 +312,76 @@ fun OpticalBackdropSurface(
 }
 
 /**
- * Draws a physically lit thick-glass inner bevel, directional specular rim,
- * opposite internal bounce edge, and subtle chromatic prism line (zero fake circle halos).
+ * Seamless soft optical glass rim highlight + subtle inner sheen gradient.
+ * ZERO thick flat inset Stroke (fixes the dark inner square visible inside translucent cards!).
  */
-fun DrawScope.drawPhysicalGlassBevel(
+fun DrawScope.drawSoftGlassRim(
     cornerRadius: Float,
     lightAngleDeg: Float,
     depth: Float,
     edgeGlow: Float,
-    thickness: Float,
     dispersion: Float,
     isDark: Boolean
 ) {
     val l = lightVector(lightAngleDeg)
     val start = Offset(
-        size.width * (0.5f + l.x * 0.65f),
-        size.height * (0.5f + l.y * 0.65f)
+        size.width * (0.5f + l.x * 0.68f),
+        size.height * (0.5f + l.y * 0.68f)
     )
     val end = Offset(
-        size.width * (0.5f - l.x * 0.65f),
-        size.height * (0.5f - l.y * 0.65f)
+        size.width * (0.5f - l.x * 0.68f),
+        size.height * (0.5f - l.y * 0.68f)
     )
-
     val cr = CornerRadius(cornerRadius, cornerRadius)
-    val bevelPx = (1.5f + thickness.coerceIn(0f, 1f) * 7f) * (0.45f + depth.coerceIn(0f, 1f) * 0.75f)
     val glowK = edgeGlow.coerceIn(0f, 1.5f)
+    val dK = depth.coerceIn(0f, 1f)
 
-    // 1. Thick curved chamfer band shading (lit edge bright, opposite edge recessed dark)
+    // 1. Seamless full-surface directional optical light gradient (soft blend, NO inner box!)
     drawRoundRect(
         brush = Brush.linearGradient(
-            colors = listOf(
-                Color.White.copy(alpha = ((if (isDark) 0.16f else 0.58f) * (0.4f + depth * 0.7f)).coerceIn(0f, 0.78f)),
-                Color.Transparent,
-                Color.Black.copy(alpha = ((if (isDark) 0.34f else 0.12f) * depth).coerceIn(0f, 0.45f))
-            ),
+            0f to Color.White.copy(alpha = ((if (isDark) 0.08f else 0.42f) * (0.35f + dK * 0.65f)).coerceIn(0f, 0.55f)),
+            0.42f to Color.Transparent,
+            1f to Color.Black.copy(alpha = ((if (isDark) 0.12f else 0.03f) * dK).coerceIn(0f, 0.18f)),
             start = start,
             end = end
         ),
-        topLeft = Offset(bevelPx * 0.5f, bevelPx * 0.5f),
-        size = Size((size.width - bevelPx).coerceAtLeast(1f), (size.height - bevelPx).coerceAtLeast(1f)),
-        cornerRadius = cr,
-        style = Stroke(width = bevelPx)
+        cornerRadius = cr
     )
 
-    // 2. Subtle chromatic glass edge dispersion (only when prism > 0)
-    if (dispersion > 0.04f) {
-        val dispAlpha = (dispersion * 0.24f * glowK).coerceIn(0f, 0.32f)
+    // 2. Hairline subtle prism edge glint (only when dispersion > 0)
+    if (dispersion > 0.04f && glowK > 0.08f) {
+        val da = (dispersion * 0.16f * glowK).coerceIn(0f, 0.22f)
         drawRoundRect(
             brush = Brush.linearGradient(
                 colors = listOf(
-                    Color(0xFF67E8F9).copy(alpha = dispAlpha),
+                    Color(0xFF67E8F9).copy(alpha = da),
                     Color.Transparent,
-                    Color(0xFFA7F3D0).copy(alpha = dispAlpha * 0.85f)
+                    Color(0xFFA7F3D0).copy(alpha = da * 0.75f)
                 ),
                 start = start,
                 end = end
             ),
-            topLeft = Offset(2f, 2f),
-            size = Size((size.width - 4f).coerceAtLeast(1f), (size.height - 4f).coerceAtLeast(1f)),
+            topLeft = Offset(1.2f, 1.2f),
+            size = Size((size.width - 2.4f).coerceAtLeast(1f), (size.height - 2.4f).coerceAtLeast(1f)),
             cornerRadius = cr,
-            style = Stroke(width = 1.6f)
+            style = Stroke(width = 1.1f)
         )
     }
 
-    // 3. Sharp directional Fresnel specular rim + secondary opposite bounce light
+    // 3. Single razor-soft outer specular rim (no thick inset band!)
     drawRoundRect(
         brush = Brush.linearGradient(
             colors = listOf(
-                Color.White.copy(alpha = ((if (isDark) 0.48f else 0.96f) * (0.35f + glowK * 0.55f)).coerceIn(0f, 1f)),
+                Color.White.copy(alpha = ((if (isDark) 0.30f else 0.85f) * (0.35f + glowK * 0.50f)).coerceIn(0f, 0.90f)),
                 Color.Transparent,
-                Color.White.copy(alpha = (0.14f * glowK).coerceIn(0f, 0.28f))
+                Color.White.copy(alpha = (0.10f * glowK).coerceIn(0f, 0.20f))
             ),
             start = start,
             end = end
         ),
-        topLeft = Offset(0.75f, 0.75f),
-        size = Size((size.width - 1.5f).coerceAtLeast(1f), (size.height - 1.5f).coerceAtLeast(1f)),
+        topLeft = Offset(0.5f, 0.5f),
+        size = Size((size.width - 1f).coerceAtLeast(1f), (size.height - 1f).coerceAtLeast(1f)),
         cornerRadius = cr,
-        style = Stroke(width = 1.5f)
+        style = Stroke(width = 1.0f)
     )
 }

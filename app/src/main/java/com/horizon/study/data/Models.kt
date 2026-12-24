@@ -200,35 +200,48 @@ enum class CardTintMode(val key: String, val label: String) {
     }
 }
 
+enum class LiveBgStyle(val key: String, val label: String) {
+    AURORA("aurora", "Aurora"),
+    MESH("mesh", "Mesh"),
+    WAVES("waves", "Waves"),
+    BOKEH("bokeh", "Bokeh");
+
+    companion object {
+        fun fromKey(key: String?): LiveBgStyle = entries.firstOrNull { it.key == key } ?: AURORA
+    }
+}
+
 @Immutable
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.DARK,
     val accentIndex: Int = 0,
     val blurIntensity: BlurIntensity = BlurIntensity.STANDARD,
     val glassPreset: GlassPreset = GlassPreset.LOGO_GRAPHITE,
+    // Master unified material switch: when true, Section Bar settings apply cleanly to ALL cards, buttons & icons
+    val syncBarToAllUi: Boolean = true,
     // Surface & opacity controls
-    val glassOpacity: Float = 0.42f,
-    val strongGlassOpacity: Float = 0.86f,
-    val blurRadiusDp: Float = 18f,
-    val barOpacity: Float = 0.56f,
+    val glassOpacity: Float = 0.36f,
+    val strongGlassOpacity: Float = 0.72f,
+    val blurRadiusDp: Float = 20f,
+    val barOpacity: Float = 0.44f,
     // Real Optical Lens / Refraction controls (mota kanch light bend)
     val lensEnabled: Boolean = true,
-    val lensBendStrength: Float = 0.58f,
-    val glassThickness: Float = 0.55f,
-    val chromaticDispersion: Float = 0.35f,
-    val lensMagnification: Float = 1.07f,
+    val lensBendStrength: Float = 0.56f,
+    val glassThickness: Float = 0.52f,
+    val chromaticDispersion: Float = 0.28f,
+    val lensMagnification: Float = 1.06f,
     val lensOnCardsBevel: Boolean = true,
-    // Real 3D Depth, Edge Glow & Lighting Angle (no fake circle halo)
+    // Real 3D Depth, Edge Glow & Lighting Angle (soft seamless, zero fake circle)
     val iconGlow3d: Boolean = true,
-    val iconDepth3d: Float = 0.70f,
-    val cardDepth3d: Float = 0.60f,
-    val barDepth3d: Float = 0.78f,
-    val borderGlow: Float = 0.75f,
-    val iconGlowStrength: Float = 0.75f,
-    val lightAngleDeg: Float = 305f,
+    val iconDepth3d: Float = 0.62f,
+    val cardDepth3d: Float = 0.52f,
+    val barDepth3d: Float = 0.68f,
+    val borderGlow: Float = 0.68f,
+    val iconGlowStrength: Float = 0.68f,
+    val lightAngleDeg: Float = 300f,
     val cornerScale: Float = 1.0f,
-    val borderWidthDp: Float = 1.25f,
-    // Background, Gradient & Custom Colors (0 = use theme default)
+    val borderWidthDp: Float = 1.15f,
+    // Background, Gradient, Custom Colors & Live Animated Backgrounds
     val customAccentArgb: Long = 0L,
     val customBgTopArgb: Long = 0L,
     val customBgMidArgb: Long = 0L,
@@ -237,6 +250,10 @@ data class AppSettings(
     val gradientCenterStop: Float = 0.48f,
     val gradientIntensity: Float = 1.0f,
     val cardTintMode: CardTintMode = CardTintMode.MATCH_THEME,
+    val liveBgEnabled: Boolean = true,
+    val liveBgStyle: LiveBgStyle = LiveBgStyle.AURORA,
+    val liveBgIntensity: Float = 0.62f,
+    val liveBgSpeed: Float = 0.85f,
     val showAmbientOrbs: Boolean = false,
     val orbIntensity: Float = 0.35f,
     // Motion & Bar separation

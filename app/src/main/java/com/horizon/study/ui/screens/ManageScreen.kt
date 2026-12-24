@@ -235,7 +235,7 @@ fun ManageScreen(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "${state.settings.glassPreset.label} · Lens ${if (state.settings.lensEnabled) "${(state.settings.lensBendStrength * 100).toInt()}%" else "Off"} · Depth ${(state.settings.cardDepth3d * 100).toInt()}%",
+                        text = "${state.settings.glassPreset.label} · ${if (state.settings.liveBgEnabled) state.settings.liveBgStyle.label else "Static"} · ${if (state.settings.syncBarToAllUi) "Unified" else "Custom"}",
                         color = palette.textTertiary,
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.SemiBold
@@ -484,7 +484,7 @@ fun ManageScreen(
                 )
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("TOPR v1.6.0", color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text("TOPR v1.7.0", color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     Text(
                         text = "Made by luckyXdevelopers",
                         color = palette.accentBright.takeIf { palette.isDark } ?: palette.accent,
