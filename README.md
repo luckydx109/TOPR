@@ -19,8 +19,7 @@
 
 <br/>
 
-<img src="assets/preview.png" alt="TOPR App Preview Screens" width="100%" />
-
+<img src="assets/topr_github_preview_with_logo_4k.jpg" alt="TOPR App Preview Screens" width="100%" />
 </div>
 
 ---
