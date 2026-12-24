@@ -362,7 +362,33 @@ fun HorizonTheme(
         settings.showAmbientOrbs,
         settings.barSeparationStyle,
         settings.barOpacity
-    ) { buildGlassPalette(isDark, settings) }
+    ) {
+        val base = buildGlassPalette(isDark, settings).copy(
+            iconGlow3d = false,
+            iconGlowStrength = 0f,
+            showAmbientOrbs = false,
+            barShadowElevationDp = 8f
+        )
+        // Neutral graphite-emerald with a brushed-silver rim, taken from the logo.
+        if (isDark) base.copy(
+            accent = Color(0xFF2F7D63),
+            accentSoft = Color(0x332F7D63),
+            accentBright = Color(0xFF9DC7B5),
+            bgTop = Color(0xFF14211D),
+            bgMid = Color(0xFF0E1815),
+            bgBottom = Color(0xFF090F0D),
+            surfaceGlass = Color.White.copy(alpha = 0.06f),
+            surfaceGlassStrong = Color(0xF21A2824),
+            borderRimGlow = Color(0x33C3CFCA)
+        ) else base.copy(
+            accent = Color(0xFF236B53),
+            accentBright = Color(0xFF2F7D63),
+            bgTop = Color(0xFFF2F4F3),
+            bgMid = Color(0xFFE9EDEB),
+            bgBottom = Color(0xFFE2E7E5),
+            borderRimGlow = Color(0x33536B62)
+        )
+    }
 
     val motionConfig = remember(settings.motionStyle, settings.bounceStrength) {
         MotionConfig(style = settings.motionStyle, bounceStrength = settings.bounceStrength)

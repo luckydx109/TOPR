@@ -1,5 +1,8 @@
 package com.horizon.study.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import android.app.Activity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -59,7 +62,7 @@ fun HorizonRoot(
     onDailyReviewRequestConsumed: () -> Unit = {}
 ) {
     val state by repository.state.collectAsState()
-    var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 4)) }
+    var selectedTab by rememberSaveable(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 4)) }
     var showDailyReview by remember { mutableStateOf(false) }
     var showAppearanceStudio by remember { mutableStateOf(false) }
     var notesOwnerPair by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -120,6 +123,16 @@ fun HorizonRoot(
             ) {
                 val listBottomPad = 114.dp
 
+                // Screens register their own back handlers later, so theirs win.
+                BackHandler(enabled = destinationId >= 99) {
+                    when (destinationId) {
+                        100 -> notesOwnerPair = null
+                        101 -> showAppearanceStudio = false
+                        else -> showDailyReview = false
+                    }
+                }
+                val screenStates = rememberSaveableStateHolder()
+
                 AnimatedContent(
                     targetState = destinationId,
                     transitionSpec = {
@@ -132,18 +145,14 @@ fun HorizonRoot(
                                 (slideOutHorizontally(HorizonMotion.silky(220)) { it / 4 } +
                                     fadeOut(HorizonMotion.crisp(140)))
                         } else {
-                            (fadeIn(HorizonMotion.silky(220)) +
-                                scaleIn(
-                                    initialScale = 0.96f,
-                                    animationSpec = HorizonMotion.waterySpring(0.66f, 340f)
-                                )) togetherWith
-                                fadeOut(HorizonMotion.crisp(120))
+                            fadeIn(HorizonMotion.silky(180)) togetherWith
+                                fadeOut(HorizonMotion.crisp(100))
                         }
                     },
                     label = "topr_root_nav",
                     modifier = Modifier.fillMaxSize()
                 ) { destination ->
-                    when (destination) {
+                    screenStates.SaveableStateProvider(destination) { when (destination) {
                         101 -> AppearanceStudioScreen(
                             settings = state.settings,
                             repository = repository,
@@ -151,7 +160,8 @@ fun HorizonRoot(
                         )
 
                         100 -> {
-                            val (ownerId, ownerTitle) = notesOwnerPair!!
+                            val shown = remember { notesOwnerPair } ?: return@SaveableStateProvider
+                            val (ownerId, ownerTitle) = shown
                             val liveAttachments = remember(state.subjects, ownerId) {
                                 state.subjects.flatMap { it.chapters }.flatMap { c ->
                                     c.topics.flatMap { t ->
@@ -220,7 +230,7 @@ fun HorizonRoot(
                             onOpenDailyReview = { showDailyReview = true },
                             onOpenAppearanceStudio = { showAppearanceStudio = true }
                         )
-                    }
+                    } }
                 }
 
                 if (destinationId < 99) {
