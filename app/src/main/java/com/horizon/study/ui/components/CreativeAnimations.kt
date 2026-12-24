@@ -235,6 +235,8 @@ fun Modifier.staggeredEntrance(
  * Zero harsh shapes — pure soft feathered highlight ribbon.
  */
 fun Modifier.glassSheenSweep(intensity: Float): Modifier = composed {
+    val fx = LocalFx.current
+    if (!fx.sheenSweepEnabled) return@composed this
     val k = intensity.coerceIn(0f, 1f)
     if (k <= 0.02f) return@composed this
 

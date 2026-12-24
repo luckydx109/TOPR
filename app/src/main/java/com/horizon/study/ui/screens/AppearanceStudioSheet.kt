@@ -716,9 +716,20 @@ fun AppearanceStudioScreen(
                                 range = 0f..360f,
                                 onChange = { v -> repository.updateSettings { it.copy(lightAngleDeg = v) } }
                             )
-                            StudioSliderRow("Glass Sheen Sweep", "${(settings.glassSheenSweep * 100).roundToInt()}%", settings.glassSheenSweep, 0f..1f) { v ->
-                                repository.updateSettings { it.copy(glassSheenSweep = v) }
-                            }
+                            StudioSwitchRow(
+                                title = "Shining Light Ray",
+                                subtitle = "Off saves battery (stops idle sweep)",
+                                checked = settings.sheenSweepEnabled,
+                                onToggle = { on -> repository.updateSettings { it.copy(sheenSweepEnabled = on) } }
+                            )
+                            StudioSliderRow(
+                                label = "Glass Sheen Sweep",
+                                valueText = "${(settings.glassSheenSweep * 100).roundToInt()}%",
+                                value = settings.glassSheenSweep,
+                                range = 0f..1f,
+                                enabled = settings.sheenSweepEnabled,
+                                onChange = { v -> repository.updateSettings { it.copy(glassSheenSweep = v) } }
+                            )
                             StudioSliderRow("Outer Soft Glow", "${(settings.outerGlow * 100).roundToInt()}%", settings.outerGlow, 0f..1f) { v ->
                                 repository.updateSettings { it.copy(outerGlow = v) }
                             }
@@ -899,6 +910,13 @@ fun AppearanceStudioScreen(
                                 subtitle = "Odometer flip on timers & clocks",
                                 checked = settings.rollingDigits,
                                 onToggle = { on -> repository.updateSettings { it.copy(rollingDigits = on) } }
+                            )
+                            HorizontalDivider(color = palette.divider, modifier = Modifier.padding(vertical = 4.dp))
+                            StudioSwitchRow(
+                                title = "Shining Light Ray",
+                                subtitle = "Diagonal card sweep (off saves battery)",
+                                checked = settings.sheenSweepEnabled,
+                                onToggle = { on -> repository.updateSettings { it.copy(sheenSweepEnabled = on) } }
                             )
                         }
 

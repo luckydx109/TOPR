@@ -13,13 +13,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
@@ -566,6 +572,66 @@ fun Modifier.opticalBottomScrollBoundary(
                     color = Color.Transparent,
                     topLeft = Offset(0f, hardY),
                     size = Size(w, (h - hardY).coerceAtLeast(0f)),
+                    blendMode = BlendMode.Clear
+                )
+            }
+        }
+}
+
+/**
+ * Exact dynamic shape mask matching the floating bottom [GlassBottomBar]:
+ *  - Everything above the bar's vertical midline flows freely downward.
+ *  - Below the midline, content stays visible ONLY inside the bar's exact live rounded pill
+ *    silhouette (`cornerScale`-synced!), so cards/text pass "aar-paar" behind the glass pill
+ *    to refract and bend cleanly through the AGSL lens — while ZERO pixels ever appear below
+ *    or outside the bar's bottom boundary!
+ */
+fun Modifier.opticalSectionBarShapeMask(
+    navBarBottomDp: Dp,
+    cornerScale: Float,
+    sideMarginDp: Dp = 20.dp,
+    barHeightDp: Dp = 66.dp,
+    bottomMarginDp: Dp = 10.dp
+): Modifier = composed {
+    val density = LocalDensity.current
+    val sidePx = with(density) { sideMarginDp.toPx() }.coerceAtLeast(0f)
+    val barHPx = with(density) { barHeightDp.toPx() }.coerceAtLeast(4f)
+    val bottomGapPx = with(density) { (navBarBottomDp + bottomMarginDp).toPx() }.coerceAtLeast(0f)
+    val rawRadiusDp = (32f * cornerScale.coerceIn(0.65f, 1.30f)).dp
+    val rawRadiusPx = with(density) { rawRadiusDp.toPx() }.coerceAtLeast(0f)
+
+    this
+        .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+        .drawWithContent {
+            drawContent()
+            val w = size.width
+            val h = size.height
+            if (w <= 2f || h <= 2f) return@drawWithContent
+
+            val pillBottom = (h - bottomGapPx).coerceIn(0f, h)
+            val pillTop = (pillBottom - barHPx).coerceAtLeast(0f)
+            val pillMidY = (pillTop + pillBottom) * 0.5f
+            val effectiveR = minOf(rawRadiusPx, (pillBottom - pillTop) * 0.5f).coerceAtLeast(0f)
+
+            val keepPath = Path().apply {
+                // Upper screen flows cleanly down into the pill's top half
+                addRect(Rect(0f, 0f, w, pillMidY))
+                // Exact live pill-bottom silhouette (0.5px inset prevents anti-aliased edge bleed)
+                addRoundRect(
+                    RoundRect(
+                        left = sidePx + 0.5f,
+                        top = pillTop,
+                        right = (w - sidePx - 0.5f).coerceAtLeast(sidePx + 2f),
+                        bottom = (pillBottom - 0.5f).coerceAtLeast(pillTop + 2f),
+                        cornerRadius = CornerRadius(effectiveR, effectiveR)
+                    )
+                )
+            }
+            clipPath(keepPath, clipOp = ClipOp.Difference) {
+                drawRect(
+                    color = Color.Transparent,
+                    topLeft = Offset.Zero,
+                    size = Size(w, h),
                     blendMode = BlendMode.Clear
                 )
             }

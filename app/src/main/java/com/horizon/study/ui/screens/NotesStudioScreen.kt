@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Paint as AndroidPaint
 import android.graphics.Path as AndroidPath
 import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -28,6 +29,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -53,6 +55,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckBox
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.FormatAlignCenter
 import androidx.compose.material.icons.rounded.FormatBold
 import androidx.compose.material.icons.rounded.FormatColorText
@@ -74,8 +77,11 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -631,7 +637,7 @@ fun NotesStudioScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(260.dp)
+                        .heightIn(min = 240.dp)
                 ) {
                     if (fieldValue.text.isEmpty()) {
                         Text(
@@ -665,7 +671,9 @@ fun NotesStudioScreen(
                         ),
                         visualTransformation = visualTransformation,
                         cursorBrush = SolidColor(palette.accent),
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 240.dp)
                     )
                 }
             }
@@ -837,9 +845,13 @@ fun NotesStudioScreen(
     }
 
     viewerImagePath?.let { path ->
-        StudioImageViewerDialog(path = path, repository = repository) {
-            viewerImagePath = null
-        }
+        val imgTitle = visualAttachments.firstOrNull { it.imagePath == path }?.title ?: "TOPR_Note"
+        StudioImageViewerDialog(
+            path = path,
+            title = imgTitle,
+            repository = repository,
+            onDismiss = { viewerImagePath = null }
+        )
     }
 }
 
@@ -1133,10 +1145,14 @@ private fun DoodlePadDialog(
 @Composable
 private fun StudioImageViewerDialog(
     path: String,
+    title: String,
     repository: HorizonRepository,
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var bitmap by remember(path) { mutableStateOf<Bitmap?>(null) }
+    var saving by remember { mutableStateOf(false) }
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
 
@@ -1160,7 +1176,7 @@ private fun StudioImageViewerDialog(
             bitmap?.let {
                 Image(
                     bitmap = it.asImageBitmap(),
-                    contentDescription = "Preview",
+                    contentDescription = title,
                     contentScale = ContentScale.Fit,
                     modifier = Modifier
                         .fillMaxSize()
@@ -1172,17 +1188,54 @@ private fun StudioImageViewerDialog(
                         }
                 )
             }
-            Box(
+            Row(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(24.dp)
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.16f))
-                    .clickable(onClick = onDismiss),
-                contentAlignment = Alignment.Center
+                    .statusBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 18.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Rounded.Close, "Close", tint = Color.White)
+                Row(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = if (saving) 0.10f else 0.18f))
+                        .border(1.dp, Color.White.copy(alpha = 0.28f), CircleShape)
+                        .clickable(enabled = !saving) {
+                            saving = true
+                            scope.launch {
+                                val res = repository.exportImageToGallery(path, title)
+                                saving = false
+                                res.onSuccess { savedAt ->
+                                    Toast.makeText(context, "Saved PNG to $savedAt", Toast.LENGTH_LONG).show()
+                                }.onFailure { err ->
+                                    Toast.makeText(context, "Save failed: ${err.message ?: "error"}", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        }
+                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(Icons.Rounded.Download, "Download PNG", tint = Color.White, modifier = Modifier.size(18.dp))
+                    Text(
+                        text = if (saving) "Saving…" else "Download",
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.16f))
+                        .border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape)
+                        .clickable(onClick = onDismiss),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Rounded.Close, "Close", tint = Color.White)
+                }
             }
         }
     }

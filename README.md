@@ -8,13 +8,13 @@
 
 *Made by **luckyXdevelopers***
 
-[![Download APK](https://img.shields.io/badge/Download%20APK-v2.4.0%20(Release)-2F7D63?style=for-the-badge&logo=android&logoColor=white)](https://github.com/luckydx109/TOPR/raw/main/releases/TOPR-v2.4.0-release.apk)
+[![Download APK](https://img.shields.io/badge/Download%20APK-v2.5.0%20(Release)-2F7D63?style=for-the-badge&logo=android&logoColor=white)](https://github.com/luckydx109/TOPR/raw/main/releases/TOPR-v2.5.0-release.apk)
 [![License: MIT / Apache-2.0](https://img.shields.io/badge/License-MIT%20%7C%20Apache--2.0-05553C?style=for-the-badge)](LICENSE-MIT)
 [![Platform](https://img.shields.io/badge/Android-8.0%2B%20(API%2026–35)-0B7A54?style=for-the-badge&logo=android&logoColor=white)](https://github.com/luckydx109/TOPR/releases)
 
 <br/>
 
-**[⬇️ Direct Download — TOPR-v2.4.0-release.apk](https://github.com/luckydx109/TOPR/raw/main/releases/TOPR-v2.4.0-release.apk)**  
+**[⬇️ Direct Download — TOPR-v2.5.0-release.apk](https://github.com/luckydx109/TOPR/raw/main/releases/TOPR-v2.5.0-release.apk)**  
 *(Fast direct install for Android 8.0+ · `arm64-v8a`, `armeabi-v7a`, `x86_64` · 16 KB page aligned)*
 
 <br/>
@@ -31,9 +31,12 @@
 
 ## Key Features
 
-- **Scroll & Slide Liquid Glass Controls** *(New in v2.4.0)* —
+- **Dynamic Pill-Shaped Bar Mask, PNG-8 Compression, Image Download & Light Ray Toggle** *(New in v2.5.0)* —
+  - Content now flows directly **behind** the floating bottom section bar so the AGSL thick-glass lens bends real UI pixels *aar-paar*, while a live `cornerScale`-synced pill mask (`opticalSectionBarShapeMask`) strictly erases everything below or outside its exact curved lower rim.
+  - Notes image uploads automatically compress from **MB → KB** via a pure-Kotlin adaptive **PNG-8** encoder (`PngCompressor.kt`, **always `.png` — never JPEG**), with a one-tap **`Download`** button inside the full-screen image viewer (`Pictures/TOPR/`) and auto-expanding Notes editor height so every line of text stays visible.
+  - Added a battery-saving **`Shining Light Ray`** on/off toggle (`sheenSweepEnabled`, default `false` — stops idle `rememberInfiniteTransition`) inside **Appearance Studio** (`Depth` & `Motion` tabs).
+- **Scroll & Slide Liquid Glass Controls** *(v2.4.0)* —
   - Dedicated **`Scroll & Slide Liquid Glass`** card inside **Appearance Studio** (100% independent of bottom Section Bar settings) with **`Off / Soft / Liquid / Deep`** presets plus sliders for **Direction (Inward ↔ Outward)**, **Intensity**, **Bend Amount**, **Morph / Arch**, **Depth Roll**, **Soft Blur**, **Size / Reach (`18–96 dp`)**, **Alpha Fade**, and a **Horizontal Strips** toggle.
-  - Raised the bottom scroll boundary to the top rim of the floating section bar (`navBarBottom + 74.dp`) so scrolling pages dissolve cleanly above it and never peek underneath or behind it.
 - **Seamless Inward Liquid-Glass Scroll Edges** *(v2.3.0)* —
   - Single-pass AGSL shaders (`LIQUID_SCROLL_WARP_AGSL` + `HORIZONTAL_LIQUID_AGSL`, Android 13+) with **zero tint, zero grey smudge, and zero seam lines**, plus clean **`Waves`** & scroll-light removal and transparent edge-to-edge navigation bar.
 - **Pinned Headers & Strict Section Bar Boundary** *(v2.2.0)* —

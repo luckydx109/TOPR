@@ -280,6 +280,7 @@ data class AppSettings(
     val staggerCards: Boolean = true,
     val tickBurstEnabled: Boolean = true,
     val rollingDigits: Boolean = true,
+    val sheenSweepEnabled: Boolean = false,
     val glassSheenSweep: Float = 0.42f,
     val densityScale: Float = 1.0f,
     val bounceStrength: Float = 0.65f,

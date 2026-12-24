@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBarsPadding
-import com.horizon.study.ui.components.opticalBottomScrollBoundary
+import com.horizon.study.ui.components.opticalSectionBarShapeMask
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.FolderCopy
@@ -185,9 +185,9 @@ fun HorizonRoot(
                                 .fillMaxSize()
                                 .then(
                                     if (destinationId < 99) {
-                                        Modifier.opticalBottomScrollBoundary(
-                                            cutoffBottomDp = navBarBottom + 74.dp,
-                                            fadeBandDp = 46.dp
+                                        Modifier.opticalSectionBarShapeMask(
+                                            navBarBottomDp = navBarBottom,
+                                            cornerScale = state.settings.cornerScale
                                         )
                                     } else Modifier
                                 )

@@ -72,6 +72,7 @@ class PreferencesStore(context: Context) {
             staggerCards = prefs.getBoolean(KEY_STAGGER_CARDS, true),
             tickBurstEnabled = prefs.getBoolean(KEY_TICK_BURST, true),
             rollingDigits = prefs.getBoolean(KEY_ROLLING_DIGITS, true),
+            sheenSweepEnabled = prefs.getBoolean("fx_sheen_enabled", false),
             glassSheenSweep = prefs.getFloat(KEY_SHEEN_SWEEP, 0.42f).coerceIn(0f, 1f),
             densityScale = prefs.getFloat(KEY_DENSITY_SCALE, 1.0f).coerceIn(0.85f, 1.15f),
             bounceStrength = prefs.getFloat(KEY_BOUNCE_STRENGTH, 0.65f).coerceIn(0f, 1f),
@@ -162,6 +163,7 @@ class PreferencesStore(context: Context) {
             .putBoolean(KEY_STAGGER_CARDS, s.staggerCards)
             .putBoolean(KEY_TICK_BURST, s.tickBurstEnabled)
             .putBoolean(KEY_ROLLING_DIGITS, s.rollingDigits)
+            .putBoolean("fx_sheen_enabled", s.sheenSweepEnabled)
             .putFloat(KEY_SHEEN_SWEEP, s.glassSheenSweep)
             .putFloat(KEY_DENSITY_SCALE, s.densityScale)
             .putFloat(KEY_BOUNCE_STRENGTH, s.bounceStrength)
