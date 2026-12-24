@@ -891,10 +891,9 @@ private fun CountdownEditorSheet(
                         fontSize = 12.sp
                     )
                 }
-                Switch(
+                com.horizon.study.ui.components.GlassLiquidSwitch(
                     checked = pinToWidget,
-                    onCheckedChange = { pinToWidget = it },
-                    colors = SwitchDefaults.colors(checkedTrackColor = palette.accent)
+                    onCheckedChange = { pinToWidget = it }
                 )
             }
 

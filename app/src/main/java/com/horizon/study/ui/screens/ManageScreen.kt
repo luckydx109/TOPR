@@ -529,15 +529,11 @@ fun ManageScreen(
                     Text("Nightly review", color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     Text(reminderTimeLabel, color = palette.textTertiary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
-                Switch(
+                com.horizon.study.ui.components.GlassLiquidSwitch(
                     checked = state.settings.dailyReminderEnabled,
                     onCheckedChange = { enabled ->
                         repository.updateSettings { it.copy(dailyReminderEnabled = enabled) }
-                    },
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = palette.onAccent,
-                        checkedTrackColor = palette.accent
-                    )
+                    }
                 )
             }
         }
@@ -655,7 +651,7 @@ fun ManageScreen(
                 )
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("TOPR v2.5.0", color = palette.textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("TOPR v2.6.0", color = palette.textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.ExtraBold)
                     Text(
                         text = "Made by luckyXdevelopers",
                         color = palette.accentText,
@@ -827,13 +823,9 @@ private fun SettingsToggleRow(label: String, checked: Boolean, onChange: (Boolea
     val palette = LocalGlassPalette.current
     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-        Switch(
+        com.horizon.study.ui.components.GlassLiquidSwitch(
             checked = checked,
-            onCheckedChange = onChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = palette.onAccent,
-                checkedTrackColor = palette.accent
-            )
+            onCheckedChange = onChange
         )
     }
 }

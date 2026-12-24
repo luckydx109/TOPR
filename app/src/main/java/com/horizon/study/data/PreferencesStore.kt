@@ -61,6 +61,12 @@ class PreferencesStore(context: Context) {
             scrollEdgeSizeDp = prefs.getFloat("se_size_dp", 48f).coerceIn(18f, 96f),
             scrollEdgeDepth = prefs.getFloat("se_depth", 0.55f).coerceIn(0f, 1f),
             scrollEdgeFade = prefs.getFloat("se_fade", 0.75f).coerceIn(0f, 1f),
+            selectorStyle = readShapeStyle("sh_sel", AppSettings().selectorStyle),
+            barStyle = readShapeStyle("sh_bar", AppSettings().barStyle),
+            boxStyle = readShapeStyle("sh_box", AppSettings().boxStyle),
+            switchStyle = readShapeStyle("sh_sw", AppSettings().switchStyle),
+            controlStyle = readShapeStyle("sh_ctl", AppSettings().controlStyle),
+            widgetStyle = readShapeStyle("sh_wdg", AppSettings().widgetStyle),
             liveBgEnabled = prefs.getBoolean(KEY_LIVE_BG_ENABLED, true),
             liveBgStyle = LiveBgStyle.fromKey(prefs.getString(KEY_LIVE_BG_STYLE, LiveBgStyle.AURORA.key)),
             liveBgIntensity = prefs.getFloat(KEY_LIVE_BG_INTENSITY, 0.64f).coerceIn(0f, 1f),
@@ -103,6 +109,27 @@ class PreferencesStore(context: Context) {
             lastSyncedAtMs = prefs.getLong(KEY_LAST_SYNCED_MS, 0L)
         )
     }
+
+    private fun readShapeStyle(p: String, d: ShapeGlassStyle): ShapeGlassStyle = ShapeGlassStyle(
+        glassThickness = prefs.getFloat("${p}_th", d.glassThickness).coerceIn(0f, 1f),
+        opacity = prefs.getFloat("${p}_op", d.opacity).coerceIn(0.12f, 0.98f),
+        depth3d = prefs.getFloat("${p}_dp", d.depth3d).coerceIn(0f, 1f),
+        innerLight = prefs.getFloat("${p}_lt", d.innerLight).coerceIn(0f, 1.4f),
+        bend = prefs.getFloat("${p}_bd", d.bend).coerceIn(0f, 1f),
+        magnification = prefs.getFloat("${p}_mg", d.magnification).coerceIn(0.95f, 1.25f),
+        bounce = prefs.getFloat("${p}_bn", d.bounce).coerceIn(0f, 1f),
+        ripple = prefs.getFloat("${p}_rp", d.ripple).coerceIn(0f, 1f)
+    )
+
+    private fun android.content.SharedPreferences.Editor.putShapeStyle(p: String, s: ShapeGlassStyle) = this
+        .putFloat("${p}_th", s.glassThickness)
+        .putFloat("${p}_op", s.opacity)
+        .putFloat("${p}_dp", s.depth3d)
+        .putFloat("${p}_lt", s.innerLight)
+        .putFloat("${p}_bd", s.bend)
+        .putFloat("${p}_mg", s.magnification)
+        .putFloat("${p}_bn", s.bounce)
+        .putFloat("${p}_rp", s.ripple)
 
     fun saveSettings(s: AppSettings) {
         prefs.edit()
@@ -152,6 +179,12 @@ class PreferencesStore(context: Context) {
             .putFloat("se_size_dp", s.scrollEdgeSizeDp)
             .putFloat("se_depth", s.scrollEdgeDepth)
             .putFloat("se_fade", s.scrollEdgeFade)
+            .putShapeStyle("sh_sel", s.selectorStyle)
+            .putShapeStyle("sh_bar", s.barStyle)
+            .putShapeStyle("sh_box", s.boxStyle)
+            .putShapeStyle("sh_sw", s.switchStyle)
+            .putShapeStyle("sh_ctl", s.controlStyle)
+            .putShapeStyle("sh_wdg", s.widgetStyle)
             .putBoolean(KEY_LIVE_BG_ENABLED, s.liveBgEnabled)
             .putString(KEY_LIVE_BG_STYLE, s.liveBgStyle.key)
             .putFloat(KEY_LIVE_BG_INTENSITY, s.liveBgIntensity)

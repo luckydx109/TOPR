@@ -90,11 +90,14 @@ import com.horizon.study.data.GlassPreset
 import com.horizon.study.data.HorizonRepository
 import com.horizon.study.data.LiveBgStyle
 import com.horizon.study.data.MotionStyle
+import com.horizon.study.data.ShapeCategory
+import com.horizon.study.data.ShapeGlassStyle
 import com.horizon.study.data.TabTransitionStyle
 import com.horizon.study.data.ThemeMode
 import com.horizon.study.ui.components.Glass3DIconBadge
 import com.horizon.study.ui.components.GlassCard
 import com.horizon.study.ui.components.GlassIconButton
+import com.horizon.study.ui.components.GlassLiquidSwitch
 import com.horizon.study.ui.components.GlassPillButton
 import com.horizon.study.ui.components.GlassSegmentedControl
 import com.horizon.study.ui.components.LiveAnimatedBackground
@@ -139,7 +142,10 @@ fun AppearanceStudioScreen(
 ) {
     val palette = LocalGlassPalette.current
     val motion = LocalMotionConfig.current
-    var studioTab by remember { mutableIntStateOf(0) } // 0=Lens, 1=Depth, 2=Colors, 3=Motion
+    var studioTab by remember { mutableIntStateOf(0) } // 0=Lens, 1=Shapes, 2=Depth, 3=Colors, 4=Motion
+    var shapeCategory by remember { mutableStateOf(ShapeCategory.ALL) }
+    var previewSwitchOn by remember { mutableStateOf(true) }
+    var previewSegIdx by remember { mutableIntStateOf(1) }
     var templateFilter by remember { mutableIntStateOf(0) } // 0=All, 1=Dark, 2=Light
     var bgSlot by remember { mutableIntStateOf(0) } // 0=Top, 1=Mid, 2=Bottom
     var previewPop by remember { mutableStateOf(false) }
@@ -314,10 +320,10 @@ fun AppearanceStudioScreen(
 
         Spacer(Modifier.height(10.dp))
 
-        // 4 Clean Studio Tabs (aligned 20.dp)
+        // 5 Clean Studio Tabs (aligned 20.dp)
         Box(modifier = Modifier.padding(horizontal = 20.dp)) {
             GlassSegmentedControl(
-                options = listOf("Lens", "Depth", "Colors", "Motion"),
+                options = listOf("Lens", "Shapes", "Depth", "Colors", "Motion"),
                 selectedIndex = studioTab,
                 onSelect = { studioTab = it }
             )
@@ -654,7 +660,285 @@ fun AppearanceStudioScreen(
                     }
 
                     1 -> {
-                        // TAB 2: SEAMLESS 3D DEPTH, LIGHTING & GEOMETRY
+                        // TAB 2: COMMON SHAPE MATERIALS (EDIT ALL TOGETHER OR INDIVIDUALLY)
+                        val curShape = when (shapeCategory) {
+                            ShapeCategory.ALL -> settings.boxStyle
+                            ShapeCategory.SELECTOR -> settings.selectorStyle
+                            ShapeCategory.BARS -> settings.barStyle
+                            ShapeCategory.BOXES -> settings.boxStyle
+                            ShapeCategory.SWITCHES -> settings.switchStyle
+                            ShapeCategory.CONTROLS -> settings.controlStyle
+                            ShapeCategory.WIDGETS -> settings.widgetStyle
+                        }
+                        val applyShape: ((ShapeGlassStyle) -> ShapeGlassStyle) -> Unit = { transform ->
+                            repository.updateSettings { s ->
+                                when (shapeCategory) {
+                                    ShapeCategory.ALL -> s.copy(
+                                        selectorStyle = transform(s.selectorStyle),
+                                        barStyle = transform(s.barStyle),
+                                        boxStyle = transform(s.boxStyle),
+                                        switchStyle = transform(s.switchStyle),
+                                        controlStyle = transform(s.controlStyle),
+                                        widgetStyle = transform(s.widgetStyle)
+                                    )
+                                    ShapeCategory.SELECTOR -> s.copy(selectorStyle = transform(s.selectorStyle))
+                                    ShapeCategory.BARS -> s.copy(barStyle = transform(s.barStyle))
+                                    ShapeCategory.BOXES -> s.copy(boxStyle = transform(s.boxStyle))
+                                    ShapeCategory.SWITCHES -> s.copy(switchStyle = transform(s.switchStyle))
+                                    ShapeCategory.CONTROLS -> s.copy(controlStyle = transform(s.controlStyle))
+                                    ShapeCategory.WIDGETS -> s.copy(widgetStyle = transform(s.widgetStyle))
+                                }
+                            }
+                        }
+                        val catHint = when (shapeCategory) {
+                            ShapeCategory.ALL -> "Edits selectors, bars, boxes, switches, controls & widgets together"
+                            ShapeCategory.SELECTOR -> "Active pill inside bottom bar & segmented tabs (edited separately from track)"
+                            ShapeCategory.BARS -> "Background tracks for bottom bar & Focus/Tasks/Manage segmented bars"
+                            ShapeCategory.BOXES -> "All glass cards & content boxes — make thicker or heavier"
+                            ShapeCategory.SWITCHES -> "All 3D liquid-glass toggle switches app-wide"
+                            ShapeCategory.CONTROLS -> "Circles, icon buttons, pills & 3D icon badges"
+                            ShapeCategory.WIDGETS -> "Home screen Countdown, Tasks & Notes, and Focus widgets (no waves)"
+                        }
+
+                        // Category Selector Card
+                        GlassCard(cornerRadius = 22.dp, padding = PaddingValues(14.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "SHAPE CATEGORY",
+                                    color = palette.textTertiary,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = 0.8.sp
+                                )
+                                Text(
+                                    text = if (shapeCategory == ShapeCategory.ALL) "Editing All (6)" else "Editing ${shapeCategory.label}",
+                                    color = palette.accentText,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            }
+                            Spacer(Modifier.height(9.dp))
+                            val catScroll = rememberScrollState()
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .opticalHorizontalScrollEdges(catScroll, edgeFadeDp = 18.dp)
+                                    .horizontalScroll(catScroll),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                ShapeCategory.entries.forEach { cat ->
+                                    val sel = shapeCategory == cat
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .wateryPress(scaleDown = 0.91f) { shapeCategory = cat }
+                                            .background(if (sel) palette.accent else palette.surfaceGlassSubtle)
+                                            .border(
+                                                width = if (sel) 1.4.dp else 1.dp,
+                                                color = if (sel) palette.accent else palette.borderSubtle,
+                                                shape = RoundedCornerShape(999.dp)
+                                            )
+                                            .padding(horizontal = 13.dp, vertical = 7.dp)
+                                    ) {
+                                        Text(
+                                            text = cat.label,
+                                            color = if (sel) palette.onAccent else palette.textSecondary,
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.ExtraBold
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(7.dp))
+                            Text(
+                                text = catHint,
+                                color = palette.textTertiary,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+
+                        // Live Interactive Preview Card
+                        GlassCard(cornerRadius = 24.dp, padding = PaddingValues(14.dp)) {
+                            Text(
+                                text = "LIVE PREVIEW · TAP TO TEST",
+                                color = palette.textTertiary,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 0.8.sp
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            GlassSegmentedControl(
+                                options = listOf("Tab A", "Tab B", "Tab C"),
+                                selectedIndex = previewSegIdx,
+                                onSelect = { previewSegIdx = it }
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    GlassLiquidSwitch(
+                                        checked = previewSwitchOn,
+                                        onCheckedChange = { previewSwitchOn = it }
+                                    )
+                                    Text(
+                                        text = if (previewSwitchOn) "Glass On" else "Glass Off",
+                                        color = palette.textSecondary,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Glass3DIconBadge(icon = Icons.Rounded.WaterDrop, size = 34.dp, cornerRadius = 11.dp)
+                                    GlassIconButton(
+                                        icon = Icons.Rounded.AutoAwesome,
+                                        contentDescription = "Test ripple",
+                                        size = 38.dp,
+                                        onClick = { previewSwitchOn = !previewSwitchOn }
+                                    )
+                                }
+                            }
+                        }
+
+                        // 1-Tap Material Presets + All 8 Sliders
+                        GlassCard(cornerRadius = 24.dp, padding = PaddingValues(16.dp)) {
+                            StudioHeader(Icons.Rounded.Layers, "${shapeCategory.label} Glass Material")
+                            Spacer(Modifier.height(10.dp))
+                            val shapePresets = listOf(
+                                "Clear" to ShapeGlassStyle(0.28f, 0.34f, 0.35f, 0.45f, 0.25f, 1.02f, 0.40f, 0.28f),
+                                "Thick" to ShapeGlassStyle(0.82f, 0.78f, 0.80f, 0.76f, 0.62f, 1.08f, 0.52f, 0.40f),
+                                "Liquid" to ShapeGlassStyle(0.68f, 0.68f, 0.72f, 0.82f, 0.65f, 1.10f, 0.82f, 0.72f),
+                                "Heavy" to ShapeGlassStyle(0.95f, 0.90f, 0.92f, 0.84f, 0.70f, 1.10f, 0.48f, 0.38f)
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                            ) {
+                                shapePresets.forEach { (label, stylePreset) ->
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .wateryPress(scaleDown = 0.92f) {
+                                                applyShape { old ->
+                                                    if (shapeCategory == ShapeCategory.WIDGETS) {
+                                                        stylePreset.copy(bounce = 0f, ripple = 0f)
+                                                    } else {
+                                                        stylePreset
+                                                    }
+                                                }
+                                            }
+                                            .background(palette.surfaceGlassSubtle)
+                                            .border(1.dp, palette.borderSubtle, RoundedCornerShape(12.dp))
+                                            .padding(vertical = 8.dp)
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            color = palette.textPrimary,
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.ExtraBold
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            StudioSliderRow(
+                                label = "Glass Thickness",
+                                valueText = "${(curShape.glassThickness * 100).roundToInt()}%",
+                                value = curShape.glassThickness,
+                                range = 0f..1f,
+                                onChange = { v -> applyShape { it.copy(glassThickness = v) } }
+                            )
+                            StudioSliderRow(
+                                label = "Opacity / Heavy",
+                                valueText = "${(curShape.opacity * 100).roundToInt()}%",
+                                value = curShape.opacity,
+                                range = 0.12f..0.98f,
+                                onChange = { v -> applyShape { it.copy(opacity = v) } }
+                            )
+                            StudioSliderRow(
+                                label = "3D Depth",
+                                valueText = "${(curShape.depth3d * 100).roundToInt()}%",
+                                value = curShape.depth3d,
+                                range = 0f..1f,
+                                onChange = { v -> applyShape { it.copy(depth3d = v) } }
+                            )
+                            StudioSliderRow(
+                                label = "Inner Light",
+                                valueText = "${(curShape.innerLight * 100).roundToInt()}%",
+                                value = curShape.innerLight,
+                                range = 0f..1.4f,
+                                onChange = { v -> applyShape { it.copy(innerLight = v) } }
+                            )
+                            StudioSliderRow(
+                                label = "Optical Light Bend",
+                                valueText = "${(curShape.bend * 100).roundToInt()}%",
+                                value = curShape.bend,
+                                range = 0f..1f,
+                                onChange = { v -> applyShape { it.copy(bend = v) } }
+                            )
+                            StudioSliderRow(
+                                label = "Magnification",
+                                valueText = String.format("%.2fx", curShape.magnification),
+                                value = curShape.magnification,
+                                range = 0.95f..1.25f,
+                                onChange = { v -> applyShape { it.copy(magnification = v) } }
+                            )
+                            if (shapeCategory != ShapeCategory.WIDGETS) {
+                                HorizontalDivider(color = palette.divider, modifier = Modifier.padding(vertical = 6.dp))
+                                StudioSliderRow(
+                                    label = "Bounce Elasticity",
+                                    valueText = "${(curShape.bounce * 100).roundToInt()}%",
+                                    value = curShape.bounce,
+                                    range = 0f..1f,
+                                    onChange = { v -> applyShape { it.copy(bounce = v) } }
+                                )
+                                StudioSliderRow(
+                                    label = "Touch Ripple",
+                                    valueText = "${(curShape.ripple * 100).roundToInt()}%",
+                                    value = curShape.ripple,
+                                    range = 0f..1f,
+                                    onChange = { v -> applyShape { it.copy(ripple = v) } }
+                                )
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            GlassPillButton(
+                                label = "Reset Shapes to Default",
+                                icon = Icons.Rounded.Refresh,
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = {
+                                    val def = AppSettings()
+                                    repository.updateSettings { s ->
+                                        s.copy(
+                                            selectorStyle = def.selectorStyle,
+                                            barStyle = def.barStyle,
+                                            boxStyle = def.boxStyle,
+                                            switchStyle = def.switchStyle,
+                                            controlStyle = def.controlStyle,
+                                            widgetStyle = def.widgetStyle
+                                        )
+                                    }
+                                }
+                            )
+                        }
+                    }
+
+                    2 -> {
+                        // TAB 3: SEAMLESS 3D DEPTH, LIGHTING & GEOMETRY
                         GlassCard(cornerRadius = 24.dp, padding = PaddingValues(16.dp)) {
                             StudioHeader(Icons.Rounded.AutoAwesome, "3D Depth & Edge Light")
                             Spacer(Modifier.height(8.dp))
@@ -742,8 +1026,8 @@ fun AppearanceStudioScreen(
                         }
                     }
 
-                    2 -> {
-                        // TAB 3: LIVE BACKGROUNDS (4 STYLES) + COLORS & GRADIENT
+                    3 -> {
+                        // TAB 4: LIVE BACKGROUNDS (4 STYLES) + COLORS & GRADIENT
                         GlassCard(cornerRadius = 24.dp, padding = PaddingValues(16.dp)) {
                             StudioHeader(Icons.Rounded.AutoAwesome, "Live Background")
                             Spacer(Modifier.height(8.dp))
@@ -1382,15 +1666,9 @@ private fun StudioSwitchRow(
             Text(title, color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold)
             Text(subtitle, color = palette.textTertiary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
         }
-        Switch(
+        com.horizon.study.ui.components.GlassLiquidSwitch(
             checked = checked,
-            onCheckedChange = onToggle,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = palette.onAccent,
-                checkedTrackColor = palette.accent,
-                uncheckedTrackColor = palette.surfaceGlassSubtle,
-                uncheckedBorderColor = palette.borderSubtle
-            )
+            onCheckedChange = onToggle
         )
     }
 }

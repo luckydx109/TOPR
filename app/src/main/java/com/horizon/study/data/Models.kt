@@ -228,6 +228,28 @@ enum class LiveBgStyle(val key: String, val label: String) {
 }
 
 @Immutable
+data class ShapeGlassStyle(
+    val glassThickness: Float = 0.62f, // 0..1: thick vs thin glass look
+    val opacity: Float = 0.64f,        // 0.12..0.98: heavy vs light translucent fill
+    val depth3d: Float = 0.66f,        // 0..1: exterior shadow & bevel depth
+    val innerLight: Float = 0.72f,     // 0..1.4: inner specular rim & caustic brightness
+    val bend: Float = 0.48f,           // 0..1: optical edge light bend (no waves!)
+    val magnification: Float = 1.06f,  // 0.95..1.25: convex lens magnification factor
+    val bounce: Float = 0.65f,         // 0..1: spring elasticity on tap/toggle/slide
+    val ripple: Float = 0.48f          // 0..1: feathered touch ripple strength
+)
+
+enum class ShapeCategory(val key: String, val label: String) {
+    ALL("all", "All"),
+    SELECTOR("selector", "Selector"),
+    BARS("bars", "Bars"),
+    BOXES("boxes", "Boxes"),
+    SWITCHES("switches", "Switches"),
+    CONTROLS("controls", "Controls"),
+    WIDGETS("widgets", "Widgets")
+}
+
+@Immutable
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.DARK,
     val accentIndex: Int = 0,
@@ -298,6 +320,31 @@ data class AppSettings(
     val scrollEdgeSizeDp: Float = 48f,
     val scrollEdgeDepth: Float = 0.55f,
     val scrollEdgeFade: Float = 0.75f,
+    // Common Shape Material Categories (edit individually OR all together via ShapeCategory.ALL)
+    val selectorStyle: ShapeGlassStyle = ShapeGlassStyle(
+        glassThickness = 0.68f, opacity = 0.74f, depth3d = 0.70f, innerLight = 0.82f,
+        bend = 0.58f, magnification = 1.08f, bounce = 0.72f, ripple = 0.54f
+    ),
+    val barStyle: ShapeGlassStyle = ShapeGlassStyle(
+        glassThickness = 0.58f, opacity = 0.56f, depth3d = 0.64f, innerLight = 0.68f,
+        bend = 0.46f, magnification = 1.04f, bounce = 0.50f, ripple = 0.34f
+    ),
+    val boxStyle: ShapeGlassStyle = ShapeGlassStyle(
+        glassThickness = 0.68f, opacity = 0.70f, depth3d = 0.70f, innerLight = 0.72f,
+        bend = 0.46f, magnification = 1.03f, bounce = 0.46f, ripple = 0.32f
+    ),
+    val switchStyle: ShapeGlassStyle = ShapeGlassStyle(
+        glassThickness = 0.68f, opacity = 0.70f, depth3d = 0.76f, innerLight = 0.80f,
+        bend = 0.52f, magnification = 1.07f, bounce = 0.76f, ripple = 0.60f
+    ),
+    val controlStyle: ShapeGlassStyle = ShapeGlassStyle(
+        glassThickness = 0.62f, opacity = 0.66f, depth3d = 0.72f, innerLight = 0.76f,
+        bend = 0.46f, magnification = 1.05f, bounce = 0.74f, ripple = 0.56f
+    ),
+    val widgetStyle: ShapeGlassStyle = ShapeGlassStyle(
+        glassThickness = 0.72f, opacity = 0.86f, depth3d = 0.74f, innerLight = 0.78f,
+        bend = 0.52f, magnification = 1.05f, bounce = 0.0f, ripple = 0.0f
+    ),
     val barSeparationStyle: BarSeparationStyle = BarSeparationStyle.FROSTED_FLOAT,
     // Study timer & app prefs
     val stdFocusMin: Int = 25,

@@ -82,10 +82,11 @@ fun Glass3DIconBadge(
     emphasized: Boolean = false
 ) {
     val palette = LocalGlassPalette.current
+    val cs = com.horizon.study.ui.theme.LocalFx.current.controlStyle
     val density = LocalDensity.current
     val use3d = palette.iconGlow3d
-    val depth = if (use3d) palette.iconDepth3d.coerceIn(0f, 1f) else 0f
-    val edgeGlow = if (use3d) palette.iconGlowStrength.coerceIn(0f, 1.5f) else 0f
+    val depth = if (use3d) ((palette.iconDepth3d * 0.45f + cs.depth3d * 0.55f)).coerceIn(0f, 1f) else 0f
+    val edgeGlow = if (use3d) ((palette.iconGlowStrength * 0.45f + cs.innerLight * 0.55f)).coerceIn(0f, 1.5f) else 0f
     val coreTint = tint ?: if (emphasized) palette.accent else if (palette.isDark) palette.accentBright else palette.accent
     val scaledRadius = cornerRadius * palette.cornerScale.coerceIn(0.55f, 1.40f)
     val radiusPx = with(density) { scaledRadius.toPx() }
@@ -130,9 +131,9 @@ fun Glass3DIconBadge(
                     Brush.linearGradient(
                         colorStops = arrayOf(
                             0f to lerp(palette.barTintBase, Color.White, 0.12f * (0.5f + edgeGlow * 0.4f))
-                                .copy(alpha = (0.48f + depth * 0.34f).coerceIn(0.28f, 0.88f)),
-                            0.55f to palette.barTintBase.copy(alpha = (0.36f + depth * 0.28f).coerceIn(0.22f, 0.78f)),
-                            1f to Color.Black.copy(alpha = (0.24f + depth * 0.18f).coerceIn(0.14f, 0.46f))
+                                .copy(alpha = (0.36f + cs.opacity * 0.54f).coerceIn(0.28f, 0.92f)),
+                            0.55f to palette.barTintBase.copy(alpha = (0.28f + cs.opacity * 0.48f).coerceIn(0.22f, 0.84f)),
+                            1f to Color.Black.copy(alpha = (0.22f + depth * 0.20f).coerceIn(0.14f, 0.48f))
                         ),
                         start = litStart,
                         end = litEnd
@@ -140,9 +141,9 @@ fun Glass3DIconBadge(
                 } else {
                     Brush.linearGradient(
                         colorStops = arrayOf(
-                            0f to Color.White.copy(alpha = 0.94f),
-                            0.58f to lerp(Color.White, coreTint, 0.12f).copy(alpha = 0.86f),
-                            1f to lerp(Color(0xFFD5E1DC), coreTint, 0.12f).copy(alpha = 0.90f)
+                            0f to Color.White.copy(alpha = (0.78f + cs.opacity * 0.20f).coerceAtMost(0.98f)),
+                            0.58f to lerp(Color.White, coreTint, 0.12f).copy(alpha = (0.66f + cs.opacity * 0.26f).coerceAtMost(0.94f)),
+                            1f to lerp(Color(0xFFD5E1DC), coreTint, 0.12f).copy(alpha = (0.70f + cs.opacity * 0.24f).coerceAtMost(0.96f))
                         ),
                         start = litStart,
                         end = litEnd
@@ -151,18 +152,19 @@ fun Glass3DIconBadge(
             )
             .drawBehind {
                 if (use3d) {
-                    drawSoftGlassRim(
-                        cornerRadius = radiusPx,
+                    drawOpticalGlassBevel(
+                        cornerRadiusPx = radiusPx,
+                        thickness = cs.glassThickness * 0.85f,
+                        innerLight = edgeGlow * 0.90f,
+                        bend = cs.bend,
+                        magnification = cs.magnification,
                         lightAngleDeg = palette.lightAngleDeg,
-                        depth = depth,
-                        edgeGlow = edgeGlow * 0.75f,
-                        dispersion = if (palette.lensEnabled) palette.chromaticDispersion * 0.5f else 0f,
                         isDark = palette.isDark
                     )
                 }
             }
             .border(
-                width = (if (use3d) (0.75f + depth * 0.35f) else 0.75f).dp,
+                width = (if (use3d) (0.75f + cs.glassThickness * 0.60f) else 0.75f).dp,
                 brush = Brush.linearGradient(
                     colors = listOf(
                         Color.White.copy(alpha = ((if (palette.isDark) 0.36f else 0.92f) * (0.40f + edgeGlow * 0.40f)).coerceIn(0.14f, 0.92f)),

@@ -187,30 +187,38 @@ fun GlassCard(
     val scaledRadius = cornerRadius * palette.cornerScale.coerceIn(0.55f, 1.40f)
     val radiusPx = with(density) { scaledRadius.toPx() }
     val shape: Shape = remember(scaledRadius) { RoundedCornerShape(scaledRadius) }
+    val fx = com.horizon.study.ui.theme.LocalFx.current
+    val bs = fx.boxStyle
+    val outerGlowK = fx.outerGlow.coerceIn(0f, 1f)
     val baseFill = if (strong) palette.surfaceGlassStrong else palette.surfaceGlass
     val lightDir = lightVector(palette.lightAngleDeg)
-    val depth = palette.cardDepth3d.coerceIn(0f, 1f)
-    val glow = palette.borderGlow.coerceIn(0f, 1.5f)
-    val borderW = palette.borderWidthDp.dp
-    val fx = com.horizon.study.ui.theme.LocalFx.current
-    val outerGlowK = fx.outerGlow.coerceIn(0f, 1f)
+    val depth = bs.depth3d.coerceIn(0f, 1f)
+    val glow = bs.innerLight.coerceIn(0f, 1.4f)
+    val borderW = (palette.borderWidthDp * (0.72f + bs.glassThickness * 0.72f)).coerceIn(0.6f, 2.8f).dp
+    val effectiveAlpha = if (strong) {
+        (bs.opacity + 0.14f).coerceIn(0.24f, 0.98f)
+    } else {
+        bs.opacity.coerceIn(0.14f, 0.96f)
+    }
 
     val clickMod = if (onClick != null) {
-        Modifier.wateryPress(scaleDown = 0.97f, onClick = onClick)
+        Modifier
+            .wateryPress(scaleDown = (0.985f - bs.bounce * 0.03f).coerceIn(0.93f, 0.99f), onClick = onClick)
+            .liquidTouchRipple(strength = bs.ripple, color = if (palette.isDark) Color.White else palette.accent)
     } else Modifier
 
     val sheenBrush = Brush.linearGradient(
         colors = if (palette.isDark) {
             listOf(
-                Color.White.copy(alpha = palette.glassSheenAlpha * 0.55f),
+                Color.White.copy(alpha = (palette.glassSheenAlpha * 0.42f + bs.innerLight * 0.09f).coerceAtMost(0.32f)),
                 Color.Transparent,
-                Color.Black.copy(alpha = 0.08f * (0.4f + depth * 0.6f))
+                Color.Black.copy(alpha = 0.12f * (0.35f + depth * 0.65f))
             )
         } else {
             listOf(
-                Color.White.copy(alpha = (0.52f + glow * 0.14f).coerceAtMost(0.78f)),
+                Color.White.copy(alpha = (0.36f + glow * 0.18f + bs.glassThickness * 0.14f).coerceAtMost(0.84f)),
                 Color.Transparent,
-                Color.Black.copy(alpha = 0.03f * depth)
+                Color.Black.copy(alpha = 0.05f * depth)
             )
         },
         start = Offset(if (lightDir.x > 0) 0f else 900f, if (lightDir.y > 0) 0f else 600f),
@@ -220,9 +228,9 @@ fun GlassCard(
     val specularBorder = BorderStroke(
         width = borderW,
         brush = Brush.linearGradient(
-            0f to palette.borderHighlight,
+            0f to palette.borderHighlight.copy(alpha = (palette.borderHighlight.alpha * (0.65f + glow * 0.35f)).coerceIn(0.14f, 0.98f)),
             0.48f to palette.borderSubtle,
-            1f to palette.borderRimGlow
+            1f to palette.borderRimGlow.copy(alpha = (palette.borderRimGlow.alpha * (0.65f + bs.bend * 0.45f)).coerceIn(0.10f, 0.85f))
         )
     )
 
@@ -244,28 +252,33 @@ fun GlassCard(
                 if (depth > 0.06f) {
                     drawOuterOnlyShadow(
                         cornerRadiusPx = radiusPx,
-                        elevationDp = depth * 12f,
+                        elevationDp = depth * (10f + bs.glassThickness * 5f),
                         lightAngleDeg = palette.lightAngleDeg,
-                        alphaStrength = if (palette.isDark) 0.92f else 0.42f
+                        alphaStrength = if (palette.isDark) 0.94f else 0.46f
                     )
                 }
             }
             .clip(shape)
             .background(
-                if (palette.syncBarToAllUi) Brush.verticalGradient(listOf(palette.barBackgroundTop, palette.barBackground))
-                else androidx.compose.ui.graphics.SolidColor(baseFill)
+                if (palette.syncBarToAllUi) Brush.verticalGradient(
+                    listOf(
+                        palette.barBackgroundTop.copy(alpha = (effectiveAlpha + 0.06f).coerceIn(0.14f, 0.98f)),
+                        palette.barBackground.copy(alpha = effectiveAlpha)
+                    )
+                ) else androidx.compose.ui.graphics.SolidColor(baseFill.copy(alpha = effectiveAlpha))
             )
             .background(sheenBrush)
             .then(if (sheenSweep) Modifier.glassSheenSweep(palette.glassSheenSweep) else Modifier)
             .drawBehind {
                 if (size.width <= 1f || size.height <= 1f) return@drawBehind
-                if (palette.lensOnCardsBevel && (depth > 0.04f || glow > 0.05f)) {
-                    drawSoftGlassRim(
-                        cornerRadius = radiusPx,
+                if (palette.lensOnCardsBevel && (depth > 0.04f || glow > 0.05f || bs.glassThickness > 0.05f)) {
+                    drawOpticalGlassBevel(
+                        cornerRadiusPx = radiusPx,
+                        thickness = bs.glassThickness,
+                        innerLight = glow,
+                        bend = bs.bend,
+                        magnification = bs.magnification,
                         lightAngleDeg = palette.lightAngleDeg,
-                        depth = depth * 0.85f,
-                        edgeGlow = glow * 0.80f,
-                        dispersion = if (palette.lensEnabled) palette.chromaticDispersion * 0.55f else 0f,
                         isDark = palette.isDark
                     )
                 }
@@ -291,10 +304,11 @@ fun GlassIconButton(
     accentFill: Boolean = false
 ) {
     val palette = LocalGlassPalette.current
+    val cs = com.horizon.study.ui.theme.LocalFx.current.controlStyle
     val density = LocalDensity.current
     val use3d = palette.iconGlow3d
-    val depth = if (use3d) palette.iconDepth3d.coerceIn(0f, 1f) else 0f
-    val edgeGlow = if (use3d) palette.iconGlowStrength.coerceIn(0f, 1.5f) else 0f
+    val depth = if (use3d) ((palette.iconDepth3d * 0.35f + cs.depth3d * 0.65f)).coerceIn(0f, 1f) else 0f
+    val edgeGlow = if (use3d) ((palette.iconGlowStrength * 0.35f + cs.innerLight * 0.65f)).coerceIn(0f, 1.5f) else 0f
     val lightDir = lightVector(palette.lightAngleDeg)
     val iconTint = tint ?: if (accentFill) palette.onAccent else palette.textPrimary
     val radPx = with(density) { (size / 2f).toPx() }
@@ -305,7 +319,7 @@ fun GlassIconButton(
         accentFill -> Brush.linearGradient(
             colorStops = arrayOf(
                 0f to lerp(palette.accent, Color.White, (0.18f * (0.6f + edgeGlow * 0.3f)).coerceAtMost(0.32f)),
-                0.50f to palette.accent,
+                0.50f to palette.accent.copy(alpha = (0.62f + cs.opacity * 0.36f).coerceIn(0.45f, 0.98f)),
                 1f to lerp(palette.accent, Color.Black, 0.24f * (0.5f + depth * 0.5f))
             ),
             start = litStart,
@@ -314,8 +328,8 @@ fun GlassIconButton(
         palette.isDark -> Brush.linearGradient(
             colorStops = arrayOf(
                 0f to lerp(palette.barTintBase, Color.White, 0.14f * (0.5f + edgeGlow * 0.4f))
-                    .copy(alpha = (palette.barOpacity * 0.72f + 0.18f).coerceIn(0.24f, 0.85f)),
-                0.52f to palette.barTintBase.copy(alpha = (palette.barOpacity * 0.60f + 0.14f).coerceIn(0.18f, 0.76f)),
+                    .copy(alpha = (0.28f + cs.opacity * 0.62f).coerceIn(0.22f, 0.92f)),
+                0.52f to palette.barTintBase.copy(alpha = (0.20f + cs.opacity * 0.58f).coerceIn(0.18f, 0.86f)),
                 1f to Color.Black.copy(alpha = 0.26f)
             ),
             start = litStart,
@@ -323,8 +337,8 @@ fun GlassIconButton(
         )
         else -> Brush.linearGradient(
             colorStops = arrayOf(
-                0f to Color.White.copy(alpha = 0.96f),
-                0.60f to palette.surfaceGlassStrong.copy(alpha = 0.88f),
+                0f to Color.White.copy(alpha = (0.76f + cs.opacity * 0.22f).coerceAtMost(0.98f)),
+                0.60f to palette.surfaceGlassStrong.copy(alpha = (0.64f + cs.opacity * 0.30f).coerceIn(0.50f, 0.96f)),
                 1f to lerp(palette.surfaceGlassStrong, Color(0xFFB5C7BF), 0.16f)
             ),
             start = litStart,
@@ -333,7 +347,7 @@ fun GlassIconButton(
     }
 
     val border = BorderStroke(
-        width = palette.borderWidthDp.coerceIn(0.6f, 1.5f).dp,
+        width = (palette.borderWidthDp * (0.72f + cs.glassThickness * 0.65f)).coerceIn(0.6f, 2.2f).dp,
         brush = Brush.linearGradient(
             colors = if (accentFill) {
                 listOf(
@@ -351,7 +365,7 @@ fun GlassIconButton(
     Box(
         modifier = modifier
             .size(size)
-            .wateryPress(scaleDown = 0.88f, onClick = onClick)
+            .wateryPress(scaleDown = (0.96f - cs.bounce * 0.12f).coerceIn(0.80f, 0.97f), onClick = onClick)
             .drawBehind {
                 if (use3d && depth > 0.06f && this@drawBehind.size.width > 1f) {
                     drawOuterOnlyShadow(
@@ -364,6 +378,20 @@ fun GlassIconButton(
             }
             .clip(CircleShape)
             .background(bgBrush)
+            .liquidTouchRipple(strength = cs.ripple, color = if (accentFill || palette.isDark) Color.White else palette.accent)
+            .drawBehind {
+                if (use3d && this@drawBehind.size.width > 1f) {
+                    drawOpticalGlassBevel(
+                        cornerRadiusPx = radPx,
+                        thickness = cs.glassThickness * 0.78f,
+                        innerLight = edgeGlow * 0.90f,
+                        bend = cs.bend,
+                        magnification = cs.magnification,
+                        lightAngleDeg = palette.lightAngleDeg,
+                        isDark = palette.isDark || accentFill
+                    )
+                }
+            }
             .border(border, CircleShape),
         contentAlignment = Alignment.Center
     ) {
@@ -399,13 +427,18 @@ fun GlassPillButton(
     destructive: Boolean = false
 ) {
     val palette = LocalGlassPalette.current
+    val cs = com.horizon.study.ui.theme.LocalFx.current.controlStyle
     val density = LocalDensity.current
     val use3d = palette.iconGlow3d
-    val depth = if (use3d) palette.cardDepth3d.coerceIn(0f, 1f) else 0f
+    val depth = if (use3d) cs.depth3d.coerceIn(0f, 1f) else 0f
     val pillRadiusPx = with(density) { 22.dp.toPx() }
     val bgBrush = when {
         primary -> Brush.verticalGradient(
-            listOf(lerp(palette.accent, Color.White, 0.15f), palette.accent, lerp(palette.accent, Color.Black, 0.22f))
+            listOf(
+                lerp(palette.accent, Color.White, (0.14f + cs.innerLight * 0.08f).coerceAtMost(0.32f)),
+                palette.accent.copy(alpha = (0.62f + cs.opacity * 0.36f).coerceIn(0.45f, 0.98f)),
+                lerp(palette.accent, Color.Black, 0.22f)
+            )
         )
         destructive -> Brush.verticalGradient(
             listOf(
@@ -415,8 +448,8 @@ fun GlassPillButton(
         )
         else -> Brush.verticalGradient(
             listOf(
-                palette.surfaceGlassStrong.copy(alpha = (palette.surfaceGlassStrong.alpha + 0.06f).coerceAtMost(0.95f)),
-                palette.surfaceGlassStrong
+                palette.surfaceGlassStrong.copy(alpha = (cs.opacity + 0.10f).coerceIn(0.24f, 0.96f)),
+                palette.surfaceGlassStrong.copy(alpha = cs.opacity.coerceIn(0.18f, 0.92f))
             )
         )
     }
@@ -434,20 +467,34 @@ fun GlassPillButton(
     Box(
         modifier = modifier
             .height(44.dp)
-            .wateryPress(scaleDown = 0.93f, onClick = onClick)
+            .wateryPress(scaleDown = (0.97f - cs.bounce * 0.08f).coerceIn(0.86f, 0.98f), onClick = onClick)
             .drawBehind {
-                if (primary && use3d && depth > 0.06f && size.width > 1f) {
+                if (use3d && depth > 0.06f && size.width > 1f) {
                     drawOuterOnlyShadow(
                         cornerRadiusPx = pillRadiusPx,
-                        elevationDp = 2f + depth * 6f,
+                        elevationDp = 2f + depth * (if (primary) 6f else 4f),
                         lightAngleDeg = palette.lightAngleDeg,
-                        alphaStrength = if (palette.isDark) 0.85f else 0.40f
+                        alphaStrength = if (primary || palette.isDark) 0.85f else 0.38f
                     )
                 }
             }
             .clip(RoundedCornerShape(999.dp))
             .background(bgBrush)
-            .border(palette.borderWidthDp.coerceIn(0.6f, 1.6f).dp, borderBrush, RoundedCornerShape(999.dp)),
+            .liquidTouchRipple(strength = cs.ripple, color = if (primary || palette.isDark) Color.White else palette.accent)
+            .drawBehind {
+                if (size.width > 1f) {
+                    drawOpticalGlassBevel(
+                        cornerRadiusPx = pillRadiusPx,
+                        thickness = cs.glassThickness * 0.72f,
+                        innerLight = cs.innerLight * 0.85f,
+                        bend = cs.bend,
+                        magnification = cs.magnification,
+                        lightAngleDeg = palette.lightAngleDeg,
+                        isDark = palette.isDark || primary
+                    )
+                }
+            }
+            .border((palette.borderWidthDp * (0.72f + cs.glassThickness * 0.62f)).coerceIn(0.6f, 2.2f).dp, borderBrush, RoundedCornerShape(999.dp)),
         contentAlignment = Alignment.Center
     ) {
         Row(
@@ -479,8 +526,13 @@ fun GlassSegmentedControl(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalGlassPalette.current
-    val motion = LocalMotionConfig.current
+    val fx = com.horizon.study.ui.theme.LocalFx.current
+    val barSt = fx.barStyle
+    val selSt = fx.selectorStyle
+    val density = LocalDensity.current
     val shape = remember { RoundedCornerShape(999.dp) }
+    val trackRadPx = with(density) { 21.dp.toPx() }
+    val selRadPx = with(density) { 17.dp.toPx() }
     val outerPadding = 4.dp
     val safeIndex = selectedIndex.coerceIn(0, (options.size - 1).coerceAtLeast(0))
 
@@ -488,21 +540,63 @@ fun GlassSegmentedControl(
         modifier = modifier
             .fillMaxWidth()
             .height(42.dp)
+            .drawBehind {
+                if (barSt.depth3d > 0.06f && size.width > 1f) {
+                    drawOuterOnlyShadow(
+                        cornerRadiusPx = trackRadPx,
+                        elevationDp = barSt.depth3d * 7f,
+                        lightAngleDeg = palette.lightAngleDeg,
+                        alphaStrength = if (palette.isDark) 0.72f else 0.28f
+                    )
+                }
+            }
             .clip(shape)
-            .background(palette.surfaceGlassSubtle)
-            .border(1.dp, palette.borderSubtle, shape)
+            .background(
+                Brush.verticalGradient(
+                    if (palette.isDark) listOf(
+                        palette.barTintBase.copy(alpha = (0.14f + barSt.opacity * 0.56f).coerceIn(0.10f, 0.85f)),
+                        Color.Black.copy(alpha = (0.14f + barSt.opacity * 0.26f).coerceIn(0.10f, 0.52f))
+                    ) else listOf(
+                        Color.White.copy(alpha = (0.34f + barSt.opacity * 0.44f).coerceIn(0.24f, 0.90f)),
+                        palette.surfaceGlassSubtle.copy(alpha = (0.28f + barSt.opacity * 0.42f).coerceIn(0.20f, 0.82f))
+                    )
+                )
+            )
+            .drawBehind {
+                if (size.width > 1f) {
+                    drawOpticalGlassBevel(
+                        cornerRadiusPx = trackRadPx,
+                        thickness = barSt.glassThickness * 0.72f,
+                        innerLight = barSt.innerLight * 0.85f,
+                        bend = barSt.bend,
+                        magnification = barSt.magnification,
+                        lightAngleDeg = palette.lightAngleDeg,
+                        isDark = palette.isDark
+                    )
+                }
+            }
+            .border(
+                width = (0.75f + barSt.glassThickness * 0.75f).dp,
+                brush = Brush.verticalGradient(
+                    listOf(
+                        palette.borderHighlight.copy(alpha = (palette.borderHighlight.alpha * (0.55f + barSt.innerLight * 0.40f)).coerceIn(0.14f, 0.92f)),
+                        palette.borderSubtle
+                    )
+                ),
+                shape = shape
+            )
             .padding(outerPadding)
     ) {
         val segmentWidth = maxWidth / options.size.coerceAtLeast(1)
         val targetStart = segmentWidth * safeIndex
         val leadOffset by animateDpAsState(
             targetValue = targetStart,
-            animationSpec = motion.dpSpring(),
+            animationSpec = shapeBounceDpSpring(selSt.bounce),
             label = "seg_lead"
         )
         val tailOffset by animateDpAsState(
             targetValue = targetStart,
-            animationSpec = motion.dpTailSpring(),
+            animationSpec = shapeBounceTailDpSpring(selSt.bounce),
             label = "seg_tail"
         )
         val pillStart = minOf(leadOffset, tailOffset)
@@ -513,19 +607,51 @@ fun GlassSegmentedControl(
                 .offset(x = pillStart)
                 .width(pillWidth)
                 .fillMaxHeight()
+                .drawBehind {
+                    if (selSt.depth3d > 0.05f && size.width > 1f) {
+                        drawOuterOnlyShadow(
+                            cornerRadiusPx = selRadPx,
+                            elevationDp = 1.5f + selSt.depth3d * 5.5f,
+                            lightAngleDeg = palette.lightAngleDeg,
+                            alphaStrength = if (palette.isDark) 0.78f else 0.30f
+                        )
+                    }
+                }
                 .clip(shape)
                 .background(
                     Brush.verticalGradient(
                         if (palette.isDark) listOf(
-                            Color.White.copy(alpha = 0.20f),
-                            palette.surfaceGlassStrong.copy(alpha = (palette.surfaceGlassStrong.alpha + 0.14f).coerceAtMost(0.95f))
+                            Color.White.copy(alpha = (0.14f + selSt.innerLight * 0.14f).coerceIn(0.10f, 0.38f)),
+                            palette.surfaceGlassStrong.copy(alpha = (0.28f + selSt.opacity * 0.66f).coerceIn(0.24f, 0.96f))
                         ) else listOf(
-                            Color.White.copy(alpha = 0.98f),
-                            Color.White.copy(alpha = 0.86f)
+                            Color.White.copy(alpha = (0.64f + selSt.opacity * 0.34f).coerceIn(0.50f, 0.99f)),
+                            Color.White.copy(alpha = (0.48f + selSt.opacity * 0.40f).coerceIn(0.38f, 0.94f))
                         )
                     )
                 )
-                .border(1.dp, palette.borderHighlight, shape)
+                .drawBehind {
+                    if (size.width > 1f) {
+                        drawOpticalGlassBevel(
+                            cornerRadiusPx = selRadPx,
+                            thickness = selSt.glassThickness,
+                            innerLight = selSt.innerLight,
+                            bend = selSt.bend,
+                            magnification = selSt.magnification,
+                            lightAngleDeg = palette.lightAngleDeg,
+                            isDark = palette.isDark
+                        )
+                    }
+                }
+                .border(
+                    width = (0.75f + selSt.glassThickness * 0.75f).dp,
+                    brush = Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = ((if (palette.isDark) 0.42f else 0.95f) * (0.45f + selSt.innerLight * 0.45f)).coerceIn(0.16f, 0.96f)),
+                            palette.borderHighlight.copy(alpha = (0.22f + selSt.bend * 0.25f).coerceIn(0.12f, 0.65f))
+                        )
+                    ),
+                    shape = shape
+                )
         )
 
         Row(modifier = Modifier.fillMaxSize()) {
@@ -541,7 +667,8 @@ fun GlassSegmentedControl(
                         .weight(1f)
                         .fillMaxHeight()
                         .clip(shape)
-                        .wateryPress(scaleDown = 0.92f) { onSelect(idx) },
+                        .wateryPress(scaleDown = (0.97f - selSt.bounce * 0.08f).coerceIn(0.86f, 0.98f)) { onSelect(idx) }
+                        .liquidTouchRipple(strength = selSt.ripple, color = if (palette.isDark) Color.White else palette.accent),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -618,23 +745,26 @@ fun GlassBottomBar(
     backdropOriginInRoot: Offset = Offset.Zero
 ) {
     val palette = LocalGlassPalette.current
-    val motion = LocalMotionConfig.current
+    val fx = com.horizon.study.ui.theme.LocalFx.current
+    val barSt = fx.barStyle
+    val selSt = fx.selectorStyle
     val density = LocalDensity.current
     val pillRadius = (32f * palette.cornerScale.coerceIn(0.65f, 1.30f)).dp
     val innerRadius = (26f * palette.cornerScale.coerceIn(0.65f, 1.30f)).dp
     val pillShape = remember(pillRadius) { RoundedCornerShape(pillRadius) }
     val innerShape = remember(innerRadius) { RoundedCornerShape(innerRadius) }
     val pillRadiusPx = with(density) { pillRadius.toPx() }
+    val innerRadiusPx = with(density) { innerRadius.toPx() }
     val blurPx = with(density) { palette.blurRadiusDp.dp.toPx() }
 
     var barPosInRoot by remember { mutableStateOf(Offset.Zero) }
-    val barDepth = palette.barDepth3d.coerceIn(0f, 1f)
-    val glow = palette.borderGlow.coerceIn(0f, 1.5f)
-    val borderWidth = (palette.borderWidthDp * when (palette.barSeparationStyle) {
+    val barDepth = barSt.depth3d.coerceIn(0f, 1f)
+    val glow = barSt.innerLight.coerceIn(0f, 1.4f)
+    val borderWidth = (palette.borderWidthDp * (0.72f + barSt.glassThickness * 0.65f) * when (palette.barSeparationStyle) {
         BarSeparationStyle.FROSTED_FLOAT -> 0.90f
         BarSeparationStyle.ELEVATED_PILL -> 1.15f
         BarSeparationStyle.ULTRA_FROST -> 1.05f
-    }).coerceIn(0.6f, 2.2f).dp
+    }).coerceIn(0.6f, 2.6f).dp
 
     Box(modifier = modifier.fillMaxWidth()) {
         // Ultra-soft seamless ambient depth beneath the floating bar (live background remains continuous)
@@ -666,7 +796,7 @@ fun GlassBottomBar(
                     if (size.width <= 1f || size.height <= 1f) return@drawBehind
                     drawOuterOnlyShadow(
                         cornerRadiusPx = pillRadiusPx,
-                        elevationDp = palette.barShadowElevationDp * 0.72f,
+                        elevationDp = (palette.barShadowElevationDp * 0.50f) + barDepth * 8f,
                         lightAngleDeg = palette.lightAngleDeg,
                         alphaStrength = if (palette.isDark) 1.05f else 0.48f
                     )
@@ -685,21 +815,21 @@ fun GlassBottomBar(
                     shape = pillShape
                 )
         ) {
-            // 1. REAL Optical Lens Refracted Backdrop Layer (single unified rim)
+            // 1. REAL Optical Lens Refracted Backdrop Layer (driven by barStyle + Lens settings)
             OpticalBackdropSurface(
                 backdropLayer = backdropLayer,
                 offsetInBackdrop = barPosInRoot - backdropOriginInRoot,
                 cornerRadiusPx = pillRadiusPx,
                 blurPx = blurPx,
                 lensEnabled = palette.lensEnabled,
-                thickness = palette.glassThickness,
-                bendStrength = palette.lensBendStrength,
+                thickness = (palette.glassThickness * 0.45f + barSt.glassThickness * 0.55f).coerceIn(0f, 1f),
+                bendStrength = (palette.lensBendStrength * 0.45f + barSt.bend * 0.55f).coerceIn(0f, 1f),
                 dispersion = palette.chromaticDispersion,
-                magnification = palette.lensMagnification,
+                magnification = (palette.lensMagnification * 0.45f + barSt.magnification * 0.55f).coerceIn(0.95f, 1.25f),
                 lightAngleDeg = palette.lightAngleDeg,
                 edgeGlow = glow * 0.78f,
                 depth = barDepth,
-                tintColor = palette.barBackground,
+                tintColor = palette.barBackground.copy(alpha = (barSt.opacity * 0.85f).coerceIn(0.14f, 0.96f)),
                 isDark = palette.isDark,
                 modifier = Modifier.fillMaxSize()
             )
@@ -710,12 +840,17 @@ fun GlassBottomBar(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(
-                            Brush.verticalGradient(listOf(palette.barBackgroundTop, palette.barBackground))
+                            Brush.verticalGradient(
+                                listOf(
+                                    palette.barBackgroundTop.copy(alpha = barSt.opacity.coerceIn(0.18f, 0.96f)),
+                                    palette.barBackground.copy(alpha = barSt.opacity.coerceIn(0.18f, 0.96f))
+                                )
+                            )
                         )
                 )
             }
 
-            // 2. Interactive Navigation Slots + Elastic Liquid Mercury Active Capsule
+            // 2. Interactive Navigation Slots + Thick Liquid Glass Moving Capsule (`selectorStyle`)
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
@@ -727,43 +862,101 @@ fun GlassBottomBar(
 
                 val leadX by animateDpAsState(
                     targetValue = targetX,
-                    animationSpec = motion.dpSpring(),
+                    animationSpec = shapeBounceDpSpring(selSt.bounce),
                     label = "nav_lead"
                 )
                 val tailX by animateDpAsState(
                     targetValue = targetX,
-                    animationSpec = motion.dpTailSpring(),
+                    animationSpec = shapeBounceTailDpSpring(selSt.bounce),
                     label = "nav_tail"
                 )
                 val capsuleStart = minOf(leadX, tailX)
                 val capsuleWidth = (maxOf(leadX, tailX) - capsuleStart + slotWidth).coerceAtLeast(slotWidth)
+                val capOffsetPx = Offset(
+                    with(density) { (5.dp + capsuleStart).toPx() },
+                    with(density) { 5.dp.toPx() }
+                )
 
                 Box(
                     modifier = Modifier
                         .offset(x = capsuleStart)
                         .width(capsuleWidth)
                         .fillMaxHeight()
+                        .drawBehind {
+                            if (selSt.depth3d > 0.06f && size.width > 1f) {
+                                drawOuterOnlyShadow(
+                                    cornerRadiusPx = innerRadiusPx,
+                                    elevationDp = 1.5f + selSt.depth3d * 5.5f,
+                                    lightAngleDeg = palette.lightAngleDeg,
+                                    alphaStrength = if (palette.isDark) 0.72f else 0.30f
+                                )
+                            }
+                        }
                         .clip(innerShape)
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    lerp(palette.accent, Color.White, 0.16f),
-                                    palette.accent,
-                                    lerp(palette.accent, Color.Black, 0.20f)
+                ) {
+                    // Live optical lens bending & magnification right inside the moving active capsule!
+                    if (backdropLayer != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && (selSt.bend > 0.04f || selSt.magnification > 1.01f)) {
+                        OpticalBackdropSurface(
+                            backdropLayer = backdropLayer,
+                            offsetInBackdrop = (barPosInRoot + capOffsetPx) - backdropOriginInRoot,
+                            cornerRadiusPx = innerRadiusPx,
+                            blurPx = blurPx * 0.45f,
+                            lensEnabled = true,
+                            thickness = selSt.glassThickness,
+                            bendStrength = selSt.bend,
+                            dispersion = selSt.bend * 0.55f,
+                            magnification = selSt.magnification,
+                            lightAngleDeg = palette.lightAngleDeg,
+                            edgeGlow = selSt.innerLight,
+                            depth = selSt.depth3d,
+                            tintColor = palette.accent.copy(alpha = (0.34f + selSt.opacity * 0.62f).coerceIn(0.28f, 0.96f)),
+                            isDark = true,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            lerp(palette.accent, Color.White, 0.16f).copy(alpha = selSt.opacity.coerceIn(0.32f, 0.98f)),
+                                            palette.accent.copy(alpha = selSt.opacity.coerceIn(0.32f, 0.98f)),
+                                            lerp(palette.accent, Color.Black, 0.20f * selSt.depth3d).copy(alpha = selSt.opacity.coerceIn(0.32f, 0.98f))
+                                        )
+                                    )
                                 )
+                        )
+                    }
+                    // Thick-glass specular rim & subtle optical edge bend inside the moving pill
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .drawBehind {
+                                if (size.width > 1f) {
+                                    drawOpticalGlassBevel(
+                                        cornerRadiusPx = innerRadiusPx,
+                                        thickness = selSt.glassThickness,
+                                        innerLight = selSt.innerLight,
+                                        bend = selSt.bend,
+                                        magnification = selSt.magnification,
+                                        lightAngleDeg = palette.lightAngleDeg,
+                                        isDark = true
+                                    )
+                                }
+                            }
+                            .border(
+                                width = (0.75f + selSt.glassThickness * 0.75f).dp,
+                                brush = Brush.verticalGradient(
+                                    colors = listOf(
+                                        Color.White.copy(alpha = (0.32f + selSt.innerLight * 0.28f).coerceIn(0.18f, 0.85f)),
+                                        palette.accent.copy(alpha = 0.28f)
+                                    )
+                                ),
+                                shape = innerShape
                             )
-                        )
-                        .border(
-                            width = 0.9.dp,
-                            brush = Brush.verticalGradient(
-                                colors = listOf(
-                                    Color.White.copy(alpha = 0.50f),
-                                    palette.accent.copy(alpha = 0.28f)
-                                )
-                            ),
-                            shape = innerShape
-                        )
-                )
+                    )
+                }
 
                 Row(modifier = Modifier.fillMaxSize()) {
                     items.forEachIndexed { idx, item ->
@@ -778,7 +971,8 @@ fun GlassBottomBar(
                                 .weight(1f)
                                 .fillMaxHeight()
                                 .clip(innerShape)
-                                .wateryPress(scaleDown = 0.88f) { onSelect(idx) },
+                                .wateryPress(scaleDown = (0.96f - selSt.bounce * 0.12f).coerceIn(0.82f, 0.97f)) { onSelect(idx) }
+                                .liquidTouchRipple(strength = selSt.ripple, color = if (selected) Color.White else palette.accentBright),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {

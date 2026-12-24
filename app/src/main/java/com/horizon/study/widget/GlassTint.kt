@@ -68,19 +68,72 @@ fun RemoteViews.glassTint(context: Context, rootId: Int, mgr: AppWidgetManager, 
         val h = (rawH * fitScale).toInt().coerceAtLeast(16)
         val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        val stroke = (p.borderWidthDp.coerceIn(0.5f, 3.0f) * fitScale).coerceAtLeast(1f)
+        val ws = s.widgetStyle
+        val stroke = (p.borderWidthDp.coerceIn(0.6f, 2.8f) * (0.75f + ws.glassThickness * 0.65f) * fitScale).coerceAtLeast(1f)
         val radius = 24f * p.cornerScale.coerceIn(0.55f, 1.40f) * fitScale
         val rect = RectF(stroke / 2f, stroke / 2f, w - stroke / 2f, h - stroke / 2f)
-        val opacity = s.widgetGlassOpacity.coerceIn(0.45f, 1f)
+        val opacity = ws.opacity.coerceIn(0.40f, 1f)
         fun solid(c: Color) = c.compositeOver(p.bgMid).copy(alpha = opacity).toArgb()
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        fun draw(x: Float, y0: Float, y1: Float, from: Int, to: Int) {
+        fun draw(x: Float, y0: Float, y1: Float, from: Int, to: Int, r: RectF = rect, rad: Float = radius) {
             paint.shader = LinearGradient(0f, y0, x, y1, from, to, Shader.TileMode.CLAMP)
-            canvas.drawRoundRect(rect, radius, radius, paint)
+            canvas.drawRoundRect(r, rad, rad, paint)
         }
         val height = h.toFloat()
+        // Base thick glass body
         draw(0f, 0f, height, solid(p.barBackgroundTop), solid(p.barBackground))
-        draw(0f, height / 2f, height, 0, Color.Black.copy(alpha = 0.28f * p.barDepth3d.coerceIn(0f, 1f)).toArgb())
+        // 3D depth underside shading (heavy sculpted glass feel)
+        draw(
+            0f, height * 0.42f, height,
+            0,
+            Color.Black.copy(alpha = (0.34f * ws.depth3d.coerceIn(0f, 1f)).coerceIn(0f, 0.45f)).toArgb()
+        )
+        // Upper convex inner specular light sheen (NO waves!)
+        val specA = (0.14f + ws.innerLight.coerceIn(0f, 1.4f) * 0.16f) * (if (isDark) 1.0f else 1.35f)
+        draw(
+            w.toFloat() * 0.35f, 0f, height * 0.56f,
+            Color.White.copy(alpha = specA.coerceIn(0f, 0.42f)).toArgb(),
+            0
+        )
+        // Thick inner glass bevel rim
+        if (ws.glassThickness > 0.08f) {
+            val bevelW = (1.5f + ws.glassThickness * 5.0f) * fitScale
+            val innerInset = bevelW * 0.52f + stroke
+            val innerRect = RectF(
+                innerInset, innerInset,
+                (w - innerInset).coerceAtLeast(innerInset + 4f),
+                (h - innerInset).coerceAtLeast(innerInset + 4f)
+            )
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = bevelW
+            val bevA = (if (isDark) 0.18f else 0.44f) * (0.4f + ws.innerLight * 0.45f)
+            draw(
+                w.toFloat(), 0f, height,
+                Color.White.copy(alpha = bevA.coerceIn(0f, 0.56f)).toArgb(),
+                Color.White.copy(alpha = (bevA * 0.25f).coerceIn(0f, 0.24f)).toArgb(),
+                innerRect, (radius - innerInset * 0.5f).coerceAtLeast(2f)
+            )
+        }
+        // Subtle optical edge bend prism dispersion hairline (zero waves!)
+        if (ws.bend > 0.06f) {
+            val magBoost = ((ws.magnification - 1f).coerceIn(0f, 0.25f) * 1.8f)
+            val prismA = (0.06f + ws.bend * 0.16f + magBoost * 0.08f) * (if (isDark) 1f else 0.55f)
+            val pInset = stroke + (1.2f + ws.glassThickness * 1.8f) * fitScale
+            val pRect = RectF(
+                pInset, pInset,
+                (w - pInset).coerceAtLeast(pInset + 4f),
+                (h - pInset).coerceAtLeast(pInset + 4f)
+            )
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = (1.0f + ws.bend * 1.1f) * fitScale
+            draw(
+                w.toFloat(), 0f, height,
+                Color(0xFF7CE8FF).copy(alpha = prismA.coerceIn(0f, 0.30f)).toArgb(),
+                Color(0xFFFFB28A).copy(alpha = (prismA * 0.7f).coerceIn(0f, 0.24f)).toArgb(),
+                pRect, (radius - pInset * 0.5f).coerceAtLeast(2f)
+            )
+        }
+        // Outer crisp specular border
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = stroke
         draw(w.toFloat(), 0f, height, p.borderHighlight.toArgb(), p.borderRimGlow.toArgb())

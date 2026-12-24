@@ -8,13 +8,13 @@
 
 *Made by **luckyXdevelopers***
 
-[![Download APK](https://img.shields.io/badge/Download%20APK-v2.5.0%20(Release)-2F7D63?style=for-the-badge&logo=android&logoColor=white)](https://github.com/luckydx109/TOPR/raw/main/releases/TOPR-v2.5.0-release.apk)
+[![Download APK](https://img.shields.io/badge/Download%20APK-v2.6.0%20(Release)-2F7D63?style=for-the-badge&logo=android&logoColor=white)](https://github.com/luckydx109/TOPR/raw/main/releases/TOPR-v2.6.0-release.apk)
 [![License: MIT / Apache-2.0](https://img.shields.io/badge/License-MIT%20%7C%20Apache--2.0-05553C?style=for-the-badge)](LICENSE-MIT)
 [![Platform](https://img.shields.io/badge/Android-8.0%2B%20(API%2026–35)-0B7A54?style=for-the-badge&logo=android&logoColor=white)](https://github.com/luckydx109/TOPR/releases)
 
 <br/>
 
-**[⬇️ Direct Download — TOPR-v2.5.0-release.apk](https://github.com/luckydx109/TOPR/raw/main/releases/TOPR-v2.5.0-release.apk)**  
+**[⬇️ Direct Download — TOPR-v2.6.0-release.apk](https://github.com/luckydx109/TOPR/raw/main/releases/TOPR-v2.6.0-release.apk)**  
 *(Fast direct install for Android 8.0+ · `arm64-v8a`, `armeabi-v7a`, `x86_64` · 16 KB page aligned)*
 
 <br/>
@@ -31,7 +31,12 @@
 
 ## Key Features
 
-- **Dynamic Pill-Shaped Bar Mask, PNG-8 Compression, Image Download & Light Ray Toggle** *(New in v2.5.0)* —
+- **Unified Shape Materials Studio, 3D Liquid Switch & Refracting Selector** *(New in v2.6.0)* —
+  - New **`Shapes`** tab in **Appearance Studio** groups every UI element into **common categories** (`All`, `Selector`, `Bars`, `Boxes`, `Switches`, `Controls`, `Widgets`) so you can customize **all shapes together** in one sweep or tune each category individually.
+  - Per-category controls for **Thickness**, **Opacity / Heavy**, **3D Depth**, **Inner Light**, **Light Bend** *(real optical bevel & subtle prism edge dispersion — zero waves)*, **Magnification**, **Bounce**, and feathered **Touch Ripple**, plus **`Clear / Thick / Liquid / Heavy`** presets and a live interactive preview.
+  - Moving **`Selector`** pill inside both the floating bottom section bar and every segmented control (Focus, Tasks, Manage) now renders its own thick-glass optical bevel, bounce elasticity, touch ripple, and live AGSL lens bending/magnification (Android 13+) — edited separately from background **`Bars`**.
+  - App-wide bespoke 3D **`GlassLiquidSwitch`** replaces every toggle switch with an elastic droplet thumb, optical glass rim, and tap ripple. **`Boxes`** and all 3 home screen **`Widgets`** default to thicker, heavier sculpted glass.
+- **Dynamic Pill-Shaped Bar Mask, PNG-8 Compression, Image Download & Light Ray Toggle** *(v2.5.0)* —
   - Content now flows directly **behind** the floating bottom section bar so the AGSL thick-glass lens bends real UI pixels *aar-paar*, while a live `cornerScale`-synced pill mask (`opticalSectionBarShapeMask`) strictly erases everything below or outside its exact curved lower rim.
   - Notes image uploads automatically compress from **MB → KB** via a pure-Kotlin adaptive **PNG-8** encoder (`PngCompressor.kt`, **always `.png` — never JPEG**), with a one-tap **`Download`** button inside the full-screen image viewer (`Pictures/TOPR/`) and auto-expanding Notes editor height so every line of text stays visible.
   - Added a battery-saving **`Shining Light Ray`** on/off toggle (`sheenSweepEnabled`, default `false` — stops idle `rememberInfiniteTransition`) inside **Appearance Studio** (`Depth` & `Motion` tabs).
