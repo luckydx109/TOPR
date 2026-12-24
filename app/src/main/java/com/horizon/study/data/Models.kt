@@ -158,12 +158,14 @@ enum class BlurIntensity(val key: String, val label: String, val radiusDp: Float
 }
 
 enum class GlassPreset(val key: String, val label: String) {
-    EMERALD_CLEAR("emerald_clear", "Crystal"),
+    LOGO_GRAPHITE("logo", "Logo"),
+    THICK_LENS("thick_lens", "Lens"),
     FROSTED_MIST("frosted_mist", "Frost"),
+    EMERALD_CLEAR("emerald_clear", "Crystal"),
     DEEP_OBSIDIAN("deep_obsidian", "Obsidian");
 
     companion object {
-        fun fromKey(key: String?): GlassPreset = entries.firstOrNull { it.key == key } ?: EMERALD_CLEAR
+        fun fromKey(key: String?): GlassPreset = entries.firstOrNull { it.key == key } ?: LOGO_GRAPHITE
     }
 }
 
@@ -187,23 +189,61 @@ enum class BarSeparationStyle(val key: String, val label: String) {
     }
 }
 
+enum class CardTintMode(val key: String, val label: String) {
+    MATCH_THEME("match", "Theme"),
+    PURE_GLASS("pure", "Clear"),
+    EMERALD("emerald", "Emerald"),
+    SILVER("silver", "Silver");
+
+    companion object {
+        fun fromKey(key: String?): CardTintMode = entries.firstOrNull { it.key == key } ?: MATCH_THEME
+    }
+}
+
 @Immutable
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.DARK,
     val accentIndex: Int = 0,
     val blurIntensity: BlurIntensity = BlurIntensity.STANDARD,
-    val glassPreset: GlassPreset = GlassPreset.EMERALD_CLEAR,
-    val glassOpacity: Float = 0.62f,
-    val blurRadiusDp: Float = 38f,
-    val borderGlow: Float = 0.80f,
-    val cornerScale: Float = 1.0f,
+    val glassPreset: GlassPreset = GlassPreset.LOGO_GRAPHITE,
+    // Surface & opacity controls
+    val glassOpacity: Float = 0.42f,
+    val strongGlassOpacity: Float = 0.86f,
+    val blurRadiusDp: Float = 18f,
+    val barOpacity: Float = 0.56f,
+    // Real Optical Lens / Refraction controls (mota kanch light bend)
+    val lensEnabled: Boolean = true,
+    val lensBendStrength: Float = 0.58f,
+    val glassThickness: Float = 0.55f,
+    val chromaticDispersion: Float = 0.35f,
+    val lensMagnification: Float = 1.07f,
+    val lensOnCardsBevel: Boolean = true,
+    // Real 3D Depth, Edge Glow & Lighting Angle (no fake circle halo)
     val iconGlow3d: Boolean = true,
-    val iconGlowStrength: Float = 0.85f,
-    val showAmbientOrbs: Boolean = true,
+    val iconDepth3d: Float = 0.70f,
+    val cardDepth3d: Float = 0.60f,
+    val barDepth3d: Float = 0.78f,
+    val borderGlow: Float = 0.75f,
+    val iconGlowStrength: Float = 0.75f,
+    val lightAngleDeg: Float = 305f,
+    val cornerScale: Float = 1.0f,
+    val borderWidthDp: Float = 1.25f,
+    // Background, Gradient & Custom Colors (0 = use theme default)
+    val customAccentArgb: Long = 0L,
+    val customBgTopArgb: Long = 0L,
+    val customBgMidArgb: Long = 0L,
+    val customBgBottomArgb: Long = 0L,
+    val gradientAngleDeg: Float = 135f,
+    val gradientCenterStop: Float = 0.48f,
+    val gradientIntensity: Float = 1.0f,
+    val cardTintMode: CardTintMode = CardTintMode.MATCH_THEME,
+    val showAmbientOrbs: Boolean = false,
+    val orbIntensity: Float = 0.35f,
+    // Motion & Bar separation
     val motionStyle: MotionStyle = MotionStyle.WATERY_BOUNCE,
-    val bounceStrength: Float = 0.65f,
+    val bounceStrength: Float = 0.60f,
     val barSeparationStyle: BarSeparationStyle = BarSeparationStyle.FROSTED_FLOAT,
-    val barOpacity: Float = 0.90f,
+    // Study timer & app prefs
     val stdFocusMin: Int = 25,
     val stdShortBreakMin: Int = 5,
     val stdLongBreakMin: Int = 15,

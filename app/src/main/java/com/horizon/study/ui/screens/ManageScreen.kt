@@ -229,13 +229,13 @@ fun ManageScreen(
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Glass & Motion Studio",
+                        text = "Lens, Depth & Color Studio",
                         color = palette.textPrimary,
                         fontSize = 14.5.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "${state.settings.glassPreset.label} · ${(state.settings.glassOpacity * 100).toInt()}% · ${state.settings.motionStyle.label}",
+                        text = "${state.settings.glassPreset.label} · Lens ${if (state.settings.lensEnabled) "${(state.settings.lensBendStrength * 100).toInt()}%" else "Off"} · Depth ${(state.settings.cardDepth3d * 100).toInt()}%",
                         color = palette.textTertiary,
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.SemiBold
@@ -484,7 +484,7 @@ fun ManageScreen(
                 )
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("TOPR v1.5.0", color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text("TOPR v1.6.0", color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     Text(
                         text = "Made by luckyXdevelopers",
                         color = palette.accentBright.takeIf { palette.isDark } ?: palette.accent,

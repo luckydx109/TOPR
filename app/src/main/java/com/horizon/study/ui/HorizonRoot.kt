@@ -1,13 +1,11 @@
 package com.horizon.study.ui
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import android.app.Activity
+import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -29,9 +27,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
@@ -114,133 +120,165 @@ fun HorizonRoot(
         else -> selectedTab
     }
 
+    // Only record sibling backdrop GraphicsLayer when hardware blur/AGSL lens is active on API 31+
+    val captureBackdrop = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+        destinationId < 99 &&
+        (state.settings.lensEnabled || state.settings.blurRadiusDp > 0.7f)
+    val backdropLayer = rememberGraphicsLayer()
+    var backdropOriginInRoot by remember { mutableStateOf(Offset.Zero) }
+
     HorizonTheme(settings = state.settings) {
-        AmbientGlassBackground {
+        Box(modifier = Modifier.fillMaxSize()) {
+            // Sibling content container recorded cleanly into backdropLayer (ZERO cyclic recursion!)
+            val recorderMod = if (captureBackdrop) {
+                Modifier
+                    .onGloballyPositioned { coords -> backdropOriginInRoot = coords.positionInRoot() }
+                    .drawWithContent {
+                        backdropLayer.record {
+                            this@drawWithContent.drawContent()
+                        }
+                        drawLayer(backdropLayer)
+                    }
+            } else Modifier
+
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .statusBarsPadding()
+                    .then(recorderMod)
             ) {
-                val listBottomPad = 114.dp
+                AmbientGlassBackground {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .statusBarsPadding()
+                    ) {
+                        val listBottomPad = 116.dp
 
-                // Screens register their own back handlers later, so theirs win.
-                BackHandler(enabled = destinationId >= 99) {
-                    when (destinationId) {
-                        100 -> notesOwnerPair = null
-                        101 -> showAppearanceStudio = false
-                        else -> showDailyReview = false
-                    }
-                }
-                val screenStates = rememberSaveableStateHolder()
-
-                AnimatedContent(
-                    targetState = destinationId,
-                    transitionSpec = {
-                        if (targetState >= 99) {
-                            (slideInHorizontally(HorizonMotion.silky(260)) { it / 4 } +
-                                fadeIn(HorizonMotion.silky(200))) togetherWith
-                                fadeOut(HorizonMotion.crisp(140))
-                        } else if (initialState >= 99) {
-                            fadeIn(HorizonMotion.silky(200)) togetherWith
-                                (slideOutHorizontally(HorizonMotion.silky(220)) { it / 4 } +
-                                    fadeOut(HorizonMotion.crisp(140)))
-                        } else {
-                            fadeIn(HorizonMotion.silky(180)) togetherWith
-                                fadeOut(HorizonMotion.crisp(100))
+                        // Preserves Claude's BackHandler fix (screens register later so theirs win)
+                        BackHandler(enabled = destinationId >= 99) {
+                            when (destinationId) {
+                                100 -> notesOwnerPair = null
+                                101 -> showAppearanceStudio = false
+                                else -> showDailyReview = false
+                            }
                         }
-                    },
-                    label = "topr_root_nav",
-                    modifier = Modifier.fillMaxSize()
-                ) { destination ->
-                    screenStates.SaveableStateProvider(destination) { when (destination) {
-                        101 -> AppearanceStudioScreen(
-                            settings = state.settings,
-                            repository = repository,
-                            onClose = { showAppearanceStudio = false }
-                        )
+                        val screenStates = rememberSaveableStateHolder()
 
-                        100 -> {
-                            val shown = remember { notesOwnerPair } ?: return@SaveableStateProvider
-                            val (ownerId, ownerTitle) = shown
-                            val liveAttachments = remember(state.subjects, ownerId) {
-                                state.subjects.flatMap { it.chapters }.flatMap { c ->
-                                    c.topics.flatMap { t ->
-                                        if (t.id == ownerId) t.attachments
-                                        else t.subtopics.firstOrNull { it.id == ownerId }?.attachments.orEmpty()
+                        AnimatedContent(
+                            targetState = destinationId,
+                            transitionSpec = {
+                                if (targetState >= 99) {
+                                    (slideInHorizontally(HorizonMotion.silky(260)) { it / 4 } +
+                                        fadeIn(HorizonMotion.silky(200))) togetherWith
+                                        fadeOut(HorizonMotion.crisp(140))
+                                } else if (initialState >= 99) {
+                                    fadeIn(HorizonMotion.silky(200)) togetherWith
+                                        (slideOutHorizontally(HorizonMotion.silky(220)) { it / 4 } +
+                                            fadeOut(HorizonMotion.crisp(140)))
+                                } else {
+                                    fadeIn(HorizonMotion.silky(180)) togetherWith
+                                        fadeOut(HorizonMotion.crisp(100))
+                                }
+                            },
+                            label = "topr_root_nav",
+                            modifier = Modifier.fillMaxSize()
+                        ) { destination ->
+                            screenStates.SaveableStateProvider(destination) {
+                                when (destination) {
+                                    101 -> AppearanceStudioScreen(
+                                        settings = state.settings,
+                                        repository = repository,
+                                        onClose = { showAppearanceStudio = false }
+                                    )
+
+                                    100 -> {
+                                        val shown = remember { notesOwnerPair } ?: return@SaveableStateProvider
+                                        val (ownerId, ownerTitle) = shown
+                                        val liveAttachments = remember(state.subjects, ownerId) {
+                                            state.subjects.flatMap { it.chapters }.flatMap { c ->
+                                                c.topics.flatMap { t ->
+                                                    if (t.id == ownerId) t.attachments
+                                                    else t.subtopics.firstOrNull { it.id == ownerId }?.attachments.orEmpty()
+                                                }
+                                            }
+                                        }
+                                        NotesStudioScreen(
+                                            ownerId = ownerId,
+                                            ownerTitle = ownerTitle,
+                                            attachments = liveAttachments,
+                                            repository = repository,
+                                            onClose = { notesOwnerPair = null }
+                                        )
                                     }
+
+                                    99 -> DailyReviewScreen(
+                                        reviews = state.reviews,
+                                        focusSessions = state.focusSessions,
+                                        repository = repository,
+                                        bottomPadding = 28.dp,
+                                        onClose = { showDailyReview = false }
+                                    )
+
+                                    0 -> CountdownScreen(
+                                        countdowns = state.countdowns,
+                                        defaultWidgetId = state.settings.defaultWidgetCountdownId,
+                                        repository = repository,
+                                        bottomPadding = listBottomPad
+                                    )
+
+                                    1 -> TasksScreen(
+                                        tasks = state.tasks,
+                                        quickNotes = state.quickNotes,
+                                        initialSegment = initialTasksSegment,
+                                        repository = repository,
+                                        bottomPadding = listBottomPad
+                                    )
+
+                                    2 -> SyllabusScreen(
+                                        subjects = state.subjects,
+                                        isStorageConnected = !state.settings.storageTreeUri.isNullOrBlank(),
+                                        repository = repository,
+                                        bottomPadding = listBottomPad,
+                                        onOpenNotesStudio = { id, title -> notesOwnerPair = id to title }
+                                    )
+
+                                    3 -> FocusScreen(
+                                        timer = state.timer,
+                                        settings = state.settings,
+                                        sessions = state.focusSessions,
+                                        streakDays = streak.currentStreak,
+                                        repository = repository,
+                                        bottomPadding = listBottomPad,
+                                        requestedMode = requestedFocusMode,
+                                        onRequestedModeConsumed = onFocusModeRequestConsumed
+                                    )
+
+                                    else -> ManageScreen(
+                                        state = state,
+                                        streakDays = streak.currentStreak,
+                                        longestStreak = streak.longestStreak,
+                                        repository = repository,
+                                        bottomPadding = listBottomPad,
+                                        onOpenDailyReview = { showDailyReview = true },
+                                        onOpenAppearanceStudio = { showAppearanceStudio = true }
+                                    )
                                 }
                             }
-                            NotesStudioScreen(
-                                ownerId = ownerId,
-                                ownerTitle = ownerTitle,
-                                attachments = liveAttachments,
-                                repository = repository,
-                                onClose = { notesOwnerPair = null }
-                            )
                         }
-
-                        99 -> DailyReviewScreen(
-                            reviews = state.reviews,
-                            focusSessions = state.focusSessions,
-                            repository = repository,
-                            bottomPadding = 28.dp,
-                            onClose = { showDailyReview = false }
-                        )
-
-                        0 -> CountdownScreen(
-                            countdowns = state.countdowns,
-                            defaultWidgetId = state.settings.defaultWidgetCountdownId,
-                            repository = repository,
-                            bottomPadding = listBottomPad
-                        )
-
-                        1 -> TasksScreen(
-                            tasks = state.tasks,
-                            quickNotes = state.quickNotes,
-                            initialSegment = initialTasksSegment,
-                            repository = repository,
-                            bottomPadding = listBottomPad
-                        )
-
-                        2 -> SyllabusScreen(
-                            subjects = state.subjects,
-                            isStorageConnected = !state.settings.storageTreeUri.isNullOrBlank(),
-                            repository = repository,
-                            bottomPadding = listBottomPad,
-                            onOpenNotesStudio = { id, title -> notesOwnerPair = id to title }
-                        )
-
-                        3 -> FocusScreen(
-                            timer = state.timer,
-                            settings = state.settings,
-                            sessions = state.focusSessions,
-                            streakDays = streak.currentStreak,
-                            repository = repository,
-                            bottomPadding = listBottomPad,
-                            requestedMode = requestedFocusMode,
-                            onRequestedModeConsumed = onFocusModeRequestConsumed
-                        )
-
-                        else -> ManageScreen(
-                            state = state,
-                            streakDays = streak.currentStreak,
-                            longestStreak = streak.longestStreak,
-                            repository = repository,
-                            bottomPadding = listBottomPad,
-                            onOpenDailyReview = { showDailyReview = true },
-                            onOpenAppearanceStudio = { showAppearanceStudio = true }
-                        )
-                    } }
+                    }
                 }
+            }
 
-                if (destinationId < 99) {
-                    GlassBottomBar(
-                        items = navItems,
-                        selectedIndex = selectedTab,
-                        onSelect = { selectedTab = it },
-                        modifier = Modifier.align(Alignment.BottomCenter)
-                    )
-                }
+            // Floating sibling bottom bar sits OUTSIDE backdropLayer -> real refraction with ZERO recursion!
+            if (destinationId < 99) {
+                GlassBottomBar(
+                    items = navItems,
+                    selectedIndex = selectedTab,
+                    onSelect = { selectedTab = it },
+                    backdropLayer = if (captureBackdrop) backdropLayer else null,
+                    backdropOriginInRoot = backdropOriginInRoot,
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                )
             }
         }
     }
