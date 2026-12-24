@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Text
@@ -42,6 +43,9 @@ import com.horizon.study.ui.components.GlassCard
 import com.horizon.study.ui.components.GlassCheckButton
 import com.horizon.study.ui.components.GlassPillButton
 import com.horizon.study.ui.components.GlassSegmentedControl
+import com.horizon.study.ui.components.OpticalScrollViewport
+import com.horizon.study.ui.components.bottomEdgeStrength
+import com.horizon.study.ui.components.topEdgeStrength
 import com.horizon.study.ui.theme.HorizonAccents
 import com.horizon.study.ui.theme.HorizonTheme
 import com.horizon.study.ui.theme.LocalGlassPalette
@@ -129,45 +133,55 @@ class WidgetConfigActivity : ComponentActivity() {
                         )
                         Spacer(Modifier.height(10.dp))
 
-                        LazyColumn(
+                        val listState = rememberLazyListState()
+                        OpticalScrollViewport(
                             modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                            topStrength = listState.topEdgeStrength(),
+                            bottomStrength = listState.bottomEdgeStrength(),
+                            bottomFadeDp = 32.dp
                         ) {
-                            items(state.countdowns, key = { it.id }) { item ->
-                                val now = System.currentTimeMillis()
-                                val b = HorizonCore.computeCountdown(item.startEpochMs, item.targetEpochMs, now)
-                                val checked = selectedId == item.id
-                                GlassCard(
-                                    cornerRadius = 20.dp,
-                                    padding = PaddingValues(16.dp),
-                                    strong = checked,
-                                    onClick = { selectedId = item.id }
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically
+                            LazyColumn(
+                                state = listState,
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(vertical = 4.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                items(state.countdowns, key = { it.id }) { item ->
+                                    val now = System.currentTimeMillis()
+                                    val b = HorizonCore.computeCountdown(item.startEpochMs, item.targetEpochMs, now)
+                                    val checked = selectedId == item.id
+                                    GlassCard(
+                                        cornerRadius = 20.dp,
+                                        padding = PaddingValues(16.dp),
+                                        strong = checked,
+                                        onClick = { selectedId = item.id }
                                     ) {
-                                        GlassCheckButton(
-                                            checked = checked,
-                                            onToggle = { selectedId = item.id },
-                                            accentColor = HorizonAccents.forIndex(item.accentIndex),
-                                            checkIcon = Icons.Rounded.Check
-                                        )
-                                        Spacer(Modifier.width(14.dp))
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = item.title,
-                                                color = palette.textPrimary,
-                                                fontSize = 15.5.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            GlassCheckButton(
+                                                checked = checked,
+                                                onToggle = { selectedId = item.id },
+                                                accentColor = HorizonAccents.forIndex(item.accentIndex),
+                                                checkIcon = Icons.Rounded.Check
                                             )
-                                            Text(
-                                                text = "${b.days} days remaining",
-                                                color = palette.textSecondary,
-                                                fontSize = 13.sp
-                                            )
+                                            Spacer(Modifier.width(14.dp))
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = item.title,
+                                                    color = palette.textPrimary,
+                                                    fontSize = 15.5.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    text = "${b.days} days remaining",
+                                                    color = palette.textSecondary,
+                                                    fontSize = 13.sp
+                                                )
+                                            }
                                         }
                                     }
                                 }

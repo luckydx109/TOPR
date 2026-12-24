@@ -119,6 +119,10 @@ import com.horizon.study.data.TopicAttachment
 import com.horizon.study.ui.components.GlassCard
 import com.horizon.study.ui.components.GlassIconButton
 import com.horizon.study.ui.components.GlassPillButton
+import com.horizon.study.ui.components.OpticalScrollViewport
+import com.horizon.study.ui.components.bottomEdgeStrength
+import com.horizon.study.ui.components.opticalHorizontalScrollEdges
+import com.horizon.study.ui.components.topEdgeStrength
 import com.horizon.study.ui.theme.LocalGlassPalette
 import kotlinx.coroutines.delay
 import org.json.JSONArray
@@ -520,11 +524,13 @@ fun NotesStudioScreen(
             )
         }
 
-        // Optional multi-page tabs if > 1 note page exists
+        // Optional multi-page tabs if > 1 note page exists (with optical side fade)
+        val pageChipsScroll = rememberScrollState()
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
+                .opticalHorizontalScrollEdges(pageChipsScroll, edgeFadeDp = 20.dp)
+                .horizontalScroll(pageChipsScroll)
                 .padding(horizontal = 16.dp, vertical = 2.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -577,13 +583,20 @@ fun NotesStudioScreen(
 
         Spacer(Modifier.height(6.dp))
 
-        // Main Rich Editor + Visual Media Canvas
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
+        // Main Rich Editor + Visual Media Canvas with optical glass scroll edges
+        val editorScroll = rememberScrollState()
+        OpticalScrollViewport(
+            modifier = Modifier.weight(1f),
+            topStrength = editorScroll.topEdgeStrength(),
+            bottomStrength = editorScroll.bottomEdgeStrength(),
+            bottomFadeDp = 24.dp
         ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(editorScroll)
+                    .padding(horizontal = 16.dp)
+            ) {
             GlassCard(
                 cornerRadius = 24.dp,
                 strong = true,
@@ -688,6 +701,7 @@ fun NotesStudioScreen(
                 }
             }
             Spacer(Modifier.height(16.dp))
+            }
         }
 
         // Optional Color Picker Strip
@@ -725,6 +739,7 @@ fun NotesStudioScreen(
         }
 
         // Bottom Liquid Glass Rich Toolbar (Text Controls + Doodle + Insert Image)
+        val toolbarScroll = rememberScrollState()
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -732,7 +747,8 @@ fun NotesStudioScreen(
                 .clip(RoundedCornerShape(24.dp))
                 .background(palette.barBackground)
                 .border(1.dp, palette.borderHighlight, RoundedCornerShape(24.dp))
-                .horizontalScroll(rememberScrollState())
+                .opticalHorizontalScrollEdges(toolbarScroll, edgeFadeDp = 22.dp)
+                .horizontalScroll(toolbarScroll)
                 .padding(horizontal = 10.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically

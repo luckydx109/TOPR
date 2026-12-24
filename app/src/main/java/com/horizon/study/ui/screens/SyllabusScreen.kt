@@ -74,7 +74,12 @@ import com.horizon.study.ui.components.GlassCard
 import com.horizon.study.ui.components.GlassCheckButton
 import com.horizon.study.ui.components.GlassIconButton
 import com.horizon.study.ui.components.GlassPillButton
+import androidx.compose.foundation.lazy.rememberLazyListState
 import com.horizon.study.ui.components.GlassProgressBar
+import com.horizon.study.ui.components.OpticalScrollViewport
+import com.horizon.study.ui.components.bottomEdgeStrength
+import com.horizon.study.ui.components.opticalHorizontalScrollEdges
+import com.horizon.study.ui.components.topEdgeStrength
 import com.horizon.study.ui.components.staggeredEntrance
 import com.horizon.study.ui.theme.HorizonAccents
 import com.horizon.study.ui.theme.HorizonMotion
@@ -277,6 +282,7 @@ fun SyllabusScreen(
                 subjects = subjects,
                 query = searchQuery,
                 bottomPadding = bottomPadding,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
                 onOpenSubject = { s ->
                     selectedSubjectId = s.id; selectedChapterId = null; selectedTopicId = null; searchOpen = false; searchQuery = ""
                 },
@@ -294,12 +300,14 @@ fun SyllabusScreen(
             return@Column
         }
 
-        // Breadcrumb bar (aligned 20.dp)
+        // Breadcrumb bar (aligned 20.dp) with optical side fade
         if (depth > 0) {
+            val crumbScroll = rememberScrollState()
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
+                    .opticalHorizontalScrollEdges(crumbScroll, edgeFadeDp = 20.dp)
+                    .horizontalScroll(crumbScroll)
                     .padding(horizontal = 20.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -345,11 +353,19 @@ fun SyllabusScreen(
         ) { stateKey ->
             val lvl = stateKey[0] as Int
             val gap = (12f * palette.densityScale).dp
-            LazyColumn(
+            val listState = rememberLazyListState()
+            OpticalScrollViewport(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = bottomPadding),
-                verticalArrangement = Arrangement.spacedBy(gap)
+                topStrength = listState.topEdgeStrength(),
+                bottomStrength = listState.bottomEdgeStrength(),
+                bottomFadeDp = 88.dp
             ) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = bottomPadding),
+                    verticalArrangement = Arrangement.spacedBy(gap)
+                ) {
                 when (lvl) {
                     0 -> {
                         if (subjects.isNotEmpty()) {
@@ -524,6 +540,7 @@ fun SyllabusScreen(
                             }
                         }
                     }
+                }
                 }
             }
         }
@@ -743,6 +760,7 @@ private fun SearchResultsList(
     subjects: List<SubjectItem>,
     query: String,
     bottomPadding: Dp,
+    modifier: Modifier = Modifier,
     onOpenSubject: (SubjectItem) -> Unit,
     onOpenChapter: (SubjectItem, com.horizon.study.data.ChapterItem) -> Unit,
     onOpenTopic: (SubjectItem, com.horizon.study.data.ChapterItem, com.horizon.study.data.TopicItem) -> Unit,
@@ -769,18 +787,28 @@ private fun SearchResultsList(
         }
     }
 
-    LazyColumn(
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = bottomPadding),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+    val searchListState = rememberLazyListState()
+    OpticalScrollViewport(
+        modifier = modifier,
+        topStrength = searchListState.topEdgeStrength(),
+        bottomStrength = searchListState.bottomEdgeStrength(),
+        bottomFadeDp = 88.dp
     ) {
-        items(results) { (title, pathLabel, meta) ->
-            GlassCard(cornerRadius = 18.dp, padding = PaddingValues(14.dp), onClick = meta.first) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(8.dp).clip(CircleShape).background(meta.second))
-                    Spacer(Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(title, color = palette.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(pathLabel, color = palette.textTertiary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        LazyColumn(
+            state = searchListState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = bottomPadding),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            items(results) { (title, pathLabel, meta) ->
+                GlassCard(cornerRadius = 18.dp, padding = PaddingValues(14.dp), onClick = meta.first) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(8.dp).clip(CircleShape).background(meta.second))
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(title, color = palette.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(pathLabel, color = palette.textTertiary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 }
             }

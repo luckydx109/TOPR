@@ -62,6 +62,9 @@ import com.horizon.study.data.HorizonRepository
 import com.horizon.study.ui.components.GlassCard
 import com.horizon.study.ui.components.GlassIconButton
 import com.horizon.study.ui.components.GlassSegmentedControl
+import com.horizon.study.ui.components.OpticalScrollViewport
+import com.horizon.study.ui.components.bottomEdgeStrength
+import com.horizon.study.ui.components.topEdgeStrength
 import com.horizon.study.ui.theme.LocalGlassPalette
 import kotlinx.coroutines.delay
 import java.time.DayOfWeek
@@ -232,12 +235,19 @@ fun DailyReviewScreen(
             label = "review_mode_switch",
             modifier = Modifier.weight(1f)
         ) { activeMode ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(bottom = bottomPadding)
+            val reviewScroll = rememberScrollState()
+            OpticalScrollViewport(
+                modifier = Modifier.fillMaxSize(),
+                topStrength = reviewScroll.topEdgeStrength(),
+                bottomStrength = reviewScroll.bottomEdgeStrength(),
+                bottomFadeDp = 32.dp
             ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(reviewScroll)
+                        .padding(top = 4.dp, bottom = bottomPadding)
+                ) {
                 when (activeMode) {
                     0 -> DayJournalView(
                         date = selectedDate,
@@ -292,6 +302,7 @@ fun DailyReviewScreen(
                             modeIndex = 2
                         }
                     )
+                }
                 }
             }
         }

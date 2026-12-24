@@ -76,6 +76,10 @@ import com.horizon.study.ui.components.GlassCard
 import com.horizon.study.ui.components.GlassPillButton
 import com.horizon.study.ui.components.GlassSegmentedControl
 import com.horizon.study.ui.components.HorizonTimePickerDialog
+import com.horizon.study.ui.components.OpticalScrollViewport
+import com.horizon.study.ui.components.bottomEdgeStrength
+import com.horizon.study.ui.components.opticalHorizontalScrollEdges
+import com.horizon.study.ui.components.topEdgeStrength
 import com.horizon.study.ui.components.wateryPress
 import com.horizon.study.ui.theme.LocalGlassPalette
 import com.horizon.study.widget.CountdownWidgetProvider
@@ -191,17 +195,14 @@ fun ManageScreen(
     }
 
     val gap = (12f * palette.densityScale).dp
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
-            .padding(top = 14.dp, bottom = bottomPadding),
-        verticalArrangement = Arrangement.spacedBy(gap)
-    ) {
-        // Uniform symmetrical header
+    val scrollState = rememberScrollState()
+    val tplScroll = rememberScrollState()
+    Column(modifier = Modifier.fillMaxSize()) {
+        // Pinned symmetrical header
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Glass3DIconBadge(
@@ -228,6 +229,20 @@ fun ManageScreen(
             }
         }
 
+        OpticalScrollViewport(
+            modifier = Modifier.weight(1f),
+            topStrength = scrollState.topEdgeStrength(),
+            bottomStrength = scrollState.bottomEdgeStrength(),
+            bottomFadeDp = 88.dp
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(scrollState)
+                    .padding(horizontal = 20.dp)
+                    .padding(top = 6.dp, bottom = bottomPadding),
+                verticalArrangement = Arrangement.spacedBy(gap)
+            ) {
         // Symmetrical Snapshot + 7-Day Focus Rhythm Bar Chart
         GlassCard(
             cornerRadius = 26.dp,
@@ -302,7 +317,7 @@ fun ManageScreen(
                 onSelect = { idx -> repository.updateSettings { it.copy(themeMode = themeModes[idx]) } }
             )
             Spacer(Modifier.height(10.dp))
-            // Quick 1-Tap Template Swatches (Dark + Light)
+            // Quick 1-Tap Template Swatches (Dark + Light, Rose removed)
             val quickPresets = listOf(
                 GlassPreset.LOGO_GRAPHITE,
                 GlassPreset.DEEP_OBSIDIAN,
@@ -314,7 +329,9 @@ fun ManageScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
+                    .opticalHorizontalScrollEdges(tplScroll)
+                    .horizontalScroll(tplScroll)
+                    .padding(horizontal = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 quickPresets.forEach { preset ->
@@ -360,9 +377,8 @@ fun ManageScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
                     .wateryPress(scaleDown = 0.96f, onClick = onOpenAppearanceStudio)
-                    .padding(vertical = 4.dp),
+                    .padding(horizontal = 4.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Glass3DIconBadge(
@@ -639,7 +655,7 @@ fun ManageScreen(
                 )
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("TOPR v2.1.0", color = palette.textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("TOPR v2.2.0", color = palette.textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.ExtraBold)
                     Text(
                         text = "Made by luckyXdevelopers",
                         color = palette.accentText,
@@ -693,6 +709,8 @@ fun ManageScreen(
                     )
                 }
                 Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Open", tint = palette.textTertiary)
+            }
+        }
             }
         }
     }
@@ -827,9 +845,8 @@ private fun SettingsActionRow(icon: ImageVector, title: String, tint: Color? = n
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
             .wateryPress(scaleDown = 0.97f, onClick = onClick)
-            .padding(vertical = 9.dp),
+            .padding(horizontal = 4.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Glass3DIconBadge(
@@ -860,7 +877,7 @@ private fun WidgetPinTile(
             .clip(shape)
             .background(palette.surfaceGlassSubtle)
             .border(1.dp, if (emphasized) palette.borderRimGlow else palette.borderSubtle, shape)
-            .padding(vertical = 12.dp, horizontal = 6.dp),
+            .padding(vertical = 12.dp, horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {

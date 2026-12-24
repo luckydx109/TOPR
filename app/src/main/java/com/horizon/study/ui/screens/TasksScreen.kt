@@ -72,7 +72,11 @@ import com.horizon.study.ui.components.Glass3DIconBadge
 import com.horizon.study.ui.components.GlassCard
 import com.horizon.study.ui.components.GlassCheckButton
 import com.horizon.study.ui.components.GlassIconButton
+import androidx.compose.foundation.lazy.rememberLazyListState
 import com.horizon.study.ui.components.GlassPillButton
+import com.horizon.study.ui.components.OpticalScrollViewport
+import com.horizon.study.ui.components.bottomEdgeStrength
+import com.horizon.study.ui.components.topEdgeStrength
 import com.horizon.study.ui.components.GlassSegmentedControl
 import com.horizon.study.ui.components.staggeredEntrance
 import com.horizon.study.ui.theme.LocalGlassPalette
@@ -279,11 +283,19 @@ fun TasksScreen(
         }
 
         val gap = (10f * palette.densityScale).dp
-        LazyColumn(
+        val listState = rememberLazyListState()
+        OpticalScrollViewport(
             modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 2.dp, bottom = bottomPadding),
-            verticalArrangement = Arrangement.spacedBy(gap)
+            topStrength = listState.topEdgeStrength(),
+            bottomStrength = listState.bottomEdgeStrength(),
+            bottomFadeDp = 88.dp
         ) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 2.dp, bottom = bottomPadding),
+                verticalArrangement = Arrangement.spacedBy(gap)
+            ) {
             if (segment < 2) {
                 if (filteredActive.isEmpty() && filteredDone.isEmpty()) {
                     item {
@@ -458,6 +470,7 @@ fun TasksScreen(
                         Text(text = timeStr, color = palette.textTertiary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                 }
+            }
             }
         }
     }

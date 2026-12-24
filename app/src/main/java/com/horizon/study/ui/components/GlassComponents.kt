@@ -416,12 +416,12 @@ fun GlassIconButton(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = Color.Black.copy(alpha = if (accentFill || palette.isDark) 0.24f else 0.10f),
+                tint = Color.Black.copy(alpha = if (accentFill || palette.isDark) 0.22f else 0.09f),
                 modifier = Modifier
-                    .size(size * 0.54f)
+                    .size(size * 0.51f)
                     .offset(
-                        x = (-lightDir.x * (0.3f + depth * 0.60f)).dp,
-                        y = (-lightDir.y * (0.45f + depth * 0.85f)).dp
+                        x = (-lightDir.x * (0.22f + depth * 0.40f)).dp,
+                        y = (-lightDir.y * (0.32f + depth * 0.55f)).dp
                     )
             )
         }
@@ -429,7 +429,7 @@ fun GlassIconButton(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = iconTint,
-            modifier = Modifier.size(size * 0.54f)
+            modifier = Modifier.size(size * 0.51f)
         )
     }
 }
@@ -682,18 +682,18 @@ fun GlassBottomBar(
     }).coerceIn(0.6f, 2.2f).dp
 
     Box(modifier = modifier.fillMaxWidth()) {
-        // Ultra-soft seamless fade behind the floating bar (no hard cut-off band)
+        // Ultra-soft seamless ambient depth beneath the floating bar (live background remains continuous)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(92.dp)
+                .height(82.dp)
                 .align(Alignment.BottomCenter)
                 .background(
                     Brush.verticalGradient(
                         colorStops = arrayOf(
                             0f to Color.Transparent,
-                            0.65f to palette.barScrimColor.copy(alpha = palette.barScrimColor.alpha * 0.42f),
-                            1f to palette.barScrimColor
+                            0.55f to palette.bgBottom.copy(alpha = if (palette.isDark) 0.16f else 0.12f),
+                            1f to palette.bgBottom.copy(alpha = if (palette.isDark) 0.42f else 0.30f)
                         )
                     )
                 )

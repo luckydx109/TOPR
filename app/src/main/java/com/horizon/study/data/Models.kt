@@ -163,7 +163,6 @@ enum class GlassPreset(val key: String, val label: String, val isLightTemplate: 
     EMERALD_CLEAR("emerald_clear", "Crystal", false),
     THICK_LENS("thick_lens", "Lens", false),
     NEBULA_INDIGO("nebula_indigo", "Nebula", false),
-    SUNSET_ROSE("sunset_rose", "Rose", false),
     FROSTED_MIST("frosted_mist", "Frost", true),
     IOS_DAYLIGHT("ios_daylight", "Daylight", true),
     PEARL_SAGE("pearl_sage", "Pearl", true),

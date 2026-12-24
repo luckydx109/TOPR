@@ -77,10 +77,13 @@ import com.horizon.study.ui.components.GlassCard
 import com.horizon.study.ui.components.GlassIconButton
 import com.horizon.study.ui.components.GlassPillButton
 import com.horizon.study.ui.components.GlassSegmentedControl
+import com.horizon.study.ui.components.OpticalScrollViewport
 import com.horizon.study.ui.components.OrbitHaloRing
 import com.horizon.study.ui.components.RollingDigitText
+import com.horizon.study.ui.components.bottomEdgeStrength
 import com.horizon.study.ui.components.drawOuterOnlyShadow
 import com.horizon.study.ui.components.staggeredEntrance
+import com.horizon.study.ui.components.topEdgeStrength
 import com.horizon.study.ui.components.wateryPress
 import com.horizon.study.ui.theme.HorizonMotion
 import com.horizon.study.ui.theme.LocalGlassPalette
@@ -264,17 +267,13 @@ fun FocusScreen(
     }
     val ringTextColor = ensureReadable(ringColor, palette.bgMid, 3.8f)
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
-            .padding(top = 14.dp, bottom = bottomPadding),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        // Uniform symmetrical header
+    val scrollState = rememberScrollState()
+    Column(modifier = Modifier.fillMaxSize()) {
+        // Pinned symmetrical header
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Glass3DIconBadge(
@@ -315,16 +314,30 @@ fun FocusScreen(
             )
         }
 
-        Spacer(Modifier.height(14.dp))
+        Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+            GlassSegmentedControl(
+                options = listOf("Standard", "Infinite", "Custom", "Watch"),
+                selectedIndex = timer.mode.coerceIn(0, 3),
+                onSelect = { switchMode(it) }
+            )
+        }
 
-        GlassSegmentedControl(
-            options = listOf("Standard", "Infinite", "Custom", "Watch"),
-            selectedIndex = timer.mode.coerceIn(0, 3),
-            onSelect = { switchMode(it) }
-        )
+        Spacer(Modifier.height(10.dp))
 
-        Spacer(Modifier.height((20f * palette.densityScale).dp))
-
+        OpticalScrollViewport(
+            modifier = Modifier.weight(1f),
+            topStrength = scrollState.topEdgeStrength(),
+            bottomStrength = scrollState.bottomEdgeStrength(),
+            bottomFadeDp = 84.dp
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(scrollState)
+                    .padding(horizontal = 20.dp)
+                    .padding(top = 8.dp, bottom = bottomPadding),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
         // Main Liquid Glass Dial with Orbit Halo & Rolling Clock Digits
         GlassCard(
             cornerRadius = 34.dp,
@@ -583,6 +596,8 @@ fun FocusScreen(
                 MiniStat(value = todaySessionsCount.toString(), label = "Sessions", modifier = Modifier.weight(1f))
                 Box(Modifier.width(1.dp).height(26.dp).background(palette.divider))
                 MiniStat(value = "${streakDays}d", label = "Streak", modifier = Modifier.weight(1f))
+            }
+        }
             }
         }
     }

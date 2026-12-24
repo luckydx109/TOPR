@@ -67,10 +67,16 @@ import com.horizon.study.ui.components.GlassCard
 import com.horizon.study.ui.components.GlassIconButton
 import com.horizon.study.ui.components.GlassPillButton
 import com.horizon.study.ui.components.GlassProgressBar
+import androidx.compose.foundation.lazy.rememberLazyListState
 import com.horizon.study.ui.components.HorizonDatePickerDialog
 import com.horizon.study.ui.components.HorizonTimePickerDialog
+import com.horizon.study.ui.components.OpticalScrollViewport
 import com.horizon.study.ui.components.RollingDigitText
+import com.horizon.study.ui.components.bottomEdgeStrength
+import com.horizon.study.ui.components.opticalHorizontalScrollEdges
+import com.horizon.study.ui.components.opticalVerticalEdges
 import com.horizon.study.ui.components.staggeredEntrance
+import com.horizon.study.ui.components.topEdgeStrength
 import com.horizon.study.ui.theme.HorizonAccents
 import com.horizon.study.ui.theme.LocalGlassPalette
 import com.horizon.study.ui.theme.bestOnColor
@@ -173,11 +179,19 @@ fun CountdownScreen(
         }
 
         val gap = (12f * palette.densityScale).dp
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 6.dp, bottom = bottomPadding),
-            verticalArrangement = Arrangement.spacedBy(gap)
+        val listState = rememberLazyListState()
+        OpticalScrollViewport(
+            modifier = Modifier.weight(1f),
+            topStrength = listState.topEdgeStrength(),
+            bottomStrength = listState.bottomEdgeStrength(),
+            bottomFadeDp = 88.dp
         ) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 6.dp, bottom = bottomPadding),
+                verticalArrangement = Arrangement.spacedBy(gap)
+            ) {
             if (heroItem == null) {
                 item {
                     GlassCard(
@@ -259,6 +273,7 @@ fun CountdownScreen(
                 }
             }
         }
+    }
     }
 
     if (showEditorSheet) {
@@ -689,11 +704,19 @@ private fun CountdownEditorSheet(
         sheetState = sheetState,
         containerColor = palette.sheetBackground
     ) {
+        val sheetScroll = rememberScrollState()
+        val catScroll = rememberScrollState()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .imePadding()
-                .verticalScroll(rememberScrollState())
+                .opticalVerticalEdges(
+                    topFadeDp = 22.dp,
+                    bottomFadeDp = 22.dp,
+                    topStrength = sheetScroll.topEdgeStrength(),
+                    bottomStrength = sheetScroll.bottomEdgeStrength()
+                )
+                .verticalScroll(sheetScroll)
                 .padding(horizontal = 22.dp)
                 .padding(bottom = 28.dp)
         ) {
@@ -740,7 +763,8 @@ private fun CountdownEditorSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
+                    .opticalHorizontalScrollEdges(catScroll, edgeFadeDp = 20.dp)
+                    .horizontalScroll(catScroll),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 categories.forEach { cat ->

@@ -75,9 +75,9 @@ fun contrastRatio(fg: Color, bg: Color): Float {
 }
 
 fun bestOnColor(background: Color): Color {
-    val darkInk = Color(0xFF0B0F12)
-    val lightInk = Color(0xFFFFFFFF)
-    return if (contrastRatio(lightInk, background) >= contrastRatio(darkInk, background)) lightInk else darkInk
+    // Matches Apple iOS: vivid saturated accents (Blue #0A84FF, Emerald, Indigo, Teal, Amber)
+    // always carry crisp white icons/text; dark ink is reserved for genuinely light surfaces.
+    return if (background.luminance() < 0.48f) Color(0xFFFFFFFF) else Color(0xFF0B0F12)
 }
 
 fun ensureReadable(fg: Color, bg: Color, minRatio: Float = 4.5f): Color {
@@ -117,9 +117,6 @@ fun presetPreviewColors(preset: GlassPreset): PresetPreviewColors = when (preset
     )
     GlassPreset.NEBULA_INDIGO -> PresetPreviewColors(
         Color(0xFF12102B), Color(0xFF070614), Color(0xFF221E4B), Color(0xFF5E5CE6), Color(0xFFF3F2FF), "Cosmic Indigo"
-    )
-    GlassPreset.SUNSET_ROSE -> PresetPreviewColors(
-        Color(0xFF230E18), Color(0xFF0E050A), Color(0xFF3B1A2A), Color(0xFFFF375F), Color(0xFFFFF1F4), "Velvet Rose"
     )
     GlassPreset.FROSTED_MIST -> PresetPreviewColors(
         Color(0xFFF2F5F4), Color(0xFFE1E9E6), Color(0xFFFFFFFF), Color(0xFF236B53), Color(0xFF111815), "Soft Light Frost"
@@ -334,40 +331,6 @@ fun applyGlassPreset(preset: GlassPreset, s: AppSettings): AppSettings = when (p
         liveBgIntensity = 0.72f,
         glassSheenSweep = 0.56f,
         outerGlow = 0.24f
-    )
-
-    GlassPreset.SUNSET_ROSE -> s.copy(
-        themeMode = ThemeMode.DARK,
-        glassPreset = preset,
-        syncBarToAllUi = true,
-        autoContrastLock = true,
-        glassOpacity = 0.34f,
-        strongGlassOpacity = 0.68f,
-        blurRadiusDp = 24f,
-        barOpacity = 0.46f,
-        lensEnabled = true,
-        lensBendStrength = 0.58f,
-        glassThickness = 0.56f,
-        chromaticDispersion = 0.34f,
-        lensMagnification = 1.06f,
-        lensOnCardsBevel = true,
-        iconGlow3d = true,
-        iconDepth3d = 0.70f,
-        cardDepth3d = 0.58f,
-        barDepth3d = 0.74f,
-        borderGlow = 0.78f,
-        iconGlowStrength = 0.80f,
-        customAccentArgb = Color(0xFFFF375F).toArgb().toLong(),
-        customBgTopArgb = Color(0xFF24101B).toArgb().toLong(),
-        customBgMidArgb = Color(0xFF170912).toArgb().toLong(),
-        customBgBottomArgb = Color(0xFF0B0409).toArgb().toLong(),
-        gradientAngleDeg = 150f,
-        cardTintMode = CardTintMode.EMERALD,
-        liveBgEnabled = true,
-        liveBgStyle = LiveBgStyle.SILK,
-        liveBgIntensity = 0.72f,
-        glassSheenSweep = 0.52f,
-        outerGlow = 0.20f
     )
 
     GlassPreset.FROSTED_MIST -> s.copy(

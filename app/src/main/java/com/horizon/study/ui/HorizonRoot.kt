@@ -11,8 +11,12 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBarsPadding
+import com.horizon.study.ui.components.opticalBottomScrollBoundary
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.FolderCopy
@@ -152,7 +156,8 @@ fun HorizonRoot(
                             .fillMaxSize()
                             .statusBarsPadding()
                     ) {
-                        val listBottomPad = 116.dp
+                        val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                        val listBottomPad = 104.dp + navBarBottom
 
                         // Preserves Claude's BackHandler fix (screens register later so theirs win)
                         BackHandler(enabled = destinationId >= 99) {
@@ -176,7 +181,16 @@ fun HorizonRoot(
                                 )
                             },
                             label = "topr_root_nav",
-                            modifier = Modifier.fillMaxSize()
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .then(
+                                    if (destinationId < 99) {
+                                        Modifier.opticalBottomScrollBoundary(
+                                            cutoffBottomDp = navBarBottom + 10.dp,
+                                            fadeBandDp = 44.dp
+                                        )
+                                    } else Modifier
+                                )
                         ) { destination ->
                             screenStates.SaveableStateProvider(destination) {
                                 when (destination) {

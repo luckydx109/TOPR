@@ -99,12 +99,12 @@ fun Glass3DIconBadge(
         modifier = modifier
             .size(size)
             .drawBehind {
-                if (use3d && depth > 0.05f) {
+                if (use3d && depth > 0.05f && this@drawBehind.size.width > 1f) {
                     drawOuterOnlyShadow(
                         cornerRadiusPx = radiusPx,
-                        elevationDp = 2f + depth * 6f,
+                        elevationDp = 2f + depth * 5f,
                         lightAngleDeg = palette.lightAngleDeg,
-                        alphaStrength = if (palette.isDark) 1.0f else 0.55f
+                        alphaStrength = if (palette.isDark) 0.92f else 0.48f
                     )
                 }
             }
@@ -181,17 +181,17 @@ fun Glass3DIconBadge(
             palette.isDark -> Color(0xFFECF6F2)
             else -> coreTint
         }
-        val iconSize = size * 0.54f
+        val iconSize = size * 0.51f
         if (use3d && depth > 0.06f) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = Color.Black.copy(alpha = if (palette.isDark || emphasized) 0.28f else 0.12f),
+                tint = Color.Black.copy(alpha = if (palette.isDark || emphasized) 0.26f else 0.11f),
                 modifier = Modifier
                     .size(iconSize)
                     .offset(
-                        x = (-lightDir.x * (0.3f + depth * 0.65f)).dp,
-                        y = (-lightDir.y * (0.45f + depth * 0.9f)).dp
+                        x = (-lightDir.x * (0.22f + depth * 0.40f)).dp,
+                        y = (-lightDir.y * (0.32f + depth * 0.55f)).dp
                     )
             )
         }
@@ -222,19 +222,19 @@ fun GlassNav3DIcon(
     val lightDir = lightVector(palette.lightAngleDeg)
 
     val scale by animateFloatAsState(
-        targetValue = if (selected) 1.08f + depth * 0.04f else 0.95f,
+        targetValue = if (selected) 1.07f + depth * 0.04f else 0.95f,
         animationSpec = motion.floatSpring(),
         label = "nav_icon_scale"
     )
     val liftY by animateDpAsState(
-        targetValue = if (selected) (-1.0 - depth * 0.7).dp else 0.dp,
+        targetValue = if (selected) (-0.9 - depth * 0.6).dp else 0.dp,
         animationSpec = motion.dpSpring(),
         label = "nav_icon_lift"
     )
 
     Box(
         modifier = modifier
-            .size(26.dp)
+            .size(28.dp)
             .offset(y = liftY)
             .graphicsLayer {
                 scaleX = scale
@@ -246,12 +246,12 @@ fun GlassNav3DIcon(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = Color.Black.copy(alpha = if (selected || palette.isDark) 0.28f * (0.4f + depth * 0.6f) else 0.12f),
+                tint = Color.Black.copy(alpha = if (selected || palette.isDark) 0.24f * (0.4f + depth * 0.6f) else 0.11f),
                 modifier = Modifier
-                    .size(22.dp)
+                    .size(21.dp)
                     .offset(
-                        x = (-lightDir.x * (0.3f + depth * 0.65f)).dp,
-                        y = (-lightDir.y * (0.5f + depth * 0.95f)).dp
+                        x = (-lightDir.x * (0.22f + depth * 0.42f)).dp,
+                        y = (-lightDir.y * (0.34f + depth * 0.58f)).dp
                     )
             )
         }
@@ -259,7 +259,7 @@ fun GlassNav3DIcon(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = tint,
-            modifier = Modifier.size(22.dp)
+            modifier = Modifier.size(21.dp)
         )
     }
 }

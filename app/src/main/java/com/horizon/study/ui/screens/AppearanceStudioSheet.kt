@@ -99,7 +99,11 @@ import com.horizon.study.ui.components.GlassPillButton
 import com.horizon.study.ui.components.GlassSegmentedControl
 import com.horizon.study.ui.components.LiveAnimatedBackground
 import com.horizon.study.ui.components.OpticalBackdropSurface
+import com.horizon.study.ui.components.OpticalScrollViewport
+import com.horizon.study.ui.components.bottomEdgeStrength
 import com.horizon.study.ui.components.drawOuterOnlyShadow
+import com.horizon.study.ui.components.opticalHorizontalScrollEdges
+import com.horizon.study.ui.components.topEdgeStrength
 import com.horizon.study.ui.components.wateryPress
 import com.horizon.study.ui.theme.HorizonAccents
 import com.horizon.study.ui.theme.HorizonMotion
@@ -118,7 +122,6 @@ private val BG_SWATCHES = listOf(
     Color(0xFF0B101B), // Midnight iOS Blue
     Color(0xFF032016), // Deep Forest
     Color(0xFF151233), // Cosmic Indigo
-    Color(0xFF24101B), // Velvet Rose
     Color(0xFFF3F6F5), // Soft Frost Light
     Color(0xFFF5F5F7), // Apple Daylight Light
     Color(0xFFEAF3F0), // Pearl Sage Light
@@ -240,11 +243,13 @@ fun AppearanceStudioScreen(
 
         Spacer(Modifier.height(8.dp))
 
-        // Visual Template Swatch Cards (Dark & Light)
+        // Visual Template Swatch Cards (Dark & Light) with smooth optical side fades
+        val presetScroll = rememberScrollState()
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
+                .opticalHorizontalScrollEdges(presetScroll)
+                .horizontalScroll(presetScroll)
                 .padding(horizontal = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -333,14 +338,21 @@ fun AppearanceStudioScreen(
             label = "studio_tab_switch",
             modifier = Modifier.weight(1f)
         ) { activeTab ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp)
-                    .padding(bottom = 26.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+            val tabScroll = rememberScrollState()
+            OpticalScrollViewport(
+                modifier = Modifier.fillMaxSize(),
+                topStrength = tabScroll.topEdgeStrength(),
+                bottomStrength = tabScroll.bottomEdgeStrength(),
+                bottomFadeDp = 32.dp
             ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(tabScroll)
+                        .padding(horizontal = 20.dp)
+                        .padding(top = 4.dp, bottom = 26.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                 when (activeTab) {
                     0 -> {
                         // One-Tap Optical Strength Boost
@@ -812,6 +824,7 @@ fun AppearanceStudioScreen(
                         )
                     }
                 }
+                }
             }
         }
     }
@@ -1051,10 +1064,12 @@ private fun ColorSwatchRow(
             fontWeight = FontWeight.ExtraBold,
             modifier = Modifier.width(50.dp)
         )
+        val swatchScroll = rememberScrollState()
         Row(
             modifier = Modifier
                 .weight(1f)
-                .horizontalScroll(rememberScrollState()),
+                .opticalHorizontalScrollEdges(swatchScroll, edgeFadeDp = 18.dp)
+                .horizontalScroll(swatchScroll),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             swatches.forEach { c ->
