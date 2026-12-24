@@ -55,10 +55,16 @@ class FocusTimerService : Service() {
             mode = snap.mode,
             displayMs = computeDisplayMs(snap.mode, snap.isRunning, snap.targetDurationMs, snap.accumulatedMs, snap.startedAtMs)
         )
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        } else {
-            startForeground(NOTIF_ID, notif)
+        val fgStarted = runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            } else {
+                startForeground(NOTIF_ID, notif)
+            }
+        }.isSuccess
+        if (!fgStarted) {
+            stopSelf()
+            return START_NOT_STICKY
         }
 
         tickJob?.cancel()
@@ -79,7 +85,9 @@ class FocusTimerService : Service() {
                     startedAtMs = current.startedAtMs,
                     nowMs = System.currentTimeMillis()
                 )
-                nm?.notify(NOTIF_ID, buildOngoingNotification(current.phase, current.mode, readout.displayMs))
+                runCatching {
+                    nm?.notify(NOTIF_ID, buildOngoingNotification(current.phase, current.mode, readout.displayMs))
+                }
 
                 if (readout.isCompleted && current.mode != HorizonCore.MODE_STOPWATCH) {
                     val settings = repo.prefs.loadSettings()
@@ -199,21 +207,23 @@ class FocusTimerService : Service() {
             this, 10, openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val nm = getSystemService(NotificationManager::class.java)
-        nm?.notify(
-            ALERT_NOTIF_ID,
-            NotificationCompat.Builder(this, HorizonApp.CHANNEL_ALERTS)
-                .setSmallIcon(R.drawable.ic_notif_horizon)
-                .setContentTitle(title)
-                .setContentText(body)
-                .setAutoCancel(true)
-                .setContentIntent(pi)
-                .build()
-        )
+        runCatching {
+            val nm = getSystemService(NotificationManager::class.java)
+            nm?.notify(
+                ALERT_NOTIF_ID,
+                NotificationCompat.Builder(this, HorizonApp.CHANNEL_ALERTS)
+                    .setSmallIcon(R.drawable.ic_notif_horizon)
+                    .setContentTitle(title)
+                    .setContentText(body)
+                    .setAutoCancel(true)
+                    .setContentIntent(pi)
+                    .build()
+            )
+        }
     }
 
     private fun stopForegroundCompat() {
-        stopForeground(STOP_FOREGROUND_REMOVE)
+        runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
     }
 
     override fun onDestroy() {

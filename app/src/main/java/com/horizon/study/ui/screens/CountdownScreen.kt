@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.sp
 import com.horizon.study.core.HorizonCore
 import com.horizon.study.data.CountdownItem
 import com.horizon.study.data.HorizonRepository
+import com.horizon.study.ui.components.EmptyStateOrb
 import com.horizon.study.ui.components.Glass3DIconBadge
 import com.horizon.study.ui.components.GlassCard
 import com.horizon.study.ui.components.GlassIconButton
@@ -68,8 +69,12 @@ import com.horizon.study.ui.components.GlassPillButton
 import com.horizon.study.ui.components.GlassProgressBar
 import com.horizon.study.ui.components.HorizonDatePickerDialog
 import com.horizon.study.ui.components.HorizonTimePickerDialog
+import com.horizon.study.ui.components.RollingDigitText
+import com.horizon.study.ui.components.staggeredEntrance
 import com.horizon.study.ui.theme.HorizonAccents
 import com.horizon.study.ui.theme.LocalGlassPalette
+import com.horizon.study.ui.theme.bestOnColor
+import com.horizon.study.ui.theme.ensureReadable
 import com.horizon.study.widget.CountdownWidgetProvider
 import kotlinx.coroutines.delay
 import java.time.Instant
@@ -114,7 +119,7 @@ fun CountdownScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // Minimal Header
+        // Minimal symmetrical header
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -133,7 +138,7 @@ fun CountdownScreen(
                     text = "TOPR",
                     color = palette.textPrimary,
                     fontSize = 26.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.ExtraBold,
                     letterSpacing = (-0.5).sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -142,7 +147,7 @@ fun CountdownScreen(
                     text = LocalDate.now().format(DateTimeFormatter.ofPattern("EEE, d MMM")),
                     color = palette.textTertiary,
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1
                 )
             }
@@ -150,6 +155,7 @@ fun CountdownScreen(
                 GlassIconButton(
                     icon = Icons.Rounded.Widgets,
                     contentDescription = "Choose widget countdown",
+                    size = 38.dp,
                     onClick = { showWidgetPicker = true }
                 )
                 Spacer(Modifier.width(10.dp))
@@ -157,6 +163,7 @@ fun CountdownScreen(
             GlassIconButton(
                 icon = Icons.Rounded.Add,
                 contentDescription = "Add countdown",
+                size = 38.dp,
                 accentFill = true,
                 onClick = {
                     editingItem = null
@@ -165,38 +172,37 @@ fun CountdownScreen(
             )
         }
 
+        val gap = (12f * palette.densityScale).dp
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 6.dp, bottom = bottomPadding),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(gap)
         ) {
             if (heroItem == null) {
                 item {
                     GlassCard(
-                        cornerRadius = 24.dp,
+                        cornerRadius = 28.dp,
                         padding = PaddingValues(28.dp),
-                        modifier = Modifier.fillMaxWidth()
+                        sheenSweep = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .staggeredEntrance(0, "cd_empty")
                     ) {
                         Column(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Glass3DIconBadge(
-                                icon = Icons.Rounded.Schedule,
-                                size = 54.dp,
-                                cornerRadius = 17.dp,
-                                emphasized = true
-                            )
-                            Spacer(Modifier.height(14.dp))
+                            EmptyStateOrb(icon = Icons.Rounded.Schedule, size = 54.dp)
+                            Spacer(Modifier.height(10.dp))
                             Text(
-                                text = "Set your next milestone",
+                                text = "Add your target date",
                                 color = palette.textPrimary,
                                 fontSize = 18.sp,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.ExtraBold
                             )
-                            Spacer(Modifier.height(18.dp))
+                            Spacer(Modifier.height(16.dp))
                             GlassPillButton(
-                                label = "Add Countdown",
+                                label = "New Countdown",
                                 icon = Icons.Rounded.Add,
                                 primary = true,
                                 onClick = {
@@ -212,6 +218,7 @@ fun CountdownScreen(
                     HeroCountdownCard(
                         item = heroItem,
                         nowMs = nowMs,
+                        modifier = Modifier.staggeredEntrance(0, heroItem.id),
                         onEdit = {
                             editingItem = heroItem
                             showEditorSheet = true
@@ -225,19 +232,21 @@ fun CountdownScreen(
                 if (secondaryItems.isNotEmpty()) {
                     item {
                         Text(
-                            text = "ALL TIMERS",
+                            text = "TIMERS",
                             color = palette.textTertiary,
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 1.sp,
-                            modifier = Modifier.padding(start = 6.dp, top = 6.dp)
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 1.1.sp,
+                            modifier = Modifier.padding(start = 6.dp, top = 4.dp)
                         )
                     }
 
-                    items(secondaryItems, key = { it.id }) { item ->
+                    items(secondaryItems.size, key = { secondaryItems[it].id }) { idx ->
+                        val item = secondaryItems[idx]
                         SecondaryCountdownRow(
                             item = item,
                             nowMs = nowMs,
+                            modifier = Modifier.staggeredEntrance(idx + 1, item.id),
                             onEdit = {
                                 editingItem = item
                                 showEditorSheet = true
@@ -360,11 +369,13 @@ fun CountdownScreen(
 private fun HeroCountdownCard(
     item: CountdownItem,
     nowMs: Long,
+    modifier: Modifier = Modifier,
     onEdit: () -> Unit,
     onPinWidget: () -> Unit
 ) {
     val palette = LocalGlassPalette.current
     val accent = HorizonAccents.forIndex(item.accentIndex)
+    val readableAccent = ensureReadable(accent, palette.bgMid, 3.8f)
     val b = HorizonCore.computeCountdown(item.startEpochMs, item.targetEpochMs, nowMs)
     val zone = ZoneId.systemDefault()
     val startText = remember(item.startEpochMs) {
@@ -379,8 +390,9 @@ private fun HeroCountdownCard(
     GlassCard(
         cornerRadius = 30.dp,
         strong = true,
+        sheenSweep = true,
         padding = PaddingValues(22.dp),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         onClick = onEdit
     ) {
         // Top row: label + widget badge
@@ -399,7 +411,7 @@ private fun HeroCountdownCard(
                 text = item.title,
                 color = palette.textPrimary,
                 fontSize = 17.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.ExtraBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
@@ -409,7 +421,7 @@ private fun HeroCountdownCard(
                 modifier = Modifier
                     .clip(RoundedCornerShape(999.dp))
                     .background(palette.accentSoft)
-                    .border(1.dp, palette.accent.copy(alpha = 0.28f), RoundedCornerShape(999.dp))
+                    .border(1.dp, palette.accent.copy(alpha = 0.30f), RoundedCornerShape(999.dp))
                     .clickable(onClick = onPinWidget)
                     .padding(horizontal = 10.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -417,69 +429,67 @@ private fun HeroCountdownCard(
                 Icon(
                     imageVector = Icons.Rounded.PushPin,
                     contentDescription = null,
-                    tint = palette.accent,
+                    tint = palette.accentText,
                     modifier = Modifier.size(12.dp)
                 )
                 Spacer(Modifier.width(4.dp))
                 Text(
                     text = "Widget",
-                    color = palette.accent,
+                    color = palette.accentText,
                     fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.ExtraBold,
                     maxLines = 1
                 )
             }
         }
 
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(20.dp))
 
-        // Giant Days readout + smaller HH:MM:SS underneath
+        // Giant Rolling Days readout + symmetrical HH:MM:SS bar underneath
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(
+            RollingDigitText(
                 text = b.days.toString(),
                 color = palette.textPrimary,
                 fontSize = 76.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = (-2.5).sp,
-                lineHeight = 78.sp,
-                style = TextStyle(fontFeatureSettings = "tnum"),
-                maxLines = 1
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = (-2.2).sp,
+                lineHeight = 78.sp
             )
             Text(
                 text = when {
-                    b.isExpired -> "DATE REACHED"
-                    b.days == 1L -> "DAY REMAINING"
-                    else -> "DAYS REMAINING"
+                    b.isExpired -> "REACHED"
+                    b.days == 1L -> "DAY LEFT"
+                    else -> "DAYS LEFT"
                 },
-                color = palette.accentBright.takeIf { palette.isDark } ?: palette.accent,
+                color = palette.accentText,
                 fontSize = 11.5.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.4.sp
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 1.5.sp
             )
 
             Spacer(Modifier.height(16.dp))
 
             Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(18.dp))
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
                     .background(palette.surfaceGlassSubtle)
-                    .border(1.dp, palette.borderSubtle, RoundedCornerShape(18.dp))
-                    .padding(horizontal = 18.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(18.dp),
+                    .border(1.dp, palette.borderSubtle, RoundedCornerShape(20.dp))
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TimeUnitBlock(value = b.hours, label = "HRS")
-                Text(":", color = palette.textTertiary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                TimeUnitBlock(value = b.minutes, label = "MIN")
-                Text(":", color = palette.textTertiary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                TimeUnitBlock(value = b.seconds, label = "SEC")
+                TimeUnitBlock(value = b.hours, label = "HRS", modifier = Modifier.weight(1f))
+                Text(":", color = palette.textTertiary, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                TimeUnitBlock(value = b.minutes, label = "MIN", modifier = Modifier.weight(1f))
+                Text(":", color = palette.textTertiary, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                TimeUnitBlock(value = b.seconds, label = "SEC", modifier = Modifier.weight(1f))
             }
         }
 
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(22.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -490,22 +500,22 @@ private fun HeroCountdownCard(
                 text = item.category.ifBlank { "Milestone" },
                 color = palette.textSecondary,
                 fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = "${(b.progressFraction * 100).toInt()}% elapsed",
-                color = accent,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
+                text = "${(b.progressFraction * 100).toInt()}%",
+                color = readableAccent,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.ExtraBold,
                 style = TextStyle(fontFeatureSettings = "tnum")
             )
         }
         Spacer(Modifier.height(7.dp))
         GlassProgressBar(progress = b.progressFraction, height = 6.dp, tint = accent)
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(10.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
@@ -513,7 +523,8 @@ private fun HeroCountdownCard(
             Text(
                 text = startText,
                 color = palette.textTertiary,
-                fontSize = 11.5.sp,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
@@ -522,8 +533,8 @@ private fun HeroCountdownCard(
             Text(
                 text = targetText,
                 color = palette.textSecondary,
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.Medium,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -532,23 +543,21 @@ private fun HeroCountdownCard(
 }
 
 @Composable
-private fun TimeUnitBlock(value: Long, label: String) {
+private fun TimeUnitBlock(value: Long, label: String, modifier: Modifier = Modifier) {
     val palette = LocalGlassPalette.current
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        RollingDigitText(
             text = String.format("%02d", value),
             color = palette.textPrimary,
-            fontSize = 22.sp,
-            fontWeight = FontWeight.Bold,
-            style = TextStyle(fontFeatureSettings = "tnum"),
-            maxLines = 1
+            fontSize = 23.sp,
+            fontWeight = FontWeight.ExtraBold
         )
         Text(
             text = label,
             color = palette.textTertiary,
             fontSize = 9.5.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 0.8.sp
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = 0.9.sp
         )
     }
 }
@@ -557,11 +566,13 @@ private fun TimeUnitBlock(value: Long, label: String) {
 private fun SecondaryCountdownRow(
     item: CountdownItem,
     nowMs: Long,
+    modifier: Modifier = Modifier,
     onEdit: () -> Unit,
     onPin: () -> Unit
 ) {
     val palette = LocalGlassPalette.current
     val accent = HorizonAccents.forIndex(item.accentIndex)
+    val readableAccent = ensureReadable(accent, palette.bgMid, 3.8f)
     val b = HorizonCore.computeCountdown(item.startEpochMs, item.targetEpochMs, nowMs)
     val dateLabel = remember(item.targetEpochMs) {
         Instant.ofEpochMilli(item.targetEpochMs)
@@ -572,7 +583,7 @@ private fun SecondaryCountdownRow(
     GlassCard(
         cornerRadius = 24.dp,
         padding = PaddingValues(16.dp),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         onClick = onEdit
     ) {
         Row(
@@ -592,7 +603,7 @@ private fun SecondaryCountdownRow(
                     text = item.title,
                     color = palette.textPrimary,
                     fontSize = 15.5.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -600,8 +611,8 @@ private fun SecondaryCountdownRow(
                 Text(
                     text = dateLabel,
                     color = palette.textTertiary,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -612,15 +623,15 @@ private fun SecondaryCountdownRow(
                     text = "${b.days}d",
                     color = palette.textPrimary,
                     fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.ExtraBold,
                     style = TextStyle(fontFeatureSettings = "tnum"),
                     maxLines = 1
                 )
                 Text(
                     text = String.format("%02d:%02d:%02d", b.hours, b.minutes, b.seconds),
-                    color = palette.accentBright.takeIf { palette.isDark } ?: accent,
+                    color = readableAccent,
                     fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.ExtraBold,
                     style = TextStyle(fontFeatureSettings = "tnum"),
                     maxLines = 1
                 )
@@ -748,9 +759,9 @@ private fun CountdownEditorSheet(
                     ) {
                         Text(
                             text = cat,
-                            color = if (selected) Color.White else palette.textSecondary,
+                            color = if (selected) palette.onAccent else palette.textSecondary,
                             fontSize = 12.5.sp,
-                            fontWeight = FontWeight.Medium,
+                            fontWeight = FontWeight.Bold,
                             maxLines = 1
                         )
                     }

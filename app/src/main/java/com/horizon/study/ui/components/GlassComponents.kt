@@ -214,6 +214,7 @@ fun GlassCard(
     cornerRadius: Dp = 24.dp,
     strong: Boolean = false,
     padding: PaddingValues = PaddingValues(18.dp),
+    sheenSweep: Boolean = false,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -228,6 +229,8 @@ fun GlassCard(
     val glow = palette.borderGlow.coerceIn(0f, 1.5f)
     val borderW = palette.borderWidthDp.dp
     val fx = com.horizon.study.ui.theme.LocalFx.current
+    val outerGlowK = fx.outerGlow.coerceIn(0f, 1f)
+    val edgeRefrK = fx.edgeRefraction.coerceIn(0f, 1f)
 
     val clickMod = if (onClick != null) {
         Modifier.wateryPress(scaleDown = 0.97f, onClick = onClick)
@@ -242,7 +245,7 @@ fun GlassCard(
             )
         } else {
             listOf(
-                Color.White.copy(alpha = (0.48f + glow * 0.14f).coerceAtMost(0.76f)),
+                Color.White.copy(alpha = (0.52f + glow * 0.14f).coerceAtMost(0.78f)),
                 Color.Transparent,
                 Color.Black.copy(alpha = 0.03f * depth)
             )
@@ -264,10 +267,11 @@ fun GlassCard(
         modifier = modifier
             .then(clickMod)
             .drawBehind {
-                if (fx.outerGlow > 0f) for (i in 1..4) {
+                if (size.width <= 1f || size.height <= 1f) return@drawBehind
+                if (outerGlowK > 0.01f) for (i in 1..4) {
                     val d = 3.dp.toPx() * i
                     drawRoundRect(
-                        palette.accentBright.copy(alpha = fx.outerGlow * 0.14f / i),
+                        palette.accentBright.copy(alpha = (outerGlowK * 0.14f / i).coerceIn(0f, 0.25f)),
                         topLeft = Offset(-d, -d),
                         size = androidx.compose.ui.geometry.Size(size.width + 2 * d, size.height + 2 * d),
                         cornerRadius = androidx.compose.ui.geometry.CornerRadius(radiusPx + d),
@@ -279,7 +283,7 @@ fun GlassCard(
                         cornerRadiusPx = radiusPx,
                         elevationDp = depth * 12f,
                         lightAngleDeg = palette.lightAngleDeg,
-                        alphaStrength = if (palette.isDark) 0.92f else 0.45f
+                        alphaStrength = if (palette.isDark) 0.92f else 0.42f
                     )
                 }
             }
@@ -289,7 +293,9 @@ fun GlassCard(
                 else androidx.compose.ui.graphics.SolidColor(baseFill)
             )
             .background(sheenBrush)
+            .then(if (sheenSweep) Modifier.glassSheenSweep(palette.glassSheenSweep) else Modifier)
             .drawBehind {
+                if (size.width <= 1f || size.height <= 1f) return@drawBehind
                 if (palette.lensOnCardsBevel && (depth > 0.04f || glow > 0.05f)) {
                     drawSoftGlassRim(
                         cornerRadius = radiusPx,
@@ -302,11 +308,11 @@ fun GlassCard(
                 }
             }
             .drawBehind {
-                val k = fx.edgeRefraction
-                if (k > 0f) for (t in listOf(16.dp, 8.dp)) drawRoundRect(
-                    Brush.linearGradient(listOf(Color.White.copy(alpha = 0.11f * k), Color.Transparent, palette.accentBright.copy(alpha = 0.10f * k))),
+                if (size.width <= 1f || size.height <= 1f) return@drawBehind
+                if (edgeRefrK > 0.01f) for (t in listOf(16.dp, 8.dp)) drawRoundRect(
+                    Brush.linearGradient(listOf(Color.White.copy(alpha = 0.11f * edgeRefrK), Color.Transparent, palette.accentBright.copy(alpha = 0.10f * edgeRefrK))),
                     cornerRadius = androidx.compose.ui.geometry.CornerRadius(radiusPx),
-                    style = Stroke(t.toPx() * k)
+                    style = Stroke((t.toPx() * edgeRefrK).coerceAtLeast(1f))
                 )
             }
             .border(specularBorder, shape)
@@ -317,10 +323,7 @@ fun GlassCard(
 
 /**
  * Circular Liquid Glass Button (+, Search, Back, Widget, Reset, etc.).
- * Fixed in v1.7.0:
- *  - REMOVED the hard white crescent drawOval sticker!
- *  - Replaced with a full-circle seamless soft radial/directional sheen that merges cleanly into glass!
- *  - Uses exterior-only ClipOp.Difference shadow (zero inner dark disc!).
+ * Uses contrast-safe palette.onAccent on accent-filled buttons so icons never disappear.
  */
 @Composable
 fun GlassIconButton(
@@ -338,7 +341,7 @@ fun GlassIconButton(
     val depth = if (use3d) palette.iconDepth3d.coerceIn(0f, 1f) else 0f
     val edgeGlow = if (use3d) palette.iconGlowStrength.coerceIn(0f, 1.5f) else 0f
     val lightDir = lightVector(palette.lightAngleDeg)
-    val iconTint = tint ?: if (accentFill) Color.White else palette.textPrimary
+    val iconTint = tint ?: if (accentFill) palette.onAccent else palette.textPrimary
     val radPx = with(density) { (size / 2f).toPx() }
     val litStart = Offset(if (lightDir.x > 0) 0f else 120f, if (lightDir.y > 0) 0f else 120f)
     val litEnd = Offset(if (lightDir.x > 0) 120f else 0f, if (lightDir.y > 0) 120f else 0f)
@@ -348,7 +351,7 @@ fun GlassIconButton(
             colorStops = arrayOf(
                 0f to lerp(palette.accent, Color.White, (0.18f * (0.6f + edgeGlow * 0.3f)).coerceAtMost(0.32f)),
                 0.50f to palette.accent,
-                1f to lerp(palette.accent, Color.Black, 0.26f * (0.5f + depth * 0.5f))
+                1f to lerp(palette.accent, Color.Black, 0.24f * (0.5f + depth * 0.5f))
             ),
             start = litStart,
             end = litEnd
@@ -395,12 +398,12 @@ fun GlassIconButton(
             .size(size)
             .wateryPress(scaleDown = 0.88f, onClick = onClick)
             .drawBehind {
-                if (use3d && depth > 0.06f) {
+                if (use3d && depth > 0.06f && this@drawBehind.size.width > 1f) {
                     drawOuterOnlyShadow(
                         cornerRadiusPx = radPx,
                         elevationDp = 2f + depth * 6f,
                         lightAngleDeg = palette.lightAngleDeg,
-                        alphaStrength = if (palette.isDark) 0.95f else 0.45f
+                        alphaStrength = if (palette.isDark) 0.95f else 0.42f
                     )
                 }
             }
@@ -413,12 +416,12 @@ fun GlassIconButton(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = Color.Black.copy(alpha = if (accentFill || palette.isDark) 0.28f else 0.12f),
+                tint = Color.Black.copy(alpha = if (accentFill || palette.isDark) 0.24f else 0.10f),
                 modifier = Modifier
                     .size(size * 0.54f)
                     .offset(
-                        x = (-lightDir.x * (0.3f + depth * 0.65f)).dp,
-                        y = (-lightDir.y * (0.45f + depth * 0.9f)).dp
+                        x = (-lightDir.x * (0.3f + depth * 0.60f)).dp,
+                        y = (-lightDir.y * (0.45f + depth * 0.85f)).dp
                     )
             )
         }
@@ -447,7 +450,7 @@ fun GlassPillButton(
     val pillRadiusPx = with(density) { 22.dp.toPx() }
     val bgBrush = when {
         primary -> Brush.verticalGradient(
-            listOf(lerp(palette.accent, Color.White, 0.15f), palette.accent, lerp(palette.accent, Color.Black, 0.26f))
+            listOf(lerp(palette.accent, Color.White, 0.15f), palette.accent, lerp(palette.accent, Color.Black, 0.22f))
         )
         destructive -> Brush.verticalGradient(
             listOf(
@@ -463,7 +466,7 @@ fun GlassPillButton(
         )
     }
     val fg = when {
-        primary -> Color.White
+        primary -> palette.onAccent
         destructive -> palette.danger
         else -> palette.textPrimary
     }
@@ -478,12 +481,12 @@ fun GlassPillButton(
             .height(44.dp)
             .wateryPress(scaleDown = 0.93f, onClick = onClick)
             .drawBehind {
-                if (primary && use3d && depth > 0.06f) {
+                if (primary && use3d && depth > 0.06f && size.width > 1f) {
                     drawOuterOnlyShadow(
                         cornerRadiusPx = pillRadiusPx,
                         elevationDp = 2f + depth * 6f,
                         lightAngleDeg = palette.lightAngleDeg,
-                        alphaStrength = if (palette.isDark) 0.85f else 0.42f
+                        alphaStrength = if (palette.isDark) 0.85f else 0.40f
                     )
                 }
             }
@@ -536,23 +539,34 @@ fun GlassSegmentedControl(
             .padding(outerPadding)
     ) {
         val segmentWidth = maxWidth / options.size.coerceAtLeast(1)
-        val indicatorOffset by animateDpAsState(
-            targetValue = segmentWidth * safeIndex,
+        val targetStart = segmentWidth * safeIndex
+        val leadOffset by animateDpAsState(
+            targetValue = targetStart,
             animationSpec = motion.dpSpring(),
-            label = "segment_slide"
+            label = "seg_lead"
         )
+        val tailOffset by animateDpAsState(
+            targetValue = targetStart,
+            animationSpec = motion.dpTailSpring(),
+            label = "seg_tail"
+        )
+        val pillStart = minOf(leadOffset, tailOffset)
+        val pillWidth = (maxOf(leadOffset, tailOffset) - pillStart + segmentWidth).coerceAtLeast(segmentWidth)
 
         Box(
             modifier = Modifier
-                .offset(x = indicatorOffset)
-                .width(segmentWidth)
+                .offset(x = pillStart)
+                .width(pillWidth)
                 .fillMaxHeight()
                 .clip(shape)
                 .background(
                     Brush.verticalGradient(
-                        listOf(
-                            Color.White.copy(alpha = if (palette.isDark) 0.14f else 0.94f),
-                            palette.surfaceGlassStrong
+                        if (palette.isDark) listOf(
+                            Color.White.copy(alpha = 0.20f),
+                            palette.surfaceGlassStrong.copy(alpha = (palette.surfaceGlassStrong.alpha + 0.14f).coerceAtMost(0.95f))
+                        ) else listOf(
+                            Color.White.copy(alpha = 0.98f),
+                            Color.White.copy(alpha = 0.86f)
                         )
                     )
                 )
@@ -579,7 +593,7 @@ fun GlassSegmentedControl(
                         text = label,
                         color = textColor,
                         fontSize = 12.sp,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                        fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = 4.dp)
@@ -598,8 +612,15 @@ fun GlassProgressBar(
     tint: Color? = null
 ) {
     val palette = LocalGlassPalette.current
+    val motion = LocalMotionConfig.current
     val fill = tint ?: palette.accent
     val clamped = progress.coerceIn(0f, 1f)
+    val animatedFill by animateFloatAsState(
+        targetValue = clamped,
+        animationSpec = motion.floatSpring(),
+        label = "progress_bar_fill"
+    )
+    val safeFill = animatedFill.coerceIn(0f, 1f)
 
     Box(
         modifier = modifier
@@ -608,15 +629,15 @@ fun GlassProgressBar(
             .clip(RoundedCornerShape(999.dp))
             .background(if (palette.isDark) Color.White.copy(alpha = 0.14f) else Color(0xFF053325).copy(alpha = 0.11f))
     ) {
-        if (clamped > 0f) {
+        if (safeFill > 0.005f) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth(clamped)
+                    .fillMaxWidth(safeFill)
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(999.dp))
                     .background(
                         Brush.horizontalGradient(
-                            listOf(fill, if (palette.isDark) lerp(fill, Color.White, 0.36f) else fill.copy(alpha = 0.78f))
+                            listOf(fill, if (palette.isDark) lerp(fill, Color.White, 0.36f) else lerp(fill, Color.White, 0.18f))
                         )
                     )
             )
@@ -630,11 +651,7 @@ data class NavTabItem(
 )
 
 /**
- * Floating Optical Liquid Glass Bottom Section Bar.
- * Fixed in v1.7.0:
- *  - Single seamless optical glass rim (removed double-stacked bevel seam!)
- *  - Strictly exterior-only shadow (zero inner dark rectangle inside transparent bar!)
- *  - Smooth blended bottom scrim fade (no hard dark cut-off line behind gesture bar!)
+ * Floating Optical Liquid Glass Bottom Section Bar with Elastic Mercury Pill Stretch.
  */
 @Composable
 fun GlassBottomBar(
@@ -665,7 +682,7 @@ fun GlassBottomBar(
     }).coerceIn(0.6f, 2.2f).dp
 
     Box(modifier = modifier.fillMaxWidth()) {
-        // Ultra-soft seamless fade behind the floating bar (no hard cut-off band!)
+        // Ultra-soft seamless fade behind the floating bar (no hard cut-off band)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -686,16 +703,17 @@ fun GlassBottomBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 10.dp)
+                .padding(horizontal = 20.dp, vertical = 10.dp)
                 .onGloballyPositioned { coords ->
                     barPosInRoot = coords.positionInRoot()
                 }
                 .drawBehind {
+                    if (size.width <= 1f || size.height <= 1f) return@drawBehind
                     drawOuterOnlyShadow(
                         cornerRadiusPx = pillRadiusPx,
                         elevationDp = palette.barShadowElevationDp * 0.72f,
                         lightAngleDeg = palette.lightAngleDeg,
-                        alphaStrength = if (palette.isDark) 1.05f else 0.55f
+                        alphaStrength = if (palette.isDark) 1.05f else 0.48f
                     )
                 }
                 .height(66.dp)
@@ -712,7 +730,7 @@ fun GlassBottomBar(
                     shape = pillShape
                 )
         ) {
-            // 1. REAL Optical Lens Refracted Backdrop Layer (single unified rim — zero double stack!)
+            // 1. REAL Optical Lens Refracted Backdrop Layer (single unified rim)
             OpticalBackdropSurface(
                 backdropLayer = backdropLayer,
                 offsetInBackdrop = barPosInRoot - backdropOriginInRoot,
@@ -742,31 +760,41 @@ fun GlassBottomBar(
                 )
             }
 
-            // 2. Interactive Navigation Slots + Silky Floating Active Capsule
+            // 2. Interactive Navigation Slots + Elastic Liquid Mercury Active Capsule
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(5.dp)
             ) {
+                val safeIndex = selectedIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0))
                 val slotWidth = maxWidth / items.size.coerceAtLeast(1)
-                val indicatorOffset by animateDpAsState(
-                    targetValue = slotWidth * selectedIndex,
+                val targetX = slotWidth * safeIndex
+
+                val leadX by animateDpAsState(
+                    targetValue = targetX,
                     animationSpec = motion.dpSpring(),
-                    label = "nav_slide"
+                    label = "nav_lead"
                 )
+                val tailX by animateDpAsState(
+                    targetValue = targetX,
+                    animationSpec = motion.dpTailSpring(),
+                    label = "nav_tail"
+                )
+                val capsuleStart = minOf(leadX, tailX)
+                val capsuleWidth = (maxOf(leadX, tailX) - capsuleStart + slotWidth).coerceAtLeast(slotWidth)
 
                 Box(
                     modifier = Modifier
-                        .offset(x = indicatorOffset)
-                        .width(slotWidth)
+                        .offset(x = capsuleStart)
+                        .width(capsuleWidth)
                         .fillMaxHeight()
                         .clip(innerShape)
                         .background(
                             Brush.verticalGradient(
                                 colors = listOf(
-                                    lerp(palette.accent, Color.White, 0.14f),
+                                    lerp(palette.accent, Color.White, 0.16f),
                                     palette.accent,
-                                    lerp(palette.accent, Color.Black, 0.22f)
+                                    lerp(palette.accent, Color.Black, 0.20f)
                                 )
                             )
                         )
@@ -774,7 +802,7 @@ fun GlassBottomBar(
                             width = 0.9.dp,
                             brush = Brush.verticalGradient(
                                 colors = listOf(
-                                    Color.White.copy(alpha = 0.48f),
+                                    Color.White.copy(alpha = 0.50f),
                                     palette.accent.copy(alpha = 0.28f)
                                 )
                             ),
@@ -784,9 +812,9 @@ fun GlassBottomBar(
 
                 Row(modifier = Modifier.fillMaxSize()) {
                     items.forEachIndexed { idx, item ->
-                        val selected = idx == selectedIndex
+                        val selected = idx == safeIndex
                         val tint by animateColorAsState(
-                            targetValue = if (selected) Color.White else palette.textPrimary.copy(alpha = if (palette.isDark) 0.80f else 0.72f),
+                            targetValue = if (selected) palette.onAccent else palette.textPrimary.copy(alpha = if (palette.isDark) 0.84f else 0.78f),
                             animationSpec = HorizonMotion.crisp(150),
                             label = "nav_tint"
                         )
@@ -810,7 +838,7 @@ fun GlassBottomBar(
                                 text = item.label,
                                 color = tint,
                                 fontSize = 10.5.sp,
-                                fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Bold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -834,13 +862,14 @@ fun GlassCheckButton(
     val palette = LocalGlassPalette.current
     val motion = LocalMotionConfig.current
     val activeColor = accentColor ?: palette.accent
+    val checkInk = com.horizon.study.ui.theme.bestOnColor(activeColor)
     val bg by animateColorAsState(
         targetValue = if (checked) activeColor else Color.Transparent,
         animationSpec = HorizonMotion.crisp(150),
         label = "check_bg"
     )
     val border by animateColorAsState(
-        targetValue = if (checked) Color.White.copy(alpha = 0.42f) else palette.textTertiary.copy(alpha = 0.62f),
+        targetValue = if (checked) Color.White.copy(alpha = 0.44f) else palette.textTertiary.copy(alpha = 0.68f),
         animationSpec = HorizonMotion.crisp(150),
         label = "check_border"
     )
@@ -857,19 +886,21 @@ fun GlassCheckButton(
                 scaleX = checkScale
                 scaleY = checkScale
             }
-            .wateryPress(scaleDown = 0.80f, onClick = onToggle)
-            .clip(CircleShape)
-            .background(bg)
-            .border(1.8.dp, border, CircleShape),
+            .wateryPress(scaleDown = 0.78f, onClick = onToggle),
         contentAlignment = Alignment.Center
     ) {
-        if (checked) {
-            Icon(
-                imageVector = checkIcon,
-                contentDescription = "Completed",
-                tint = Color.White,
-                modifier = Modifier.size(size * 0.62f)
-            )
-        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(CircleShape)
+                .background(bg)
+                .border(1.8.dp, border, CircleShape)
+        )
+        AnimatedCheckBurst(
+            checked = checked,
+            checkColor = checkInk,
+            burstColor = activeColor,
+            modifier = Modifier.fillMaxSize()
+        )
     }
 }

@@ -2,6 +2,7 @@ package com.horizon.study.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -11,13 +12,16 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.horizon.study.R
 import com.horizon.study.data.AppSettings
 import com.horizon.study.data.BarSeparationStyle
 import com.horizon.study.data.BlurIntensity
@@ -25,54 +29,141 @@ import com.horizon.study.data.CardTintMode
 import com.horizon.study.data.GlassPreset
 import com.horizon.study.data.LiveBgStyle
 import com.horizon.study.data.MotionStyle
+import com.horizon.study.data.TabTransitionStyle
 import com.horizon.study.data.ThemeMode
 
 /**
- * Logo-sampled graphite-emerald & brushed-silver palette + curated customization swatches.
+ * Apple iOS-inspired soft rounded bold typeface (Nunito, SIL OFL 1.1).
+ * Bundled as static TTF weights for consistent crisp rendering across API 26–35.
+ */
+val ToprFontFamily = FontFamily(
+    Font(R.font.nunito_medium, FontWeight.Normal),
+    Font(R.font.nunito_medium, FontWeight.Medium),
+    Font(R.font.nunito_semibold, FontWeight.SemiBold),
+    Font(R.font.nunito_bold, FontWeight.Bold),
+    Font(R.font.nunito_extrabold, FontWeight.ExtraBold),
+    Font(R.font.nunito_extrabold, FontWeight.Black)
+)
+
+/**
+ * Logo-sampled graphite-emerald default + curated Apple iOS system hues.
  */
 object HorizonAccents {
     val palette: List<Color> = listOf(
-        Color(0xFF2F7D63), // TOPR Logo Graphite-Emerald (default)
-        Color(0xFF1EA372), // Vivid Emerald
-        Color(0xFF2DD4BF), // Luminous Mint
-        Color(0xFF7FA396), // Brushed Sage Silver
-        Color(0xFF2A85FF), // Glacier Blue
-        Color(0xFF6366F1), // Optical Indigo
-        Color(0xFFD9822B), // Warm Amber
-        Color(0xFFE05D7C)  // Optical Rose
+        Color(0xFF2F7D63), // Logo Graphite-Emerald (default)
+        Color(0xFF0A84FF), // iOS System Blue
+        Color(0xFF30D158), // iOS System Mint / Green
+        Color(0xFF5E5CE6), // iOS System Indigo
+        Color(0xFF32ADE6), // iOS System Cyan
+        Color(0xFFFF9F0A), // iOS System Amber
+        Color(0xFFFF375F), // iOS System Rose
+        Color(0xFF8E8E93)  // iOS Titanium Gray
     )
 
-    val names: List<String> = listOf("Logo", "Emerald", "Mint", "Silver", "Blue", "Indigo", "Amber", "Rose")
+    val names: List<String> = listOf("Logo", "Blue", "Mint", "Indigo", "Cyan", "Amber", "Rose", "Silver")
 
     fun forIndex(index: Int): Color = palette[index.coerceIn(0, palette.lastIndex)]
 }
 
 /**
- * One-tap complete optical presets (keeps user's timer/storage prefs untouched).
+ * WCAG 2.1 contrast helpers — guarantee readable text/icons even under extreme custom colors.
+ */
+fun contrastRatio(fg: Color, bg: Color): Float {
+    val l1 = fg.luminance()
+    val l2 = bg.luminance()
+    return (maxOf(l1, l2) + 0.05f) / (minOf(l1, l2) + 0.05f)
+}
+
+fun bestOnColor(background: Color): Color {
+    val darkInk = Color(0xFF0B0F12)
+    val lightInk = Color(0xFFFFFFFF)
+    return if (contrastRatio(lightInk, background) >= contrastRatio(darkInk, background)) lightInk else darkInk
+}
+
+fun ensureReadable(fg: Color, bg: Color, minRatio: Float = 4.5f): Color {
+    if (contrastRatio(fg, bg) >= minRatio) return fg
+    val target = bestOnColor(bg)
+    var candidate = fg
+    for (step in 1..12) {
+        candidate = lerp(fg, target, step / 12f)
+        if (contrastRatio(candidate, bg) >= minRatio) return candidate
+    }
+    return target
+}
+
+/** Miniature swatch preview colors for each template card in Appearance Studio. */
+@Immutable
+data class PresetPreviewColors(
+    val bgTop: Color,
+    val bgBottom: Color,
+    val glass: Color,
+    val accent: Color,
+    val ink: Color,
+    val tagline: String
+)
+
+fun presetPreviewColors(preset: GlassPreset): PresetPreviewColors = when (preset) {
+    GlassPreset.LOGO_GRAPHITE -> PresetPreviewColors(
+        Color(0xFF14211D), Color(0xFF070C0A), Color(0xFF1E322C), Color(0xFF2F7D63), Color(0xFFF2F7F5), "Signature Emerald"
+    )
+    GlassPreset.DEEP_OBSIDIAN -> PresetPreviewColors(
+        Color(0xFF0B0F18), Color(0xFF000000), Color(0xFF161D2C), Color(0xFF0A84FF), Color(0xFFF5F5F7), "Midnight iOS Blue"
+    )
+    GlassPreset.EMERALD_CLEAR -> PresetPreviewColors(
+        Color(0xFF042219), Color(0xFF01100B), Color(0xFF0E3E30), Color(0xFF30D158), Color(0xFFECFFF2), "Luminous Mint"
+    )
+    GlassPreset.THICK_LENS -> PresetPreviewColors(
+        Color(0xFF0B1C26), Color(0xFF061016), Color(0xFF183648), Color(0xFF64D2FF), Color(0xFFEFF9FF), "Refracted Glacier"
+    )
+    GlassPreset.NEBULA_INDIGO -> PresetPreviewColors(
+        Color(0xFF12102B), Color(0xFF070614), Color(0xFF221E4B), Color(0xFF5E5CE6), Color(0xFFF3F2FF), "Cosmic Indigo"
+    )
+    GlassPreset.SUNSET_ROSE -> PresetPreviewColors(
+        Color(0xFF230E18), Color(0xFF0E050A), Color(0xFF3B1A2A), Color(0xFFFF375F), Color(0xFFFFF1F4), "Velvet Rose"
+    )
+    GlassPreset.FROSTED_MIST -> PresetPreviewColors(
+        Color(0xFFF2F5F4), Color(0xFFE1E9E6), Color(0xFFFFFFFF), Color(0xFF236B53), Color(0xFF111815), "Soft Light Frost"
+    )
+    GlassPreset.IOS_DAYLIGHT -> PresetPreviewColors(
+        Color(0xFFF5F5F7), Color(0xFFE3EAF6), Color(0xFFFFFFFF), Color(0xFF007AFF), Color(0xFF1C1C1E), "Apple Daylight"
+    )
+    GlassPreset.PEARL_SAGE -> PresetPreviewColors(
+        Color(0xFFF6FAF8), Color(0xFFE2EEE9), Color(0xFFFFFFFF), Color(0xFF0D9488), Color(0xFF112220), "Porcelain Teal"
+    )
+    GlassPreset.WARM_SAND -> PresetPreviewColors(
+        Color(0xFFFAF7F2), Color(0xFFECE2D4), Color(0xFFFFFFFF), Color(0xFFD97706), Color(0xFF231B12), "Warm Paper"
+    )
+}
+
+/**
+ * Ten studio-crafted complete optical presets (6 Dark + 4 Light).
+ * Keeps user's timer, storage & reminder preferences untouched.
  */
 fun applyGlassPreset(preset: GlassPreset, s: AppSettings): AppSettings = when (preset) {
     GlassPreset.LOGO_GRAPHITE -> s.copy(
+        themeMode = ThemeMode.DARK,
         glassPreset = preset,
         syncBarToAllUi = true,
+        autoContrastLock = true,
         glassOpacity = 0.36f,
         strongGlassOpacity = 0.72f,
-        blurRadiusDp = 20f,
-        barOpacity = 0.44f,
+        blurRadiusDp = 22f,
+        barOpacity = 0.46f,
         lensEnabled = true,
-        lensBendStrength = 0.56f,
-        glassThickness = 0.52f,
-        chromaticDispersion = 0.28f,
+        lensBendStrength = 0.60f,
+        glassThickness = 0.56f,
+        chromaticDispersion = 0.30f,
         lensMagnification = 1.06f,
         lensOnCardsBevel = true,
         iconGlow3d = true,
-        iconDepth3d = 0.62f,
-        cardDepth3d = 0.52f,
-        barDepth3d = 0.68f,
-        borderGlow = 0.68f,
-        iconGlowStrength = 0.68f,
+        iconDepth3d = 0.64f,
+        cardDepth3d = 0.54f,
+        barDepth3d = 0.70f,
+        borderGlow = 0.72f,
+        iconGlowStrength = 0.72f,
         lightAngleDeg = 300f,
         cornerScale = 1.0f,
-        borderWidthDp = 1.15f,
+        borderWidthDp = 1.1f,
         customAccentArgb = 0L,
         customBgTopArgb = 0L,
         customBgMidArgb = 0L,
@@ -83,127 +174,338 @@ fun applyGlassPreset(preset: GlassPreset, s: AppSettings): AppSettings = when (p
         cardTintMode = CardTintMode.MATCH_THEME,
         liveBgEnabled = true,
         liveBgStyle = LiveBgStyle.AURORA,
-        liveBgIntensity = 0.62f,
+        liveBgIntensity = 0.64f,
         liveBgSpeed = 0.85f,
         showAmbientOrbs = false,
         orbIntensity = 0.35f,
         motionStyle = MotionStyle.WATERY_BOUNCE,
-        bounceStrength = 0.60f,
-        scrollLight = 0.5f,
-        lightBend = 0.5f,
-        pressMorph = 0.5f,
+        tabTransitionStyle = TabTransitionStyle.CREATIVE,
+        staggerCards = true,
+        tickBurstEnabled = true,
+        rollingDigits = true,
+        glassSheenSweep = 0.42f,
+        densityScale = 1.0f,
+        bounceStrength = 0.65f,
+        scrollLight = 0.48f,
+        lightBend = 0.52f,
+        pressMorph = 0.55f,
         animSpeed = 1.0f,
-        outerGlow = 0.0f,
-        edgeRefraction = 0.4f,
-        lightWidth = 0.5f,
+        outerGlow = 0.12f,
+        edgeRefraction = 0.46f,
+        lightWidth = 0.50f,
         barSeparationStyle = BarSeparationStyle.FROSTED_FLOAT
     )
 
-    GlassPreset.THICK_LENS -> s.copy(
+    GlassPreset.DEEP_OBSIDIAN -> s.copy(
+        themeMode = ThemeMode.DARK,
         glassPreset = preset,
         syncBarToAllUi = true,
-        glassOpacity = 0.22f,
-        strongGlassOpacity = 0.48f,
-        blurRadiusDp = 10f,
-        barOpacity = 0.30f,
+        autoContrastLock = true,
+        glassOpacity = 0.42f,
+        strongGlassOpacity = 0.78f,
+        blurRadiusDp = 24f,
+        barOpacity = 0.52f,
         lensEnabled = true,
-        lensBendStrength = 0.86f,
-        glassThickness = 0.82f,
-        chromaticDispersion = 0.58f,
-        lensMagnification = 1.11f,
+        lensBendStrength = 0.58f,
+        glassThickness = 0.62f,
+        chromaticDispersion = 0.28f,
+        lensMagnification = 1.06f,
         lensOnCardsBevel = true,
         iconGlow3d = true,
-        iconDepth3d = 0.82f,
-        cardDepth3d = 0.72f,
-        barDepth3d = 0.86f,
-        borderGlow = 0.90f,
-        iconGlowStrength = 0.85f,
-        borderWidthDp = 1.35f,
+        iconDepth3d = 0.72f,
+        cardDepth3d = 0.64f,
+        barDepth3d = 0.78f,
+        borderGlow = 0.68f,
+        iconGlowStrength = 0.74f,
+        borderWidthDp = 1.15f,
+        customAccentArgb = Color(0xFF0A84FF).toArgb().toLong(),
+        customBgTopArgb = Color(0xFF0B101B).toArgb().toLong(),
+        customBgMidArgb = Color(0xFF05070D).toArgb().toLong(),
+        customBgBottomArgb = Color(0xFF000000).toArgb().toLong(),
+        gradientAngleDeg = 160f,
+        cardTintMode = CardTintMode.SILVER,
+        liveBgEnabled = true,
+        liveBgStyle = LiveBgStyle.MESH,
+        liveBgIntensity = 0.58f,
+        glassSheenSweep = 0.50f,
+        outerGlow = 0.18f,
+        edgeRefraction = 0.52f
+    )
+
+    GlassPreset.EMERALD_CLEAR -> s.copy(
+        themeMode = ThemeMode.DARK,
+        glassPreset = preset,
+        syncBarToAllUi = true,
+        autoContrastLock = true,
+        glassOpacity = 0.30f,
+        strongGlassOpacity = 0.62f,
+        blurRadiusDp = 22f,
+        barOpacity = 0.40f,
+        lensEnabled = true,
+        lensBendStrength = 0.68f,
+        glassThickness = 0.64f,
+        chromaticDispersion = 0.38f,
+        lensMagnification = 1.08f,
+        lensOnCardsBevel = true,
+        iconGlow3d = true,
+        iconDepth3d = 0.74f,
+        cardDepth3d = 0.62f,
+        barDepth3d = 0.76f,
+        borderGlow = 0.86f,
+        iconGlowStrength = 0.84f,
+        customAccentArgb = Color(0xFF30D158).toArgb().toLong(),
+        customBgTopArgb = Color(0xFF032016).toArgb().toLong(),
+        customBgMidArgb = Color(0xFF063425).toArgb().toLong(),
+        customBgBottomArgb = Color(0xFF01120C).toArgb().toLong(),
+        gradientAngleDeg = 140f,
+        cardTintMode = CardTintMode.EMERALD,
+        liveBgEnabled = true,
+        liveBgStyle = LiveBgStyle.AURORA,
+        liveBgIntensity = 0.78f,
+        glassSheenSweep = 0.52f,
+        outerGlow = 0.22f
+    )
+
+    GlassPreset.THICK_LENS -> s.copy(
+        themeMode = ThemeMode.DARK,
+        glassPreset = preset,
+        syncBarToAllUi = true,
+        autoContrastLock = true,
+        glassOpacity = 0.24f,
+        strongGlassOpacity = 0.50f,
+        blurRadiusDp = 12f,
+        barOpacity = 0.32f,
+        lensEnabled = true,
+        lensBendStrength = 0.90f,
+        glassThickness = 0.86f,
+        chromaticDispersion = 0.62f,
+        lensMagnification = 1.12f,
+        lensOnCardsBevel = true,
+        iconGlow3d = true,
+        iconDepth3d = 0.84f,
+        cardDepth3d = 0.74f,
+        barDepth3d = 0.88f,
+        borderGlow = 0.94f,
+        iconGlowStrength = 0.88f,
+        borderWidthDp = 1.3f,
+        customAccentArgb = Color(0xFF32ADE6).toArgb().toLong(),
+        customBgTopArgb = Color(0xFF0A1D29).toArgb().toLong(),
+        customBgMidArgb = Color(0xFF07141D).toArgb().toLong(),
+        customBgBottomArgb = Color(0xFF040B11).toArgb().toLong(),
+        gradientAngleDeg = 125f,
+        cardTintMode = CardTintMode.PURE_GLASS,
         liveBgEnabled = true,
         liveBgStyle = LiveBgStyle.WAVES,
-        liveBgIntensity = 0.72f
+        liveBgIntensity = 0.74f,
+        glassSheenSweep = 0.68f,
+        edgeRefraction = 0.78f,
+        outerGlow = 0.20f
+    )
+
+    GlassPreset.NEBULA_INDIGO -> s.copy(
+        themeMode = ThemeMode.DARK,
+        glassPreset = preset,
+        syncBarToAllUi = true,
+        autoContrastLock = true,
+        glassOpacity = 0.34f,
+        strongGlassOpacity = 0.68f,
+        blurRadiusDp = 26f,
+        barOpacity = 0.44f,
+        lensEnabled = true,
+        lensBendStrength = 0.62f,
+        glassThickness = 0.60f,
+        chromaticDispersion = 0.42f,
+        lensMagnification = 1.07f,
+        lensOnCardsBevel = true,
+        iconGlow3d = true,
+        iconDepth3d = 0.74f,
+        cardDepth3d = 0.64f,
+        barDepth3d = 0.78f,
+        borderGlow = 0.80f,
+        iconGlowStrength = 0.82f,
+        customAccentArgb = Color(0xFF5E5CE6).toArgb().toLong(),
+        customBgTopArgb = Color(0xFF151233).toArgb().toLong(),
+        customBgMidArgb = Color(0xFF0C0A22).toArgb().toLong(),
+        customBgBottomArgb = Color(0xFF060512).toArgb().toLong(),
+        gradientAngleDeg = 145f,
+        cardTintMode = CardTintMode.EMERALD,
+        liveBgEnabled = true,
+        liveBgStyle = LiveBgStyle.BOKEH,
+        liveBgIntensity = 0.72f,
+        glassSheenSweep = 0.56f,
+        outerGlow = 0.24f
+    )
+
+    GlassPreset.SUNSET_ROSE -> s.copy(
+        themeMode = ThemeMode.DARK,
+        glassPreset = preset,
+        syncBarToAllUi = true,
+        autoContrastLock = true,
+        glassOpacity = 0.34f,
+        strongGlassOpacity = 0.68f,
+        blurRadiusDp = 24f,
+        barOpacity = 0.46f,
+        lensEnabled = true,
+        lensBendStrength = 0.58f,
+        glassThickness = 0.56f,
+        chromaticDispersion = 0.34f,
+        lensMagnification = 1.06f,
+        lensOnCardsBevel = true,
+        iconGlow3d = true,
+        iconDepth3d = 0.70f,
+        cardDepth3d = 0.58f,
+        barDepth3d = 0.74f,
+        borderGlow = 0.78f,
+        iconGlowStrength = 0.80f,
+        customAccentArgb = Color(0xFFFF375F).toArgb().toLong(),
+        customBgTopArgb = Color(0xFF24101B).toArgb().toLong(),
+        customBgMidArgb = Color(0xFF170912).toArgb().toLong(),
+        customBgBottomArgb = Color(0xFF0B0409).toArgb().toLong(),
+        gradientAngleDeg = 150f,
+        cardTintMode = CardTintMode.EMERALD,
+        liveBgEnabled = true,
+        liveBgStyle = LiveBgStyle.SILK,
+        liveBgIntensity = 0.72f,
+        glassSheenSweep = 0.52f,
+        outerGlow = 0.20f
     )
 
     GlassPreset.FROSTED_MIST -> s.copy(
+        themeMode = ThemeMode.LIGHT,
         glassPreset = preset,
         syncBarToAllUi = true,
-        glassOpacity = 0.62f,
-        strongGlassOpacity = 0.82f,
-        blurRadiusDp = 36f,
-        barOpacity = 0.64f,
+        autoContrastLock = true,
+        glassOpacity = 0.68f,
+        strongGlassOpacity = 0.88f,
+        blurRadiusDp = 34f,
+        barOpacity = 0.72f,
         lensEnabled = true,
-        lensBendStrength = 0.30f,
-        glassThickness = 0.45f,
+        lensBendStrength = 0.36f,
+        glassThickness = 0.48f,
+        chromaticDispersion = 0.14f,
+        lensMagnification = 1.04f,
+        lensOnCardsBevel = true,
+        iconGlow3d = true,
+        iconDepth3d = 0.50f,
+        cardDepth3d = 0.44f,
+        barDepth3d = 0.58f,
+        borderGlow = 0.65f,
+        borderWidthDp = 1.05f,
+        customAccentArgb = 0L,
+        customBgTopArgb = Color(0xFFF3F6F5).toArgb().toLong(),
+        customBgMidArgb = Color(0xFFE9F0ED).toArgb().toLong(),
+        customBgBottomArgb = Color(0xFFDEE7E3).toArgb().toLong(),
+        gradientAngleDeg = 140f,
+        cardTintMode = CardTintMode.PURE_GLASS,
+        liveBgEnabled = true,
+        liveBgStyle = LiveBgStyle.MESH,
+        liveBgIntensity = 0.62f,
+        glassSheenSweep = 0.38f,
+        outerGlow = 0.0f,
+        edgeRefraction = 0.34f
+    )
+
+    GlassPreset.IOS_DAYLIGHT -> s.copy(
+        themeMode = ThemeMode.LIGHT,
+        glassPreset = preset,
+        syncBarToAllUi = true,
+        autoContrastLock = true,
+        glassOpacity = 0.70f,
+        strongGlassOpacity = 0.90f,
+        blurRadiusDp = 30f,
+        barOpacity = 0.74f,
+        lensEnabled = true,
+        lensBendStrength = 0.40f,
+        glassThickness = 0.50f,
+        chromaticDispersion = 0.18f,
+        lensMagnification = 1.04f,
+        lensOnCardsBevel = true,
+        iconGlow3d = true,
+        iconDepth3d = 0.52f,
+        cardDepth3d = 0.46f,
+        barDepth3d = 0.60f,
+        borderGlow = 0.70f,
+        borderWidthDp = 1.0f,
+        customAccentArgb = Color(0xFF007AFF).toArgb().toLong(),
+        customBgTopArgb = Color(0xFFF5F5F7).toArgb().toLong(),
+        customBgMidArgb = Color(0xFFECF0F8).toArgb().toLong(),
+        customBgBottomArgb = Color(0xFFE1E8F5).toArgb().toLong(),
+        gradientAngleDeg = 155f,
+        cardTintMode = CardTintMode.PURE_GLASS,
+        liveBgEnabled = true,
+        liveBgStyle = LiveBgStyle.WAVES,
+        liveBgIntensity = 0.56f,
+        glassSheenSweep = 0.40f,
+        outerGlow = 0.0f,
+        edgeRefraction = 0.38f
+    )
+
+    GlassPreset.PEARL_SAGE -> s.copy(
+        themeMode = ThemeMode.LIGHT,
+        glassPreset = preset,
+        syncBarToAllUi = true,
+        autoContrastLock = true,
+        glassOpacity = 0.72f,
+        strongGlassOpacity = 0.90f,
+        blurRadiusDp = 28f,
+        barOpacity = 0.76f,
+        lensEnabled = true,
+        lensBendStrength = 0.38f,
+        glassThickness = 0.52f,
+        chromaticDispersion = 0.16f,
+        lensMagnification = 1.04f,
+        lensOnCardsBevel = true,
+        iconGlow3d = true,
+        iconDepth3d = 0.48f,
+        cardDepth3d = 0.42f,
+        barDepth3d = 0.54f,
+        borderGlow = 0.62f,
+        borderWidthDp = 1.0f,
+        customAccentArgb = Color(0xFF0D9488).toArgb().toLong(),
+        customBgTopArgb = Color(0xFFF6FAF9).toArgb().toLong(),
+        customBgMidArgb = Color(0xFFEAF3F0).toArgb().toLong(),
+        customBgBottomArgb = Color(0xFFDCEBE6).toArgb().toLong(),
+        gradientAngleDeg = 135f,
+        cardTintMode = CardTintMode.MATCH_THEME,
+        liveBgEnabled = true,
+        liveBgStyle = LiveBgStyle.BOKEH,
+        liveBgIntensity = 0.58f,
+        glassSheenSweep = 0.36f,
+        outerGlow = 0.0f
+    )
+
+    GlassPreset.WARM_SAND -> s.copy(
+        themeMode = ThemeMode.LIGHT,
+        glassPreset = preset,
+        syncBarToAllUi = true,
+        autoContrastLock = true,
+        glassOpacity = 0.72f,
+        strongGlassOpacity = 0.92f,
+        blurRadiusDp = 28f,
+        barOpacity = 0.76f,
+        lensEnabled = true,
+        lensBendStrength = 0.34f,
+        glassThickness = 0.46f,
         chromaticDispersion = 0.12f,
         lensMagnification = 1.03f,
         lensOnCardsBevel = true,
         iconGlow3d = true,
-        iconDepth3d = 0.48f,
-        cardDepth3d = 0.45f,
-        barDepth3d = 0.55f,
+        iconDepth3d = 0.46f,
+        cardDepth3d = 0.40f,
+        barDepth3d = 0.54f,
         borderGlow = 0.58f,
-        borderWidthDp = 1.05f,
-        liveBgEnabled = true,
-        liveBgStyle = LiveBgStyle.MESH,
-        liveBgIntensity = 0.68f
-    )
-
-    GlassPreset.EMERALD_CLEAR -> s.copy(
-        glassPreset = preset,
-        syncBarToAllUi = true,
-        glassOpacity = 0.32f,
-        strongGlassOpacity = 0.64f,
-        blurRadiusDp = 22f,
-        barOpacity = 0.42f,
-        lensEnabled = true,
-        lensBendStrength = 0.64f,
-        glassThickness = 0.62f,
-        chromaticDispersion = 0.34f,
-        lensMagnification = 1.08f,
-        lensOnCardsBevel = true,
-        iconGlow3d = true,
-        iconDepth3d = 0.72f,
-        cardDepth3d = 0.62f,
-        barDepth3d = 0.76f,
-        borderGlow = 0.82f,
-        iconGlowStrength = 0.82f,
-        customAccentArgb = Color(0xFF1EA372).toArgb().toLong(),
-        customBgTopArgb = Color(0xFF032017).toArgb().toLong(),
-        customBgMidArgb = Color(0xFF063728).toArgb().toLong(),
-        customBgBottomArgb = Color(0xFF01130D).toArgb().toLong(),
-        cardTintMode = CardTintMode.EMERALD,
+        borderWidthDp = 1.0f,
+        customAccentArgb = Color(0xFFD97706).toArgb().toLong(),
+        customBgTopArgb = Color(0xFFFAF7F2).toArgb().toLong(),
+        customBgMidArgb = Color(0xFFF3ECE2).toArgb().toLong(),
+        customBgBottomArgb = Color(0xFFEAE0D1).toArgb().toLong(),
+        gradientAngleDeg = 145f,
+        cardTintMode = CardTintMode.PURE_GLASS,
         liveBgEnabled = true,
         liveBgStyle = LiveBgStyle.AURORA,
-        liveBgIntensity = 0.78f
-    )
-
-    GlassPreset.DEEP_OBSIDIAN -> s.copy(
-        glassPreset = preset,
-        syncBarToAllUi = true,
-        glassOpacity = 0.48f,
-        strongGlassOpacity = 0.84f,
-        blurRadiusDp = 16f,
-        barOpacity = 0.56f,
-        lensEnabled = true,
-        lensBendStrength = 0.48f,
-        glassThickness = 0.64f,
-        chromaticDispersion = 0.22f,
-        lensMagnification = 1.05f,
-        lensOnCardsBevel = true,
-        iconGlow3d = true,
-        iconDepth3d = 0.75f,
-        cardDepth3d = 0.68f,
-        barDepth3d = 0.78f,
-        borderGlow = 0.55f,
-        borderWidthDp = 1.2f,
-        customAccentArgb = Color(0xFF2F7D63).toArgb().toLong(),
-        customBgTopArgb = Color(0xFF0B110F).toArgb().toLong(),
-        customBgMidArgb = Color(0xFF060A09).toArgb().toLong(),
-        customBgBottomArgb = Color(0xFF020403).toArgb().toLong(),
-        cardTintMode = CardTintMode.SILVER,
-        liveBgEnabled = true,
-        liveBgStyle = LiveBgStyle.BOKEH,
-        liveBgIntensity = 0.58f
+        liveBgIntensity = 0.54f,
+        glassSheenSweep = 0.34f,
+        outerGlow = 0.0f
     )
 }
 
@@ -213,6 +515,8 @@ data class HorizonGlassPalette(
     val accent: Color,
     val accentSoft: Color,
     val accentBright: Color,
+    val accentText: Color,
+    val onAccent: Color,
     val bgTop: Color,
     val bgMid: Color,
     val bgBottom: Color,
@@ -255,6 +559,8 @@ data class HorizonGlassPalette(
     val borderGlow: Float,
     val cornerScale: Float,
     val glassSheenAlpha: Float,
+    val glassSheenSweep: Float,
+    val densityScale: Float,
     val iconGlow3d: Boolean,
     val iconDepth3d: Float,
     val cardDepth3d: Float,
@@ -284,8 +590,8 @@ private fun resolveCustomColor(raw: Long, fallback: Color): Color {
 }
 
 private fun computeBrightAccent(base: Color, isDark: Boolean): Color {
-    return if (isDark) lerp(base, Color(0xFFD6F5E8), 0.45f)
-    else lerp(base, Color(0xFF0A4D38), 0.15f)
+    return if (isDark) lerp(base, Color(0xFFE6FFF4), 0.44f)
+    else lerp(base, Color(0xFF0A2E22), 0.22f)
 }
 
 private fun applyGradientIntensity(top: Color, mid: Color, bottom: Color, intensity: Float): Triple<Color, Color, Color> {
@@ -305,32 +611,37 @@ fun buildGlassPalette(
 ): HorizonGlassPalette {
     val defaultAccent = if (isDark) Color(0xFF2F7D63) else Color(0xFF236B53)
     val accent = resolveCustomColor(settings.customAccentArgb, defaultAccent)
-    val accentBright = computeBrightAccent(accent, isDark)
+    val onAccent = bestOnColor(accent)
 
-    // Default = TOPR logo-sampled neutral graphite-emerald + brushed-silver rim
-    val defaultTop = if (isDark) Color(0xFF14211D) else Color(0xFFF2F4F3)
-    val defaultMid = if (isDark) Color(0xFF0E1815) else Color(0xFFE9EDEB)
-    val defaultBottom = if (isDark) Color(0xFF090F0D) else Color(0xFFE2E7E5)
+    // Default = TOPR graphite-emerald dark / Apple iOS crisp light frosted palette
+    val defaultTop = if (isDark) Color(0xFF14211D) else Color(0xFFF3F6F5)
+    val defaultMid = if (isDark) Color(0xFF0E1815) else Color(0xFFE9EEEC)
+    val defaultBottom = if (isDark) Color(0xFF090F0D) else Color(0xFFE0E6E4)
 
     val rawTop = resolveCustomColor(settings.customBgTopArgb, defaultTop)
     val rawMid = resolveCustomColor(settings.customBgMidArgb, defaultMid)
     val rawBottom = resolveCustomColor(settings.customBgBottomArgb, defaultBottom)
     val (bgTop, bgMid, bgBottom) = applyGradientIntensity(rawTop, rawMid, rawBottom, settings.gradientIntensity)
 
+    // Actual perceived luminance of the user's background — prevents hidden text when customizing!
+    val bgAvgLum = bgTop.luminance() * 0.35f + bgMid.luminance() * 0.40f + bgBottom.luminance() * 0.25f
+    val effDark = if (settings.autoContrastLock) bgAvgLum < 0.38f else isDark
+    val accentBright = computeBrightAccent(accent, effDark)
+
     val barTintBase = when (settings.cardTintMode) {
-        CardTintMode.MATCH_THEME -> if (isDark) lerp(bgTop, accent, 0.14f) else Color(0xFFF7FAF8)
-        CardTintMode.PURE_GLASS -> if (isDark) Color(0xFFEAF3EF) else Color.White
-        CardTintMode.EMERALD -> if (isDark) lerp(Color(0xFF082E22), accent, 0.38f) else lerp(Color.White, accent, 0.12f)
-        CardTintMode.SILVER -> if (isDark) Color(0xFFBAC6C1) else Color(0xFFEBF0EE)
+        CardTintMode.MATCH_THEME -> if (effDark) lerp(bgTop, accent, 0.14f) else Color(0xFFFFFFFF)
+        CardTintMode.PURE_GLASS -> if (effDark) Color(0xFFEAF3EF) else Color.White
+        CardTintMode.EMERALD -> if (effDark) lerp(bgMid, accent, 0.34f) else lerp(Color.White, accent, 0.11f)
+        CardTintMode.SILVER -> if (effDark) Color(0xFFBAC6C1) else Color(0xFFEDF1F0)
     }
 
     val cardBaseRGB = if (settings.syncBarToAllUi) {
         barTintBase
     } else when (settings.cardTintMode) {
-        CardTintMode.MATCH_THEME -> if (isDark) lerp(bgTop, Color.White, 0.08f) else Color.White
+        CardTintMode.MATCH_THEME -> if (effDark) lerp(bgTop, Color.White, 0.08f) else Color.White
         CardTintMode.PURE_GLASS -> Color.White
-        CardTintMode.EMERALD -> if (isDark) lerp(Color(0xFF0A3226), accent, 0.30f) else lerp(Color.White, accent, 0.09f)
-        CardTintMode.SILVER -> if (isDark) Color(0xFFC3CFCA) else Color(0xFFEDF1EF)
+        CardTintMode.EMERALD -> if (effDark) lerp(bgMid, accent, 0.28f) else lerp(Color.White, accent, 0.09f)
+        CardTintMode.SILVER -> if (effDark) Color(0xFFC3CFCA) else Color(0xFFEDF1EF)
     }
 
     val glow = settings.borderGlow.coerceIn(0f, 1.5f)
@@ -343,37 +654,51 @@ fun buildGlassPalette(
     }
     val effectiveBarOp = (barOp + barBoost).coerceIn(0.18f, 0.98f)
 
-    // Unified Sync: when ON, every card/button/icon inherits the Section Bar's opacity, depth & edge glow!
+    // Unified Sync: when ON, every card/button/icon inherits the Section Bar's opacity, depth & edge glow
     val effCardOp = if (settings.syncBarToAllUi) barOp else settings.glassOpacity.coerceIn(0.08f, 0.96f)
-    val effStrongOp = if (settings.syncBarToAllUi) (barOp + 0.24f).coerceIn(0.28f, 0.94f) else settings.strongGlassOpacity.coerceIn(0.20f, 0.98f)
+    val effStrongOp = if (settings.syncBarToAllUi) (barOp + 0.22f).coerceIn(0.28f, 0.95f) else settings.strongGlassOpacity.coerceIn(0.20f, 0.98f)
     val effCardDepth = if (settings.syncBarToAllUi) settings.barDepth3d.coerceIn(0f, 1f) else settings.cardDepth3d.coerceIn(0f, 1f)
     val effIconDepth = if (settings.syncBarToAllUi) settings.barDepth3d.coerceIn(0f, 1f) else settings.iconDepth3d.coerceIn(0f, 1f)
     val effIconGlow = if (settings.syncBarToAllUi) glow else settings.iconGlowStrength.coerceIn(0f, 1.5f)
 
     // Keep white/silver pure glass gentle on dark backgrounds so it looks crisp, never chalky
-    val cardAlpha = if (isDark && (settings.cardTintMode == CardTintMode.PURE_GLASS || settings.cardTintMode == CardTintMode.SILVER)) {
-        (effCardOp * 0.26f).coerceIn(0.05f, 0.36f)
-    } else if (isDark) {
-        (effCardOp * 0.62f).coerceIn(0.06f, 0.84f)
+    val cardAlpha = if (effDark && (settings.cardTintMode == CardTintMode.PURE_GLASS || settings.cardTintMode == CardTintMode.SILVER)) {
+        (effCardOp * 0.24f).coerceIn(0.06f, 0.34f)
+    } else if (effDark) {
+        (effCardOp * 0.62f).coerceIn(0.08f, 0.86f)
     } else {
-        (effCardOp + 0.18f).coerceIn(0.24f, 0.95f)
+        (effCardOp + 0.18f).coerceIn(0.32f, 0.96f)
     }
 
-    val strongAlpha = if (isDark && (settings.cardTintMode == CardTintMode.PURE_GLASS || settings.cardTintMode == CardTintMode.SILVER)) {
-        (effStrongOp * 0.34f).coerceIn(0.12f, 0.50f)
-    } else if (isDark) {
-        effStrongOp.coerceIn(0.20f, 0.95f)
+    val strongAlpha = if (effDark && (settings.cardTintMode == CardTintMode.PURE_GLASS || settings.cardTintMode == CardTintMode.SILVER)) {
+        (effStrongOp * 0.32f).coerceIn(0.12f, 0.46f)
+    } else if (effDark) {
+        effStrongOp.coerceIn(0.22f, 0.95f)
     } else {
-        (effStrongOp + 0.04f).coerceIn(0.32f, 0.98f)
+        (effStrongOp + 0.04f).coerceIn(0.42f, 0.98f)
     }
 
-    val barSurfaceAlpha = if (isDark && (settings.cardTintMode == CardTintMode.PURE_GLASS || settings.cardTintMode == CardTintMode.SILVER)) {
-        (effectiveBarOp * 0.28f).coerceIn(0.08f, 0.48f)
-    } else if (isDark) {
-        (effectiveBarOp * 0.82f).coerceIn(0.14f, 0.92f)
+    val barSurfaceAlpha = if (effDark && (settings.cardTintMode == CardTintMode.PURE_GLASS || settings.cardTintMode == CardTintMode.SILVER)) {
+        (effectiveBarOp * 0.28f).coerceIn(0.09f, 0.46f)
+    } else if (effDark) {
+        (effectiveBarOp * 0.82f).coerceIn(0.16f, 0.92f)
     } else {
-        (effectiveBarOp + 0.06f).coerceIn(0.26f, 0.96f)
+        (effectiveBarOp + 0.06f).coerceIn(0.36f, 0.96f)
     }
+
+    val surfaceGlassColor = cardBaseRGB.copy(alpha = cardAlpha)
+    val surfaceEffectiveBg = surfaceGlassColor.compositeOver(bgMid)
+    val cardIsDark = if (settings.autoContrastLock) surfaceEffectiveBg.luminance() < 0.38f else effDark
+
+    // High-contrast Apple iOS inks guaranteed legible against effective glass surface
+    val rawPrimary = if (cardIsDark) Color(0xFFF5F7F8) else Color(0xFF16181A)
+    val rawSecondary = if (cardIsDark) Color(0xFFC5D0CE) else Color(0xFF3A4441)
+    val rawTertiary = if (cardIsDark) Color(0xFF93A5A0) else Color(0xFF5A6863)
+
+    val textPrimary = if (settings.autoContrastLock) ensureReadable(rawPrimary, surfaceEffectiveBg, 7.0f) else rawPrimary
+    val textSecondary = if (settings.autoContrastLock) ensureReadable(rawSecondary, surfaceEffectiveBg, 4.6f) else rawSecondary
+    val textTertiary = if (settings.autoContrastLock) ensureReadable(rawTertiary, surfaceEffectiveBg, 3.3f) else rawTertiary
+    val accentText = if (settings.autoContrastLock) ensureReadable(accentBright, surfaceEffectiveBg, 4.5f) else accentBright
 
     val barShadow = when (settings.barSeparationStyle) {
         BarSeparationStyle.FROSTED_FLOAT -> 12f + settings.barDepth3d * 10f
@@ -381,7 +706,7 @@ fun buildGlassPalette(
         BarSeparationStyle.ULTRA_FROST -> 14f + settings.barDepth3d * 8f
     }
 
-    val rimBase = if (isDark) lerp(Color(0xFFC3CFCA), accentBright, 0.30f) else Color.White
+    val rimBase = if (effDark) lerp(Color(0xFFC9D4D0), accentBright, 0.28f) else Color.White
     val barScrimAlpha = when (settings.barSeparationStyle) {
         BarSeparationStyle.FROSTED_FLOAT -> if (settings.lensEnabled) 0.14f else 0.42f
         BarSeparationStyle.ELEVATED_PILL -> if (settings.lensEnabled) 0.10f else 0.34f
@@ -389,12 +714,15 @@ fun buildGlassPalette(
     }
 
     val orbK = settings.orbIntensity.coerceIn(0f, 1f)
+    val sheetBgBase = if (effDark) lerp(bgMid, Color(0xFF121817), 0.65f) else lerp(bgTop, Color.White, 0.65f)
 
     return HorizonGlassPalette(
-        isDark = isDark,
+        isDark = effDark,
         accent = accent,
-        accentSoft = accent.copy(alpha = (0.18f + glow * 0.06f).coerceIn(0.10f, 0.34f)),
+        accentSoft = accent.copy(alpha = (if (effDark) 0.22f else 0.14f) + glow * 0.04f),
         accentBright = accentBright,
+        accentText = accentText,
+        onAccent = onAccent,
         bgTop = bgTop,
         bgMid = bgMid,
         bgBottom = bgBottom,
@@ -405,30 +733,30 @@ fun buildGlassPalette(
         liveBgStyle = settings.liveBgStyle,
         liveBgIntensity = settings.liveBgIntensity.coerceIn(0f, 1f),
         liveBgSpeed = settings.liveBgSpeed.coerceIn(0.2f, 2.0f),
-        orbPrimary = accent.copy(alpha = (if (isDark) 0.55f else 0.38f) * orbK),
-        orbSecondary = lerp(accent, Color(0xFF0A4D38), 0.45f).copy(alpha = (if (isDark) 0.65f else 0.28f) * orbK),
-        orbTertiary = Color(0xFFC3CFCA).copy(alpha = (if (isDark) 0.26f else 0.45f) * orbK),
-        surfaceGlass = cardBaseRGB.copy(alpha = cardAlpha),
-        surfaceGlassStrong = (if (isDark && settings.cardTintMode == CardTintMode.MATCH_THEME && !settings.syncBarToAllUi) Color(0xFF1A2824) else cardBaseRGB)
+        orbPrimary = accent.copy(alpha = (if (effDark) 0.55f else 0.36f) * orbK),
+        orbSecondary = lerp(accent, if (effDark) Color(0xFF0A4D38) else Color(0xFFFFFFFF), 0.45f).copy(alpha = (if (effDark) 0.65f else 0.28f) * orbK),
+        orbTertiary = Color(0xFFC3CFCA).copy(alpha = (if (effDark) 0.26f else 0.42f) * orbK),
+        surfaceGlass = surfaceGlassColor,
+        surfaceGlassStrong = (if (effDark && settings.cardTintMode == CardTintMode.MATCH_THEME && !settings.syncBarToAllUi) lerp(bgTop, Color.White, 0.09f) else cardBaseRGB)
             .copy(alpha = strongAlpha),
-        surfaceGlassSubtle = if (isDark) Color.White.copy(alpha = 0.06f) else Color(0xFF08241B).copy(alpha = 0.055f),
-        borderHighlight = Color.White.copy(alpha = ((if (isDark) 0.28f else 0.88f) * (0.40f + glow * 0.48f)).coerceIn(0.06f, 0.92f)),
-        borderRimGlow = rimBase.copy(alpha = ((if (isDark) 0.24f else 0.28f) * (0.35f + glow * 0.60f)).coerceIn(0.04f, 0.65f)),
-        borderSubtle = if (isDark) Color.White.copy(alpha = (0.06f + glow * 0.04f).coerceIn(0.03f, 0.18f)) else Color(0xFF08241B).copy(alpha = 0.09f),
+        surfaceGlassSubtle = if (cardIsDark) Color.White.copy(alpha = 0.075f) else Color(0xFF091B15).copy(alpha = 0.055f),
+        borderHighlight = Color.White.copy(alpha = ((if (effDark) 0.30f else 0.90f) * (0.42f + glow * 0.46f)).coerceIn(0.08f, 0.94f)),
+        borderRimGlow = rimBase.copy(alpha = ((if (effDark) 0.26f else 0.30f) * (0.38f + glow * 0.58f)).coerceIn(0.05f, 0.68f)),
+        borderSubtle = if (cardIsDark) Color.White.copy(alpha = (0.08f + glow * 0.04f).coerceIn(0.04f, 0.20f)) else Color(0xFF091B15).copy(alpha = 0.10f),
         borderWidthDp = settings.borderWidthDp.coerceIn(0.5f, 3.0f),
-        textPrimary = if (isDark) Color(0xFFF2F7F5) else Color(0xFF091B15),
-        textSecondary = if (isDark) Color(0xFFBACCC4) else Color(0xFF28473D),
-        textTertiary = if (isDark) Color(0xFF819A90) else Color(0xFF537065),
-        divider = if (isDark) Color(0xFFD5E8E0).copy(alpha = 0.10f) else Color(0xFF091B15).copy(alpha = 0.09f),
-        sheetBackground = (if (isDark) Color(0xFF101B18) else Color(0xFFF4F7F5)).copy(alpha = 0.96f),
+        textPrimary = textPrimary,
+        textSecondary = textSecondary,
+        textTertiary = textTertiary,
+        divider = if (cardIsDark) Color.White.copy(alpha = 0.11f) else Color(0xFF091B15).copy(alpha = 0.10f),
+        sheetBackground = sheetBgBase.copy(alpha = 0.97f),
         barBackground = barTintBase.copy(alpha = barSurfaceAlpha),
-        barBackgroundTop = lerp(barTintBase, Color.White, if (isDark) 0.10f else 0.78f).copy(alpha = (barSurfaceAlpha + 0.06f).coerceAtMost(0.95f)),
-        barBorderTop = Color.White.copy(alpha = ((if (isDark) 0.34f else 0.94f) * (0.45f + glow * 0.42f)).coerceIn(0.12f, 0.96f)),
+        barBackgroundTop = lerp(barTintBase, Color.White, if (effDark) 0.12f else 0.80f).copy(alpha = (barSurfaceAlpha + 0.06f).coerceAtMost(0.96f)),
+        barBorderTop = Color.White.copy(alpha = ((if (effDark) 0.36f else 0.95f) * (0.46f + glow * 0.42f)).coerceIn(0.14f, 0.96f)),
         barScrimColor = bgBottom.copy(alpha = barScrimAlpha),
         barShadowElevationDp = barShadow,
         barTintBase = barTintBase,
-        success = if (isDark) Color(0xFF34D399) else Color(0xFF0E8F60),
-        danger = if (isDark) Color(0xFFFF5A52) else Color(0xFFD93025),
+        success = if (cardIsDark) Color(0xFF30D158) else Color(0xFF0D8A4E),
+        danger = if (cardIsDark) Color(0xFFFF453A) else Color(0xFFD70015),
         syncBarToAllUi = settings.syncBarToAllUi,
         blurRadiusDp = blur,
         glassPreset = settings.glassPreset,
@@ -436,7 +764,9 @@ fun buildGlassPalette(
         strongGlassOpacity = effStrongOp,
         borderGlow = glow,
         cornerScale = settings.cornerScale.coerceIn(0.55f, 1.40f),
-        glassSheenAlpha = (0.10f * (0.4f + glow * 0.5f)).coerceIn(0.03f, 0.22f),
+        glassSheenAlpha = (0.11f * (0.4f + glow * 0.5f)).coerceIn(0.03f, 0.24f),
+        glassSheenSweep = settings.glassSheenSweep.coerceIn(0f, 1f),
+        densityScale = settings.densityScale.coerceIn(0.85f, 1.15f),
         iconGlow3d = settings.iconGlow3d,
         iconDepth3d = effIconDepth,
         cardDepth3d = effCardDepth,
@@ -458,65 +788,65 @@ fun buildGlassPalette(
 
 private val HorizonTypography = Typography(
     displayLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
+        fontFamily = ToprFontFamily,
+        fontWeight = FontWeight.Bold,
         fontSize = 68.sp,
         lineHeight = 72.sp,
-        letterSpacing = (-2.2).sp
+        letterSpacing = (-2.0).sp
     ),
     displayMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
+        fontFamily = ToprFontFamily,
+        fontWeight = FontWeight.Bold,
         fontSize = 44.sp,
         lineHeight = 48.sp,
-        letterSpacing = (-1.2).sp
+        letterSpacing = (-1.1).sp
     ),
     headlineMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Bold,
-        fontSize = 26.sp,
+        fontFamily = ToprFontFamily,
+        fontWeight = FontWeight.ExtraBold,
+        fontSize = 27.sp,
         lineHeight = 32.sp,
         letterSpacing = (-0.5).sp
     ),
     titleLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Bold,
+        fontFamily = ToprFontFamily,
+        fontWeight = FontWeight.ExtraBold,
         fontSize = 20.sp,
         lineHeight = 26.sp,
         letterSpacing = (-0.3).sp
     ),
     titleMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
+        fontFamily = ToprFontFamily,
+        fontWeight = FontWeight.Bold,
         fontSize = 16.sp,
         lineHeight = 22.sp,
         letterSpacing = (-0.1).sp
     ),
     bodyLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Medium,
+        fontFamily = ToprFontFamily,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 15.sp,
         lineHeight = 22.sp
     ),
     bodyMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = ToprFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 13.5.sp,
         lineHeight = 19.sp
     ),
     labelMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
+        fontFamily = ToprFontFamily,
+        fontWeight = FontWeight.Bold,
         fontSize = 12.sp,
         lineHeight = 16.sp,
         letterSpacing = 0.2.sp
     ),
     labelSmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Bold,
+        fontFamily = ToprFontFamily,
+        fontWeight = FontWeight.ExtraBold,
         fontSize = 10.5.sp,
         lineHeight = 14.sp,
-        letterSpacing = 0.5.sp
+        letterSpacing = 0.6.sp
     )
 )
 
@@ -536,7 +866,7 @@ fun HorizonTheme(
         if (!settings.syncBarToAllUi) p else p.copy(
             surfaceGlass = p.barBackground,
             surfaceGlassStrong = p.barBackgroundTop,
-            surfaceGlassSubtle = p.barBackground,
+            surfaceGlassSubtle = if (p.isDark) Color.White.copy(alpha = 0.08f) else Color(0xFF091B15).copy(alpha = 0.055f),
             borderHighlight = p.barBorderTop
         )
     }
@@ -545,12 +875,12 @@ fun HorizonTheme(
         MotionConfig(style = settings.motionStyle, bounceStrength = settings.bounceStrength, speed = settings.animSpeed)
     }
 
-    val m3Scheme = if (isDark) {
+    val m3Scheme = if (palette.isDark) {
         darkColorScheme(
             primary = palette.accent,
             background = palette.bgTop,
             surface = palette.surfaceGlassStrong,
-            onPrimary = Color.White,
+            onPrimary = palette.onAccent,
             onBackground = palette.textPrimary,
             onSurface = palette.textPrimary,
             onSurfaceVariant = palette.textSecondary,
@@ -562,7 +892,7 @@ fun HorizonTheme(
             primary = palette.accent,
             background = palette.bgTop,
             surface = palette.surfaceGlassStrong,
-            onPrimary = Color.White,
+            onPrimary = palette.onAccent,
             onBackground = palette.textPrimary,
             onSurface = palette.textPrimary,
             onSurfaceVariant = palette.textSecondary,
@@ -578,9 +908,13 @@ fun HorizonTheme(
     ) {
         MaterialTheme(
             colorScheme = m3Scheme,
-            typography = HorizonTypography,
-            content = content
-        )
+            typography = HorizonTypography
+        ) {
+            ProvideTextStyle(
+                value = TextStyle(fontFamily = ToprFontFamily, color = palette.textPrimary),
+                content = content
+            )
+        }
     }
 }
 

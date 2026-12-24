@@ -67,12 +67,14 @@ import androidx.compose.ui.unit.sp
 import com.horizon.study.data.HorizonRepository
 import com.horizon.study.data.QuickNoteItem
 import com.horizon.study.data.TaskItem
+import com.horizon.study.ui.components.EmptyStateOrb
 import com.horizon.study.ui.components.Glass3DIconBadge
 import com.horizon.study.ui.components.GlassCard
 import com.horizon.study.ui.components.GlassCheckButton
 import com.horizon.study.ui.components.GlassIconButton
 import com.horizon.study.ui.components.GlassPillButton
 import com.horizon.study.ui.components.GlassSegmentedControl
+import com.horizon.study.ui.components.staggeredEntrance
 import com.horizon.study.ui.theme.LocalGlassPalette
 import com.horizon.study.widget.TasksWidgetProvider
 import kotlinx.coroutines.delay
@@ -117,9 +119,9 @@ fun TasksScreen(
     }
 
     val headerCountText = when (segment) {
-        0 -> "${filteredActive.size} active task${if (filteredActive.size == 1) "" else "s"}"
-        1 -> "${filteredActive.size} to-do left"
-        else -> "${quickNotes.size} note${if (quickNotes.size == 1) "" else "s"}"
+        0 -> "${filteredActive.size} left"
+        1 -> "${filteredActive.size} to-do"
+        else -> "${quickNotes.size} notes"
     }
 
     fun submitQuickItem() {
@@ -136,11 +138,11 @@ fun TasksScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // Header
+        // Uniform symmetrical header
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 12.dp),
+                .padding(horizontal = 20.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Glass3DIconBadge(
@@ -154,15 +156,15 @@ fun TasksScreen(
                 Text(
                     text = "Tasks",
                     color = palette.textPrimary,
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.6).sp
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.5).sp
                 )
                 Text(
                     text = headerCountText,
                     color = palette.textTertiary,
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.Bold
                 )
             }
             GlassIconButton(
@@ -180,7 +182,7 @@ fun TasksScreen(
                 }
             )
             if (segment == 2) {
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(10.dp))
                 GlassIconButton(
                     icon = Icons.Rounded.Add,
                     contentDescription = "New Note",
@@ -199,8 +201,8 @@ fun TasksScreen(
             }
         }
 
-        // Unified Segmented Bar: Tasks | To-Do | Notes
-        Box(modifier = Modifier.padding(horizontal = 18.dp)) {
+        // Unified Segmented Bar: Tasks | To-Do | Notes (aligned 20.dp)
+        Box(modifier = Modifier.padding(horizontal = 20.dp)) {
             GlassSegmentedControl(
                 options = listOf("Tasks", "To-Do", "Notes"),
                 selectedIndex = segment,
@@ -210,7 +212,7 @@ fun TasksScreen(
 
         Spacer(Modifier.height(12.dp))
 
-        // Fast Inline Add Bar for Tasks & To-Do
+        // Fast Inline Add Bar for Tasks & To-Do (aligned 20.dp)
         if (segment < 2) {
             GlassCard(
                 cornerRadius = 20.dp,
@@ -218,7 +220,7 @@ fun TasksScreen(
                 padding = PaddingValues(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 18.dp)
+                    .padding(horizontal = 20.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -276,33 +278,38 @@ fun TasksScreen(
             Spacer(Modifier.height(10.dp))
         }
 
+        val gap = (10f * palette.densityScale).dp
         LazyColumn(
             modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 2.dp, bottom = bottomPadding),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(gap)
         ) {
             if (segment < 2) {
                 if (filteredActive.isEmpty() && filteredDone.isEmpty()) {
                     item {
-                        GlassCard(cornerRadius = 24.dp, padding = PaddingValues(24.dp)) {
+                        GlassCard(cornerRadius = 24.dp, padding = PaddingValues(26.dp), sheenSweep = true) {
                             Column(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
+                                EmptyStateOrb(icon = Icons.Rounded.CheckCircle, size = 48.dp)
+                                Spacer(Modifier.height(8.dp))
                                 Text(
-                                    text = if (segment == 0) "No tasks yet" else "Clear to-do list",
+                                    text = if (segment == 0) "All clear" else "No to-dos",
                                     color = palette.textPrimary,
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold
+                                    fontSize = 16.5.sp,
+                                    fontWeight = FontWeight.ExtraBold
                                 )
                             }
                         }
                     }
                 }
 
-                items(filteredActive, key = { it.id }) { item ->
+                items(filteredActive.size, key = { filteredActive[it].id }) { idx ->
+                    val item = filteredActive[idx]
                     TaskRowCard(
                         item = item,
+                        modifier = Modifier.staggeredEntrance(idx, "task_${segment}_${item.id}"),
                         onToggle = { repository.toggleTask(item.id) },
                         onSwitchKind = {
                             repository.updateTask(
@@ -331,17 +338,17 @@ fun TasksScreen(
                             )
                             Spacer(Modifier.width(4.dp))
                             Text(
-                                text = "Completed (${filteredDone.size})",
+                                text = "Done (${filteredDone.size})",
                                 color = palette.textTertiary,
                                 fontSize = 12.5.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.ExtraBold,
                                 modifier = Modifier.weight(1f)
                             )
                             Text(
                                 text = "Clear",
                                 color = palette.danger,
                                 fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.ExtraBold,
                                 modifier = Modifier
                                     .clickable { repository.clearCompletedTasks(currentKind) }
                                     .padding(horizontal = 6.dp, vertical = 2.dp)
@@ -350,9 +357,11 @@ fun TasksScreen(
                     }
 
                     if (showCompleted) {
-                        items(filteredDone, key = { it.id }) { item ->
+                        items(filteredDone.size, key = { filteredDone[it].id }) { idx ->
+                            val item = filteredDone[idx]
                             TaskRowCard(
                                 item = item,
+                                modifier = Modifier.staggeredEntrance(idx, "done_${segment}_${item.id}"),
                                 onToggle = { repository.toggleTask(item.id) },
                                 onSwitchKind = {
                                     repository.updateTask(
@@ -368,21 +377,14 @@ fun TasksScreen(
                 // Daily Notes Tab
                 if (quickNotes.isEmpty()) {
                     item {
-                        GlassCard(cornerRadius = 24.dp, padding = PaddingValues(24.dp)) {
+                        GlassCard(cornerRadius = 24.dp, padding = PaddingValues(26.dp), sheenSweep = true) {
                             Column(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Glass3DIconBadge(
-                                    icon = Icons.Rounded.Description,
-                                    size = 48.dp,
-                                    cornerRadius = 15.dp,
-                                    emphasized = true
-                                )
-                                Spacer(Modifier.height(10.dp))
-                                Text("Quick Daily Notes", color = palette.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                                Spacer(Modifier.height(4.dp))
-                                Text("Auto-saved and mirrored directly to your home widget.", color = palette.textSecondary, fontSize = 12.5.sp)
+                                EmptyStateOrb(icon = Icons.Rounded.Description, size = 48.dp)
+                                Spacer(Modifier.height(8.dp))
+                                Text("Quick Notes", color = palette.textPrimary, fontSize = 16.5.sp, fontWeight = FontWeight.ExtraBold)
                                 Spacer(Modifier.height(14.dp))
                                 GlassPillButton(
                                     label = "New Note",
@@ -403,7 +405,8 @@ fun TasksScreen(
                     }
                 }
 
-                items(quickNotes, key = { it.id }) { note ->
+                items(quickNotes.size, key = { quickNotes[it].id }) { idx ->
+                    val note = quickNotes[idx]
                     val timeStr = remember(note.updatedAtMs) {
                         Instant.ofEpochMilli(note.updatedAtMs)
                             .atZone(ZoneId.systemDefault())
@@ -412,7 +415,9 @@ fun TasksScreen(
                     GlassCard(
                         cornerRadius = 20.dp,
                         padding = PaddingValues(16.dp),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .staggeredEntrance(idx, "note_${note.id}"),
                         onClick = {
                             editingNote = note
                             showNoteSheet = true
@@ -420,10 +425,10 @@ fun TasksScreen(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = note.title.ifBlank { "Untitled Note" },
+                                text = note.title.ifBlank { "Untitled" },
                                 color = palette.textPrimary,
                                 fontSize = 15.5.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.ExtraBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)
@@ -450,7 +455,7 @@ fun TasksScreen(
                             )
                         }
                         Spacer(Modifier.height(6.dp))
-                        Text(text = timeStr, color = palette.textTertiary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text(text = timeStr, color = palette.textTertiary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -472,6 +477,7 @@ fun TasksScreen(
 @Composable
 private fun TaskRowCard(
     item: TaskItem,
+    modifier: Modifier = Modifier,
     onToggle: () -> Unit,
     onSwitchKind: () -> Unit,
     onDelete: () -> Unit
@@ -482,7 +488,7 @@ private fun TaskRowCard(
     GlassCard(
         cornerRadius = 18.dp,
         padding = PaddingValues(start = 14.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
-        modifier = Modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),

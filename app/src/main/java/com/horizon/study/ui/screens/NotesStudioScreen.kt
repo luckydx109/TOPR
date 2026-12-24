@@ -544,7 +544,7 @@ fun NotesStudioScreen(
                 ) {
                     Text(
                         text = page.title.ifBlank { "Page ${idx + 1}" },
-                        color = if (selected) Color.White else palette.textSecondary,
+                        color = if (selected) palette.onAccent else palette.textSecondary,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1
@@ -803,9 +803,9 @@ fun NotesStudioScreen(
                     .padding(horizontal = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Rounded.Image, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                Icon(Icons.Rounded.Image, null, tint = palette.onAccent, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(5.dp))
-                Text("Image", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("Image", color = palette.onAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -847,7 +847,7 @@ private fun ToolbarChip(
         Icon(
             imageVector = icon,
             contentDescription = desc,
-            tint = if (active) Color.White else palette.textPrimary,
+            tint = if (active) palette.onAccent else palette.textPrimary,
             modifier = Modifier.size(18.dp)
         )
     }

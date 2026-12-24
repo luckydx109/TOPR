@@ -86,6 +86,15 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.material.icons.rounded.Tune
+import com.horizon.study.data.GlassPreset
+import com.horizon.study.ui.components.staggeredEntrance
+import com.horizon.study.ui.theme.LocalMotionConfig
+import com.horizon.study.ui.theme.applyGlassPreset
+import com.horizon.study.ui.theme.presetPreviewColors
+
 @Composable
 fun ManageScreen(
     state: HorizonUiState,
@@ -107,8 +116,17 @@ fun ManageScreen(
 
     val syllabusSummary = remember(state.subjects) { repository.computeSyllabusSummary(state.subjects) }
     val totalFocusMinutes = remember(state.focusSessions) { state.focusSessions.sumOf { it.durationMinutes } }
-    val todayKey = remember { LocalDate.now().toString() }
+    val today = remember { LocalDate.now() }
+    val todayKey = remember(today) { today.toString() }
     val todayReview = remember(state.reviews, todayKey) { state.reviews.firstOrNull { it.dateKey == todayKey } }
+    val weeklyBars = remember(state.focusSessions, today) {
+        val byDay = state.focusSessions.groupBy { it.dateKey }.mapValues { (_, list) -> list.sumOf { it.durationMinutes } }
+        (6L downTo 0L).map { ago ->
+            val d = today.minusDays(ago)
+            Triple(d.dayOfWeek.name.take(1), byDay[d.toString()] ?: 0, ago == 0L)
+        }
+    }
+    val weeklyMax = remember(weeklyBars) { (weeklyBars.maxOfOrNull { it.second } ?: 0).coerceAtLeast(30) }
     val reminderTimeLabel = remember(state.settings.dailyReminderHour, state.settings.dailyReminderMinute) {
         LocalTime.of(state.settings.dailyReminderHour, state.settings.dailyReminderMinute)
             .format(DateTimeFormatter.ofPattern("h:mm a"))
@@ -172,35 +190,109 @@ fun ManageScreen(
         }
     }
 
+    val gap = (12f * palette.densityScale).dp
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp)
-            .padding(top = 12.dp, bottom = bottomPadding),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(top = 14.dp, bottom = bottomPadding),
+        verticalArrangement = Arrangement.spacedBy(gap)
     ) {
-        Text(
-            text = "Manage",
-            color = palette.textPrimary,
-            fontSize = 28.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = (-0.6).sp,
-            modifier = Modifier.padding(horizontal = 4.dp)
-        )
-
-        // Snapshot
-        GlassCard(cornerRadius = 24.dp, strong = true, padding = PaddingValues(16.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                SnapshotStat("${totalFocusMinutes / 60}h ${totalFocusMinutes % 60}m", "Focused")
-                SnapshotStat("${syllabusSummary.percent}%", "Syllabus")
-                SnapshotStat("${streakDays}d", "Streak")
-                SnapshotStat("${longestStreak}d", "Best")
+        // Uniform symmetrical header
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Glass3DIconBadge(
+                icon = Icons.Rounded.Tune,
+                size = 38.dp,
+                cornerRadius = 12.dp,
+                emphasized = true
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Manage",
+                    color = palette.textPrimary,
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.5).sp
+                )
+                Text(
+                    text = "${state.settings.glassPreset.label} · ${state.settings.tabTransitionStyle.label}",
+                    color = palette.textTertiary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                )
             }
         }
 
-        // Theme & Advanced Appearance Studio
-        GlassCard(cornerRadius = 24.dp, padding = PaddingValues(16.dp)) {
+        // Symmetrical Snapshot + 7-Day Focus Rhythm Bar Chart
+        GlassCard(
+            cornerRadius = 26.dp,
+            strong = true,
+            sheenSweep = true,
+            padding = PaddingValues(16.dp),
+            modifier = Modifier.staggeredEntrance(0, "manage_stats")
+        ) {
+            Row(modifier = Modifier.fillMaxWidth()) {
+                SnapshotStat("${totalFocusMinutes / 60}h ${totalFocusMinutes % 60}m", "Focused", Modifier.weight(1f))
+                SnapshotStat("${syllabusSummary.percent}%", "Syllabus", Modifier.weight(1f))
+                SnapshotStat("${streakDays}d", "Streak", Modifier.weight(1f))
+                SnapshotStat("${longestStreak}d", "Best", Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(14.dp))
+            HorizontalDivider(color = palette.divider)
+            Spacer(Modifier.height(12.dp))
+            val motion = LocalMotionConfig.current
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.Bottom
+            ) {
+                weeklyBars.forEach { (dayChar, mins, isToday) ->
+                    val frac by animateFloatAsState(
+                        targetValue = (mins.toFloat() / weeklyMax.toFloat()).coerceIn(0.08f, 1f),
+                        animationSpec = motion.floatSpring(),
+                        label = "week_bar_$dayChar"
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Bottom
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(0.56f)
+                                .height((34f * frac).dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(
+                                    if (isToday) palette.accent
+                                    else if (mins > 0) palette.accent.copy(alpha = 0.55f)
+                                    else palette.surfaceGlassSubtle
+                                )
+                        )
+                        Spacer(Modifier.height(5.dp))
+                        Text(
+                            text = dayChar,
+                            color = if (isToday) palette.accentText else palette.textTertiary,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                }
+            }
+        }
+
+        // Theme, Quick Templates & Appearance Studio
+        GlassCard(
+            cornerRadius = 24.dp,
+            padding = PaddingValues(16.dp),
+            modifier = Modifier.staggeredEntrance(1, "manage_appearance")
+        ) {
             SectionHeader("APPEARANCE")
             Spacer(Modifier.height(10.dp))
             val themeModes = ThemeMode.entries
@@ -209,6 +301,59 @@ fun ManageScreen(
                 selectedIndex = themeModes.indexOf(state.settings.themeMode).coerceAtLeast(0),
                 onSelect = { idx -> repository.updateSettings { it.copy(themeMode = themeModes[idx]) } }
             )
+            Spacer(Modifier.height(10.dp))
+            // Quick 1-Tap Template Swatches (Dark + Light)
+            val quickPresets = listOf(
+                GlassPreset.LOGO_GRAPHITE,
+                GlassPreset.DEEP_OBSIDIAN,
+                GlassPreset.NEBULA_INDIGO,
+                GlassPreset.FROSTED_MIST,
+                GlassPreset.IOS_DAYLIGHT,
+                GlassPreset.WARM_SAND
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                quickPresets.forEach { preset ->
+                    val pv = presetPreviewColors(preset)
+                    val selected = state.settings.glassPreset == preset
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .wateryPress(scaleDown = 0.90f) {
+                                repository.updateSettings { applyGlassPreset(preset, it) }
+                            }
+                            .background(if (selected) palette.accentSoft else palette.surfaceGlassSubtle)
+                            .border(
+                                if (selected) 1.4.dp else 1.dp,
+                                if (selected) palette.accent else palette.borderSubtle,
+                                RoundedCornerShape(999.dp)
+                            )
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(12.dp)
+                                .clip(androidx.compose.foundation.shape.CircleShape)
+                                .background(
+                                    androidx.compose.ui.graphics.Brush.linearGradient(listOf(pv.bgTop, pv.accent))
+                                )
+                                .border(0.8.dp, Color.White.copy(alpha = 0.5f), androidx.compose.foundation.shape.CircleShape)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = preset.label,
+                            color = if (selected) palette.accentText else palette.textPrimary,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                }
+            }
             Spacer(Modifier.height(12.dp))
             HorizontalDivider(color = palette.divider)
             Spacer(Modifier.height(10.dp))
@@ -229,16 +374,16 @@ fun ManageScreen(
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Lens, Depth & Color Studio",
+                        text = "Appearance Studio",
                         color = palette.textPrimary,
-                        fontSize = 14.5.sp,
-                        fontWeight = FontWeight.Bold
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.ExtraBold
                     )
                     Text(
-                        text = "${state.settings.glassPreset.label} · ${if (state.settings.liveBgEnabled) state.settings.liveBgStyle.label else "Static"} · ${if (state.settings.syncBarToAllUi) "Unified" else "Custom"}",
+                        text = "Templates · Lens · Live Bg · Motion",
                         color = palette.textTertiary,
                         fontSize = 11.5.sp,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.Bold
                     )
                 }
                 Icon(
@@ -254,7 +399,7 @@ fun ManageScreen(
         val connectedLabel = state.settings.storageFolderLabel
         val isStorageLinked = !state.settings.storageTreeUri.isNullOrBlank()
         GlassCard(cornerRadius = 24.dp, padding = PaddingValues(16.dp)) {
-            SectionHeader("TOPR STORAGE BACKUP")
+            SectionHeader("BACKUP FOLDER")
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.FolderOpen, null, tint = palette.accent, modifier = Modifier.size(20.dp))
@@ -269,18 +414,17 @@ fun ManageScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "Mirrors Syllabus folders, notes, PNGs & reviews. Uninstall never deletes this folder.",
+                        text = "Auto-mirrors folders, notes & images.",
                         color = palette.textTertiary,
                         fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        lineHeight = 15.sp
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 GlassPillButton(
-                    label = if (isStorageLinked) "Change" else "Connect TOPR Folder",
+                    label = if (isStorageLinked) "Change" else "Connect Folder",
                     icon = Icons.Rounded.FolderOpen,
                     primary = !isStorageLinked,
                     modifier = Modifier.weight(1f),
@@ -303,7 +447,7 @@ fun ManageScreen(
             }
             if (isStorageLinked) {
                 Spacer(Modifier.height(8.dp))
-                SettingsActionRow(Icons.Rounded.Download, "Restore from TOPR Folder") {
+                SettingsActionRow(Icons.Rounded.Download, "Restore Folder") {
                     scope.launch {
                         val r = repository.restoreFromConnectedStorage()
                         Toast.makeText(
@@ -340,12 +484,20 @@ fun ManageScreen(
                 }
             )
             Spacer(Modifier.height(8.dp))
-            SettingsToggleRow("Auto-start breaks", state.settings.autoStartBreaks) { checked ->
+            SettingsToggleRow("Auto breaks", state.settings.autoStartBreaks) { checked ->
                 repository.updateSettings { it.copy(autoStartBreaks = checked) }
             }
             HorizontalDivider(color = palette.divider)
-            SettingsToggleRow("Haptics & sound", state.settings.enableSound) { checked ->
-                repository.updateSettings { it.copy(enableSound = checked, enableHaptics = checked) }
+            SettingsToggleRow("Keep screen on", state.settings.keepScreenOn) { checked ->
+                repository.updateSettings { it.copy(keepScreenOn = checked) }
+            }
+            HorizontalDivider(color = palette.divider)
+            SettingsToggleRow("Haptics", state.settings.enableHaptics) { checked ->
+                repository.updateSettings { it.copy(enableHaptics = checked) }
+            }
+            HorizontalDivider(color = palette.divider)
+            SettingsToggleRow("Sound", state.settings.enableSound) { checked ->
+                repository.updateSettings { it.copy(enableSound = checked) }
             }
             HorizontalDivider(color = palette.divider)
             Row(
@@ -355,39 +507,42 @@ fun ManageScreen(
                     .padding(vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Rounded.NotificationsActive, null, tint = palette.accent, modifier = Modifier.size(19.dp))
+                Icon(Icons.Rounded.NotificationsActive, null, tint = palette.accentText, modifier = Modifier.size(19.dp))
                 Spacer(Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Review your day reminder", color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Daily at $reminderTimeLabel", color = palette.textTertiary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    Text("Nightly review", color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text(reminderTimeLabel, color = palette.textTertiary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
                 Switch(
                     checked = state.settings.dailyReminderEnabled,
                     onCheckedChange = { enabled ->
                         repository.updateSettings { it.copy(dailyReminderEnabled = enabled) }
                     },
-                    colors = SwitchDefaults.colors(checkedTrackColor = palette.accent)
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = palette.onAccent,
+                        checkedTrackColor = palette.accent
+                    )
                 )
             }
         }
 
-        // Widget (Fixed Auto / Light / Dark switch bar)
+        // Widget (Auto / Light / Dark switch bar)
         GlassCard(cornerRadius = 24.dp, padding = PaddingValues(16.dp)) {
             SectionHeader("WIDGETS")
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = pinnedCountdown?.title ?: "None selected",
+                    text = pinnedCountdown?.title ?: "None pinned",
                     color = palette.textPrimary,
                     fontSize = 14.5.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.ExtraBold,
                     modifier = Modifier.weight(1f)
                 )
                 Text(
                     text = state.settings.widgetThemeMode.label,
-                    color = palette.accentBright.takeIf { palette.isDark } ?: palette.accent,
+                    color = palette.accentText,
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.ExtraBold
                 )
             }
             Spacer(Modifier.height(10.dp))
@@ -440,11 +595,11 @@ fun ManageScreen(
         GlassCard(cornerRadius = 24.dp, padding = PaddingValues(16.dp)) {
             SectionHeader("DATA & ABOUT")
             Spacer(Modifier.height(6.dp))
-            SettingsActionRow(Icons.Rounded.Upload, "Export Backup (JSON)") {
+            SettingsActionRow(Icons.Rounded.Upload, "Export JSON") {
                 exportLauncher.launch("topr-backup-${LocalDate.now()}.json")
             }
             HorizontalDivider(color = palette.divider)
-            SettingsActionRow(Icons.Rounded.Download, "Import Backup (JSON)") {
+            SettingsActionRow(Icons.Rounded.Download, "Import JSON") {
                 importLauncher.launch(arrayOf("application/json", "*/*"))
             }
             HorizontalDivider(color = palette.divider)
@@ -456,11 +611,11 @@ fun ManageScreen(
                 context.startActivity(Intent.createChooser(send, "Share Summary"))
             }
             HorizontalDivider(color = palette.divider)
-            SettingsActionRow(Icons.Rounded.Refresh, "Reset Progress (keep syllabus)") {
+            SettingsActionRow(Icons.Rounded.Refresh, "Reset Progress") {
                 showResetProgressConfirm = true
             }
             HorizontalDivider(color = palette.divider)
-            SettingsActionRow(Icons.Rounded.DeleteForever, "Clear All Permanently", tint = palette.danger) {
+            SettingsActionRow(Icons.Rounded.DeleteForever, "Clear All", tint = palette.danger) {
                 showClearAllConfirm = true
             }
 
@@ -484,17 +639,18 @@ fun ManageScreen(
                 )
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("TOPR v2.0.0", color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text("TOPR v2.1.0", color = palette.textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.ExtraBold)
                     Text(
                         text = "Made by luckyXdevelopers",
-                        color = palette.accentBright.takeIf { palette.isDark } ?: palette.accent,
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.Bold
+                        color = palette.accentText,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.ExtraBold
                     )
                     Text(
                         text = "MIT / Apache-2.0 · ${HorizonCore.engineVersion()}",
                         color = palette.textTertiary,
-                        fontSize = 10.5.sp
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }
@@ -518,20 +674,20 @@ fun ManageScreen(
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Daily Review", color = palette.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text("Daily Review", color = palette.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
                         Spacer(Modifier.width(8.dp))
                         Text(
                             text = LocalDate.now().format(DateTimeFormatter.ofPattern("d MMM")),
-                            color = palette.accentBright.takeIf { palette.isDark } ?: palette.accent,
+                            color = palette.accentText,
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.ExtraBold
                         )
                     }
                     Text(
                         text = todayReview?.content?.takeIf { it.isNotBlank() } ?: "Review your day",
                         color = palette.textSecondary,
                         fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -640,11 +796,11 @@ private fun SectionHeader(title: String) {
 }
 
 @Composable
-private fun SnapshotStat(value: String, label: String) {
+private fun SnapshotStat(value: String, label: String, modifier: Modifier = Modifier) {
     val palette = LocalGlassPalette.current
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, color = palette.textPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold, style = TextStyle(fontFeatureSettings = "tnum"))
-        Text(label, color = palette.textTertiary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, color = palette.textPrimary, fontSize = 16.5.sp, fontWeight = FontWeight.ExtraBold, style = TextStyle(fontFeatureSettings = "tnum"), maxLines = 1)
+        Text(label, color = palette.textTertiary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -652,8 +808,15 @@ private fun SnapshotStat(value: String, label: String) {
 private fun SettingsToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     val palette = LocalGlassPalette.current
     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onChange, colors = SwitchDefaults.colors(checkedTrackColor = palette.accent))
+        Text(label, color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        Switch(
+            checked = checked,
+            onCheckedChange = onChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = palette.onAccent,
+                checkedTrackColor = palette.accent
+            )
+        )
     }
 }
 

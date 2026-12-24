@@ -12,11 +12,33 @@ import android.graphics.Shader
 import android.widget.RemoteViews
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import com.horizon.study.R
 import com.horizon.study.data.PreferencesStore
 import com.horizon.study.data.ThemeMode
 import com.horizon.study.ui.theme.buildGlassPalette
+
+/**
+ * Resolves whether widget text should render in dark-mode (white ink) or light-mode (dark ink),
+ * accounting for the actual painted GlassTint surface luminance when syncBarToAllUi is ON.
+ * Prevents invisible white-on-light or dark-on-dark widget text after switching templates!
+ */
+fun resolveWidgetDark(context: Context, mode: ThemeMode): Boolean {
+    val s = PreferencesStore(context).loadSettings()
+    val nominalDark = when (mode) {
+        ThemeMode.DARK -> true
+        ThemeMode.LIGHT -> false
+        ThemeMode.SYSTEM -> {
+            val night = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+            night == Configuration.UI_MODE_NIGHT_YES
+        }
+    }
+    if (!s.syncBarToAllUi) return nominalDark
+    val p = buildGlassPalette(nominalDark, s)
+    val effectiveBg = p.barBackground.compositeOver(p.bgMid)
+    return if (s.autoContrastLock) effectiveBg.luminance() < 0.40f else p.isDark
+}
 
 /** Draws the section bar's colour, border, corners and depth behind a widget. */
 fun RemoteViews.glassTint(context: Context, rootId: Int, mgr: AppWidgetManager, widgetId: Int) {
@@ -39,7 +61,7 @@ fun RemoteViews.glassTint(context: Context, rootId: Int, mgr: AppWidgetManager, 
         val rawW = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 180).coerceIn(60, 500)
         val rawH = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 110).coerceIn(40, 500)
         // Cap max bitmap dimension so RemoteViews stays well under Android's Binder IPC limit on high-DPI screens.
-        val densityScale = context.resources.displayMetrics.density * 0.5f
+        val densityScale = (context.resources.displayMetrics.density * 0.5f).coerceAtLeast(0.5f)
         val maxDimPx = 420f
         val fitScale = minOf(densityScale, maxDimPx / maxOf(rawW, rawH).toFloat())
         val w = (rawW * fitScale).toInt().coerceAtLeast(16)

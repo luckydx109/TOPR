@@ -65,14 +65,27 @@ import com.horizon.study.data.FocusSessionRecord
 import com.horizon.study.data.HorizonRepository
 import com.horizon.study.data.TimerSnapshot
 import com.horizon.study.service.FocusTimerService
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.graphics.graphicsLayer
 import com.horizon.study.ui.components.Glass3DIconBadge
 import com.horizon.study.ui.components.GlassCard
 import com.horizon.study.ui.components.GlassIconButton
 import com.horizon.study.ui.components.GlassPillButton
 import com.horizon.study.ui.components.GlassSegmentedControl
+import com.horizon.study.ui.components.OrbitHaloRing
+import com.horizon.study.ui.components.RollingDigitText
 import com.horizon.study.ui.components.drawOuterOnlyShadow
+import com.horizon.study.ui.components.staggeredEntrance
 import com.horizon.study.ui.components.wateryPress
+import com.horizon.study.ui.theme.HorizonMotion
 import com.horizon.study.ui.theme.LocalGlassPalette
+import com.horizon.study.ui.theme.bestOnColor
+import com.horizon.study.ui.theme.ensureReadable
 import com.horizon.study.widget.FocusWidgetProvider
 import kotlinx.coroutines.delay
 import java.time.LocalDate
@@ -108,7 +121,7 @@ fun FocusScreen(
     LaunchedEffect(timer.isRunning) {
         while (timer.isRunning) {
             nowMs = System.currentTimeMillis()
-            delay(80L)
+            delay(100L)
         }
         nowMs = System.currentTimeMillis()
     }
@@ -163,7 +176,6 @@ fun FocusScreen(
             if (!timer.isRunning && timer.mode != requestedMode) {
                 switchMode(requestedMode)
             } else if (timer.mode != requestedMode && requestedMode == HorizonCore.MODE_CUSTOM) {
-                // Switch straight to Custom setup only when user tapped Custom on widget
                 switchMode(requestedMode)
             }
             onRequestedModeConsumed()
@@ -239,17 +251,18 @@ fun FocusScreen(
         timer.mode == HorizonCore.MODE_STOPWATCH -> "STOPWATCH"
         timer.phase == HorizonCore.PHASE_SHORT_BREAK -> "SHORT BREAK"
         timer.phase == HorizonCore.PHASE_LONG_BREAK -> "LONG BREAK"
-        timer.mode == HorizonCore.MODE_INFINITE -> "INFINITE · CYCLE ${timer.cycle}"
-        else -> "FOCUS · CYCLE ${timer.cycle}"
+        timer.mode == HorizonCore.MODE_INFINITE -> "INFINITE · ${timer.cycle}"
+        else -> "FOCUS · ${timer.cycle}"
     }
 
     val formattedTime = formatTimerMs(readout.displayMs, showHoursIfZero = false)
 
     val ringColor = when {
         timer.phase == HorizonCore.PHASE_SHORT_BREAK -> palette.success
-        timer.phase == HorizonCore.PHASE_LONG_BREAK -> Color(0xFF818CF8)
+        timer.phase == HorizonCore.PHASE_LONG_BREAK -> Color(0xFF5E5CE6)
         else -> palette.accent
     }
+    val ringTextColor = ensureReadable(ringColor, palette.bgMid, 3.8f)
 
     Column(
         modifier = Modifier
@@ -259,18 +272,31 @@ fun FocusScreen(
             .padding(top = 14.dp, bottom = bottomPadding),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Header with 3D Glass Badge & Pin Focus Widget action
+        // Uniform symmetrical header
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            Glass3DIconBadge(
+                icon = Icons.Rounded.Timer,
+                size = 38.dp,
+                cornerRadius = 12.dp,
+                emphasized = true
+            )
+            Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "Focus",
                     color = palette.textPrimary,
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.6).sp
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.5).sp
+                )
+                Text(
+                    text = phaseText.lowercase().replaceFirstChar { it.uppercase() },
+                    color = palette.textTertiary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
                 )
             }
             GlassIconButton(
@@ -289,22 +315,25 @@ fun FocusScreen(
             )
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(14.dp))
 
         GlassSegmentedControl(
-            options = listOf("Standard", "Infinite", "Custom", "Stopwatch"),
+            options = listOf("Standard", "Infinite", "Custom", "Watch"),
             selectedIndex = timer.mode.coerceIn(0, 3),
             onSelect = { switchMode(it) }
         )
 
-        Spacer(Modifier.height(26.dp))
+        Spacer(Modifier.height((20f * palette.densityScale).dp))
 
-        // Main Liquid Glass Dial
+        // Main Liquid Glass Dial with Orbit Halo & Rolling Clock Digits
         GlassCard(
-            cornerRadius = 36.dp,
+            cornerRadius = 34.dp,
             strong = true,
-            padding = PaddingValues(26.dp),
-            modifier = Modifier.fillMaxWidth()
+            sheenSweep = timer.isRunning,
+            padding = PaddingValues(24.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .staggeredEntrance(0, "focus_dial")
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -314,10 +343,13 @@ fun FocusScreen(
                     modifier = Modifier.size(248.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    val trackColor = if (palette.isDark) Color.White.copy(alpha = 0.09f)
-                    else Color(0xFF0F172A).copy(alpha = 0.07f)
+                    OrbitHaloRing(isRunning = timer.isRunning, ringColor = ringColor)
+
+                    val trackColor = if (palette.isDark) Color.White.copy(alpha = 0.10f)
+                    else Color(0xFF0F172A).copy(alpha = 0.08f)
 
                     Canvas(modifier = Modifier.fillMaxSize()) {
+                        if (size.width <= 4f) return@Canvas
                         val strokePx = 11.dp.toPx()
                         drawArc(
                             color = trackColor,
@@ -330,7 +362,7 @@ fun FocusScreen(
                         if (sweep > 0.5f) {
                             drawArc(
                                 brush = Brush.sweepGradient(
-                                    listOf(ringColor.copy(alpha = 0.65f), ringColor, ringColor.copy(alpha = 0.9f))
+                                    listOf(ringColor.copy(alpha = 0.55f), ringColor, ringColor.copy(alpha = 0.92f))
                                 ),
                                 startAngle = -90f,
                                 sweepAngle = sweep,
@@ -343,40 +375,39 @@ fun FocusScreen(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             text = phaseText,
-                            color = ringColor,
+                            color = ringTextColor,
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.ExtraBold,
                             letterSpacing = 1.4.sp
                         )
-                        Spacer(Modifier.height(8.dp))
-                        Text(
+                        Spacer(Modifier.height(6.dp))
+                        RollingDigitText(
                             text = formattedTime,
                             color = palette.textPrimary,
-                            fontSize = if (formattedTime.length > 5) 42.sp else 54.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = (-1.2).sp,
-                            style = TextStyle(fontFeatureSettings = "tnum"),
-                            maxLines = 1
+                            fontSize = if (formattedTime.length > 5) 40.sp else 54.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = (-1.2).sp
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
                             text = when {
                                 timer.isRunning -> "Running"
-                                readout.displayMs == 0L && timer.mode != HorizonCore.MODE_STOPWATCH -> "Complete"
+                                readout.displayMs == 0L && timer.mode != HorizonCore.MODE_STOPWATCH -> "Done"
                                 timer.accumulatedMs > 0L -> "Paused"
                                 else -> "Ready"
                             },
                             color = palette.textTertiary,
-                            fontSize = 12.5.sp
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
 
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(22.dp))
 
-                // 3 clean 3D glass controls with watery spring bounce
+                // Symmetrical 3-button glass control bar
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(22.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     GlassIconButton(
@@ -391,12 +422,12 @@ fun FocusScreen(
                             .size(74.dp)
                             .wateryPress(scaleDown = 0.88f, onClick = { toggleStartPause() })
                             .drawBehind {
-                                if (palette.iconGlow3d && palette.iconDepth3d > 0.05f) {
+                                if (palette.iconGlow3d && palette.iconDepth3d > 0.05f && size.width > 1f) {
                                     drawOuterOnlyShadow(
                                         cornerRadiusPx = size.minDimension / 2f,
                                         elevationDp = 4f + palette.iconDepth3d * 8f,
                                         lightAngleDeg = palette.lightAngleDeg,
-                                        alphaStrength = 0.95f
+                                        alphaStrength = if (palette.isDark) 0.95f else 0.48f
                                     )
                                 }
                             }
@@ -406,7 +437,7 @@ fun FocusScreen(
                                     colorStops = arrayOf(
                                         0f to androidx.compose.ui.graphics.lerp(ringColor, Color.White, 0.16f),
                                         0.52f to ringColor,
-                                        1f to androidx.compose.ui.graphics.lerp(ringColor, Color.Black, 0.28f)
+                                        1f to androidx.compose.ui.graphics.lerp(ringColor, Color.Black, 0.24f)
                                     )
                                 )
                             )
@@ -419,12 +450,21 @@ fun FocusScreen(
                             ),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = if (timer.isRunning) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            contentDescription = if (timer.isRunning) "Pause" else "Start",
-                            tint = Color.White,
-                            modifier = Modifier.size(36.dp)
-                        )
+                        AnimatedContent(
+                            targetState = timer.isRunning,
+                            transitionSpec = {
+                                (scaleIn(HorizonMotion.playful(220), initialScale = 0.6f) + fadeIn()) togetherWith
+                                    (scaleOut(HorizonMotion.crisp(120), targetScale = 0.6f) + fadeOut())
+                            },
+                            label = "play_pause_morph"
+                        ) { running ->
+                            Icon(
+                                imageVector = if (running) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                contentDescription = if (running) "Pause" else "Start",
+                                tint = bestOnColor(ringColor),
+                                modifier = Modifier.size(36.dp)
+                            )
+                        }
                     }
 
                     GlassIconButton(
@@ -438,7 +478,7 @@ fun FocusScreen(
                 if (timer.mode == HorizonCore.MODE_STOPWATCH && readout.displayMs >= 60_000L && !timer.isRunning) {
                     Spacer(Modifier.height(14.dp))
                     GlassPillButton(
-                        label = "Save ${(readout.displayMs / 60_000L)} min Session",
+                        label = "Save ${(readout.displayMs / 60_000L)}m",
                         primary = true,
                         onClick = { resetTimer() }
                     )
@@ -448,17 +488,23 @@ fun FocusScreen(
 
         // Custom Duration Steppers when in Custom mode and idle
         if (timer.mode == HorizonCore.MODE_CUSTOM && !timer.isRunning && timer.accumulatedMs == 0L) {
-            Spacer(Modifier.height(14.dp))
-            GlassCard(cornerRadius = 24.dp, padding = PaddingValues(18.dp), modifier = Modifier.fillMaxWidth()) {
+            Spacer(Modifier.height(12.dp))
+            GlassCard(
+                cornerRadius = 24.dp,
+                padding = PaddingValues(18.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .staggeredEntrance(1, "custom_intervals")
+            ) {
                 Text(
-                    text = "CUSTOM INTERVALS",
+                    text = "INTERVALS",
                     color = palette.textTertiary,
                     fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.9.sp
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.0.sp
                 )
                 Spacer(Modifier.height(12.dp))
-                DurationStepperRow("Focus", settings.customFocusMin, "min", onChange = { v ->
+                DurationStepperRow("Focus", settings.customFocusMin, "m", onChange = { v ->
                     val next = v.coerceIn(1, 240)
                     repository.updateSettings { it.copy(customFocusMin = next) }
                     if (timer.phase == HorizonCore.PHASE_FOCUS) {
@@ -466,17 +512,17 @@ fun FocusScreen(
                     }
                 })
                 Spacer(Modifier.height(10.dp))
-                DurationStepperRow("Short Break", settings.customShortBreakMin, "min", onChange = { v ->
+                DurationStepperRow("Short Break", settings.customShortBreakMin, "m", onChange = { v ->
                     val next = v.coerceIn(1, 120)
                     repository.updateSettings { it.copy(customShortBreakMin = next) }
                 })
                 Spacer(Modifier.height(10.dp))
-                DurationStepperRow("Long Break", settings.customLongBreakMin, "min", onChange = { v ->
+                DurationStepperRow("Long Break", settings.customLongBreakMin, "m", onChange = { v ->
                     val next = v.coerceIn(1, 120)
                     repository.updateSettings { it.copy(customLongBreakMin = next) }
                 })
                 Spacer(Modifier.height(10.dp))
-                DurationStepperRow("Cycles before long", settings.cyclesBeforeLong, "x", step = 1, onChange = { v ->
+                DurationStepperRow("Cycles", settings.cyclesBeforeLong, "x", step = 1, onChange = { v ->
                     repository.updateSettings { it.copy(cyclesBeforeLong = v.coerceIn(1, 12)) }
                 })
             }
@@ -484,14 +530,14 @@ fun FocusScreen(
 
         // Stopwatch Laps
         if (timer.mode == HorizonCore.MODE_STOPWATCH && laps.isNotEmpty()) {
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(12.dp))
             GlassCard(cornerRadius = 24.dp, padding = PaddingValues(16.dp), modifier = Modifier.fillMaxWidth()) {
                 Text(
                     text = "LAPS",
                     color = palette.textTertiary,
                     fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.9.sp
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.0.sp
                 )
                 Spacer(Modifier.height(8.dp))
                 laps.take(8).forEachIndexed { idx, lapMs ->
@@ -520,18 +566,23 @@ fun FocusScreen(
 
         Spacer(Modifier.height(14.dp))
 
-        // Today's compact summary strip
-        GlassCard(cornerRadius = 24.dp, padding = PaddingValues(horizontal = 18.dp, vertical = 14.dp), modifier = Modifier.fillMaxWidth()) {
+        // Today's symmetrical summary strip
+        GlassCard(
+            cornerRadius = 24.dp,
+            padding = PaddingValues(horizontal = 12.dp, vertical = 14.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .staggeredEntrance(2, "focus_stats")
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                MiniStat(value = "${todayMinutes / 60}h ${todayMinutes % 60}m", label = "Today")
+                MiniStat(value = "${todayMinutes / 60}h ${todayMinutes % 60}m", label = "Today", modifier = Modifier.weight(1f))
                 Box(Modifier.width(1.dp).height(26.dp).background(palette.divider))
-                MiniStat(value = todaySessionsCount.toString(), label = "Sessions")
+                MiniStat(value = todaySessionsCount.toString(), label = "Sessions", modifier = Modifier.weight(1f))
                 Box(Modifier.width(1.dp).height(26.dp).background(palette.divider))
-                MiniStat(value = "${streakDays}d", label = "Streak")
+                MiniStat(value = "${streakDays}d", label = "Streak", modifier = Modifier.weight(1f))
             }
         }
     }
@@ -554,6 +605,7 @@ private fun DurationStepperRow(
             text = label,
             color = palette.textPrimary,
             fontSize = 14.5.sp,
+            fontWeight = FontWeight.Bold,
             modifier = Modifier.weight(1f)
         )
         GlassIconButton(
@@ -563,12 +615,13 @@ private fun DurationStepperRow(
             onClick = { onChange(value - step) }
         )
         Text(
-            text = "$value $unit",
+            text = "$value$unit",
             color = palette.textPrimary,
             fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.ExtraBold,
             style = TextStyle(fontFeatureSettings = "tnum"),
-            modifier = Modifier.padding(horizontal = 14.dp)
+            modifier = Modifier.width(56.dp),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
         )
         GlassIconButton(
             icon = Icons.Rounded.Add,
@@ -580,20 +633,22 @@ private fun DurationStepperRow(
 }
 
 @Composable
-private fun MiniStat(value: String, label: String) {
+private fun MiniStat(value: String, label: String, modifier: Modifier = Modifier) {
     val palette = LocalGlassPalette.current
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             text = value,
             color = palette.textPrimary,
             fontSize = 16.sp,
-            fontWeight = FontWeight.SemiBold,
-            style = TextStyle(fontFeatureSettings = "tnum")
+            fontWeight = FontWeight.ExtraBold,
+            style = TextStyle(fontFeatureSettings = "tnum"),
+            maxLines = 1
         )
         Text(
             text = label,
             color = palette.textTertiary,
-            fontSize = 11.5.sp
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold
         )
     }
 }

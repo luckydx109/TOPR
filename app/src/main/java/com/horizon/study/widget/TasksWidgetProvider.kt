@@ -48,12 +48,18 @@ class TasksWidgetProvider : AppWidgetProvider() {
 
             ACTION_TOGGLE_TASK -> {
                 val taskId = intent.getStringExtra(EXTRA_TASK_ID) ?: return
-                runCatching {
-                    val db = HorizonDatabase(context)
-                    db.toggleTaskCompleted(taskId)
-                    (context.applicationContext as? HorizonApp)?.repository?.reloadAll(triggerMirror = true)
-                }
-                refreshAll(context)
+                val pending = goAsync()
+                Thread {
+                    try {
+                        runCatching {
+                            HorizonDatabase(context).use { it.toggleTaskCompleted(taskId) }
+                            (context.applicationContext as? HorizonApp)?.repository?.reloadAll(triggerMirror = true)
+                        }
+                        refreshAll(context)
+                    } finally {
+                        runCatching { pending.finish() }
+                    }
+                }.start()
             }
 
             ACTION_REFRESH_ALL -> refreshAll(context)
@@ -111,10 +117,14 @@ class TasksWidgetProvider : AppWidgetProvider() {
 
         fun updateWidgets(context: Context, mgr: AppWidgetManager, ids: IntArray) {
             val prefs = PreferencesStore(context)
-            val db = HorizonDatabase(context)
-            val allTasks = runCatching { db.getAllTasks() }.getOrDefault(emptyList())
-            val allNotes = runCatching { db.getAllQuickNotes() }.getOrDefault(emptyList())
-            val dark = isDark(context, prefs.loadSettings().widgetThemeMode)
+            val pair = runCatching {
+                HorizonDatabase(context).use { db ->
+                    db.getAllTasks() to db.getAllQuickNotes()
+                }
+            }.getOrDefault(emptyList<com.horizon.study.data.TaskItem>() to emptyList())
+            val allTasks = pair.first
+            val allNotes = pair.second
+            val dark = resolveWidgetDark(context, prefs.loadSettings().widgetThemeMode)
 
             val bgRes = if (dark) R.drawable.widget_bg_dark else R.drawable.widget_bg_light
             val idleTabRes = if (dark) R.drawable.widget_tab_idle_dark else R.drawable.widget_tab_idle_light

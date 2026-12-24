@@ -8,13 +8,13 @@
 
 *Made by **luckyXdevelopers***
 
-[![Download APK](https://img.shields.io/badge/Download%20APK-v2.0.0%20(Release)-2F7D63?style=for-the-badge&logo=android&logoColor=white)](https://github.com/luckydx109/TOPR/raw/main/releases/TOPR-v2.0.0-release.apk)
+[![Download APK](https://img.shields.io/badge/Download%20APK-v2.1.0%20(Release)-2F7D63?style=for-the-badge&logo=android&logoColor=white)](https://github.com/luckydx109/TOPR/raw/main/releases/TOPR-v2.1.0-release.apk)
 [![License: MIT / Apache-2.0](https://img.shields.io/badge/License-MIT%20%7C%20Apache--2.0-05553C?style=for-the-badge)](LICENSE-MIT)
 [![Platform](https://img.shields.io/badge/Android-8.0%2B%20(API%2026–35)-0B7A54?style=for-the-badge&logo=android&logoColor=white)](https://github.com/luckydx109/TOPR/releases)
 
 <br/>
 
-**[⬇️ Direct Download — TOPR-v2.0.0-release.apk](https://github.com/luckydx109/TOPR/raw/main/releases/TOPR-v2.0.0-release.apk)**  
+**[⬇️ Direct Download — TOPR-v2.1.0-release.apk](https://github.com/luckydx109/TOPR/raw/main/releases/TOPR-v2.1.0-release.apk)**  
 *(Fast direct install for Android 8.0+ · `arm64-v8a`, `armeabi-v7a`, `x86_64` · 16 KB page aligned)*
 
 <br/>
@@ -27,23 +27,24 @@
 
 ## Why TOPR?
 
-**TOPR** is a fast, clutter-free, open-source productivity companion designed for **every student** — school exams, university finals, competitive prep, coding contests, research deadlines, or personal goals. Built with a **native Rust calculation engine** and a seamless **graphite-emerald optical liquid glass Jetpack Compose UI** with live backgrounds, real light-bending lens refraction, synced home screen widget glass, and unified material controls.
+**TOPR** is a fast, clutter-free, open-source productivity companion designed for **every student** — school exams, university finals, competitive prep, coding contests, research deadlines, or personal goals. Built with a **native Rust calculation engine**, **Apple iOS-inspired soft bold rounded typography (Nunito, SIL OFL 1.1)**, **creative per-tab choreography**, **10 Dark & Light glass templates**, **WCAG Auto Contrast Lock**, and a **real light-bending optical glass Jetpack Compose UI**.
 
 ## Key Features
 
-- **Precision Countdowns** — Set exact start and target date/time for any milestone. Displays bold remaining **days** above live ticking **HRS : MIN : SEC** with tabular numerals and elapsed progress.
+- **Creative Liquid Animations** *(New in v2.1.0)* —
+  - **Unique Per-Tab Transitions** (`Unique`, `Morph`, `3D Fold`, `Slide`) — Aperture horizon bloom on Dates, card-deck deal on Tasks, glass binder unfold on Syllabus, zen radial bloom on Focus, frosted drawer push on Manage, plus bespoke transitions for Notes Studio, Daily Review, and Appearance Studio.
+  - **Elastic Mercury Bottom Bar & Segmented Pills**, **Staggered Card Cascade**, **Odometer Rolling Digit Flips**, **Path-Drawn Checkmark + 8-Ray Spark Burst**, **Focus Orbit Halo Comet**, **Hero Glass Sheen Sweep**, and **Living Empty-State Orbs**.
+- **Soft Bold iOS Typography & Auto Contrast Lock** *(New in v2.1.0)* — Bundled static **Nunito** weights (`500–800`), concise low-clutter labels, symmetrical `20.dp` grid alignment, and automatic WCAG luminance checking (`onAccent`, `accentText`, `resolveWidgetDark`) so text never hides in dark or light mode — even under extreme custom colors.
+- **10 Dark & Light Glass Templates + Expanded Studio** *(Upgraded in v2.1.0)* —
+  - **6 Dark Templates** (`Logo`, `Obsidian`, `Crystal`, `Lens`, `Nebula`, `Rose`) + **4 Light Templates** (`Frost`, `Daylight`, `Pearl`, `Sand`) with **`All / Dark / Light`** filter and live visual swatch cards.
+  - **Quick Intensity Boost** (`Subtle / Balanced / Pro / Ultra`), **5 Soft Live Backgrounds** (`Aurora`, `Mesh`, `Waves`, `Bokeh`, **`Silk`**), **Scroll-Reactive Light Refraction**, **AGSL Thick-Glass Lens Shader (Android 13+)**, **Spacing Density**, **Keep Screen On**, separated **Haptics / Sound** toggles, and a **7-Day Focus Bar Chart** in Manage.
+- **Precision Countdowns** — Set exact start and target date/time for any milestone. Displays bold remaining **days** above live ticking **HRS : MIN : SEC** with rolling digits and elapsed progress.
 - **Unified Tasks · To-Do · Daily Notes Hub** — One clean workspace combining **Tasks** (with priority cycle indicator), **To-Do**, and **Daily Quick Notes** (with silent auto-save). Quick-swap items between `Task ↔ To-Do`, collapse/clear completed items, and stay organized without clutter.
-- **3 Resizable Glass-Synced Home Screen Widgets** *(Upgraded in v2.0.0)* —
-  - Live **`glassTint`** syncs your section bar's glass gradient, border thickness, corners, and depth straight onto all 3 widgets (with safe Binder IPC bitmap sizing and `System / Light / Dark` support).
-  - **`TOPR Countdown`** — Compact, standard, and large layouts with native `Chronometer` second-by-second ticking and exact Rust rollover alarms.
-  - **`TOPR Tasks & Notes`** — Switch live between **`Tasks | To-Do | Notes`** tabs right on the home screen, **tick/complete items directly without opening the app**, and jump straight to the active tab with **`+`**.
-  - **`TOPR Focus Timer`** — Switch between **Standard Pomodoro (`Std`)**, **Infinite Pomodoro (`Inf`)**, and **Stopwatch (`Watch`)** live on the home screen with **Start / Pause / Reset** controls and a live ticking `Chronometer`. Tap **`Custom`** to open the app straight into Custom interval setup.
-- **Seamless Optical Glass, Live FX & Unified Appearance Studio** *(Upgraded in v2.0.0)* —
-  - **Scroll-Reactive Light Refraction & Liquid Press Morph** — Dynamic light ribbons bend with scroll velocity, plus tunable **Light Bend**, **Liquid Press Morph**, **UI Animation Speed**, **Outer Soft Glow**, **Edge Light Refraction**, and **Wallpaper Light Width**.
-  - **Crystal-Clear Exterior Shadows & Soft Merged Highlights** — Uses `ClipOp.Difference` exterior-only shadows (zero dark square bleeding inside translucent cards) and full-surface directional gradients (zero harsh oval glare stickers or double seams).
-  - **4 Soft Live Animated Backgrounds** (`Live Bg ON/OFF`, Intensity & Speed) — **`Aurora`**, **`Mesh`**, **`Waves`**, and **`Bokeh`**, dynamically tinted with your custom theme colors and refracted live through the glass bottom bar.
-  - **Master `Apply Bar Style to All UI` Tick Box** — One checkbox automatically syncs your section bar's opacity, frost, 3D depth, glow, tint, and even your home screen widgets (or uncheck for per-layer tuning).
-  - **Real AGSL Thick-Glass Lens Shader (Android 13+)** — Light actually bends, magnifies, and splits subtly into prism edges behind the floating section bar (`mota kanch`).
+- **3 Resizable Glass-Synced Home Screen Widgets** —
+  - Live **`glassTint`** syncs your section bar's glass gradient, border thickness, corners, and depth onto all 3 widgets with luminance-matched text polarity (`resolveWidgetDark`), safe Binder IPC bitmap sizing, closed DB handles, and async `goAsync()` widget task toggles.
+  - **`TOPR Countdown`** — Compact, standard, and large layouts with native `Chronometer` ticking and Rust rollover alarms.
+  - **`TOPR Tasks & Notes`** — Switch live between **`Tasks | To-Do | Notes`** tabs right on the home screen and tick/complete items directly.
+  - **`TOPR Focus Timer`** — Switch between **Standard Pomodoro (`Std`)**, **Infinite Pomodoro (`Inf`)**, and **Stopwatch (`Watch`)** live with **Start / Pause / Reset** controls. Tap **`Custom`** to open Custom setup.
 - **Syllabus Explorer + Optional Subtopics** — Navigate smoothly with breadcrumbs:
   `Subject › Chapter › Topic › Subtopic (optional)`  
   Completion checkboxes roll up automatically across nested levels in Rust.

@@ -1,7 +1,14 @@
 package com.horizon.study.ui.screens
 
 import android.os.Build
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,8 +35,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Refresh
@@ -47,6 +56,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,6 +73,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -79,6 +90,7 @@ import com.horizon.study.data.GlassPreset
 import com.horizon.study.data.HorizonRepository
 import com.horizon.study.data.LiveBgStyle
 import com.horizon.study.data.MotionStyle
+import com.horizon.study.data.TabTransitionStyle
 import com.horizon.study.data.ThemeMode
 import com.horizon.study.ui.components.Glass3DIconBadge
 import com.horizon.study.ui.components.GlassCard
@@ -90,9 +102,11 @@ import com.horizon.study.ui.components.OpticalBackdropSurface
 import com.horizon.study.ui.components.drawOuterOnlyShadow
 import com.horizon.study.ui.components.wateryPress
 import com.horizon.study.ui.theme.HorizonAccents
+import com.horizon.study.ui.theme.HorizonMotion
 import com.horizon.study.ui.theme.LocalGlassPalette
 import com.horizon.study.ui.theme.LocalMotionConfig
 import com.horizon.study.ui.theme.applyGlassPreset
+import com.horizon.study.ui.theme.presetPreviewColors
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -100,22 +114,19 @@ import kotlin.math.sin
 
 private val BG_SWATCHES = listOf(
     Color(0xFF14211D), // Logo Graphite-Emerald
-    Color(0xFF0E1815), // Logo Mid
-    Color(0xFF090F0D), // Logo Deep
-    Color(0xFF032017), // Deep Forest
-    Color(0xFF0B1117), // Midnight Slate
-    Color(0xFF111827), // Navy Ink
-    Color(0xFF1A1423), // Plum Dusk
-    Color(0xFF1E1712), // Espresso
-    Color(0xFFF2F4F3), // Soft Silver Light
-    Color(0xFFEEF7F3)  // Mint Cream Light
+    Color(0xFF000000), // Apple Pure Black
+    Color(0xFF0B101B), // Midnight iOS Blue
+    Color(0xFF032016), // Deep Forest
+    Color(0xFF151233), // Cosmic Indigo
+    Color(0xFF24101B), // Velvet Rose
+    Color(0xFFF3F6F5), // Soft Frost Light
+    Color(0xFFF5F5F7), // Apple Daylight Light
+    Color(0xFFEAF3F0), // Pearl Sage Light
+    Color(0xFFFAF7F2)  // Warm Sand Light
 )
 
 /**
- * Full-flexibility Appearance, Live Background & Optical Lens Studio.
- * - Master tick box ("Apply Section Bar style to all UI") unifies every card, button & icon!
- * - 4 soft professional Live Backgrounds (Aurora / Mesh / Waves / Bokeh) with ON/OFF, intensity & speed.
- * - Draggable Live Optical Lens Preview (real AGSL refraction on Android 13+).
+ * Full-flexibility Appearance, Template Gallery, Live Background, Optical Lens & Creative Motion Studio.
  */
 @Composable
 fun AppearanceStudioScreen(
@@ -124,9 +135,19 @@ fun AppearanceStudioScreen(
     onClose: () -> Unit
 ) {
     val palette = LocalGlassPalette.current
-    var studioTab by remember { mutableIntStateOf(0) } // 0=Lens, 1=Depth, 2=Colors & Bg, 3=Motion
+    val motion = LocalMotionConfig.current
+    var studioTab by remember { mutableIntStateOf(0) } // 0=Lens, 1=Depth, 2=Colors, 3=Motion
+    var templateFilter by remember { mutableIntStateOf(0) } // 0=All, 1=Dark, 2=Light
     var bgSlot by remember { mutableIntStateOf(0) } // 0=Top, 1=Mid, 2=Bottom
     var previewPop by remember { mutableStateOf(false) }
+
+    val visiblePresets = remember(templateFilter) {
+        when (templateFilter) {
+            1 -> GlassPreset.entries.filter { !it.isLightTemplate }
+            2 -> GlassPreset.entries.filter { it.isLightTemplate }
+            else -> GlassPreset.entries
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -134,16 +155,17 @@ fun AppearanceStudioScreen(
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
-        // Minimal Header
+        // Uniform symmetrical Header
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 10.dp),
+                .padding(horizontal = 20.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             GlassIconButton(
                 icon = Icons.AutoMirrored.Rounded.ArrowBack,
                 contentDescription = "Back",
+                size = 38.dp,
                 onClick = onClose
             )
             Spacer(Modifier.width(12.dp))
@@ -152,63 +174,134 @@ fun AppearanceStudioScreen(
                     text = "Appearance Studio",
                     color = palette.textPrimary,
                     fontSize = 21.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.ExtraBold,
                     letterSpacing = (-0.4).sp
                 )
                 Text(
-                    text = "${settings.glassPreset.label} · ${if (settings.liveBgEnabled) settings.liveBgStyle.label else "Static"} · ${if (settings.syncBarToAllUi) "Unified" else "Custom"}",
+                    text = "${settings.glassPreset.label} · ${if (settings.liveBgEnabled) settings.liveBgStyle.label else "Static"} · ${settings.tabTransitionStyle.label}",
                     color = palette.textTertiary,
                     fontSize = 11.5.sp,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.Bold
                 )
             }
             GlassIconButton(
                 icon = Icons.Rounded.Refresh,
                 contentDescription = "Reset to Logo Default",
+                size = 38.dp,
                 onClick = { repository.updateSettings { applyGlassPreset(GlassPreset.LOGO_GRAPHITE, it) } }
             )
         }
 
-        // Pinned Draggable LIVE Optical Lens Preview (shows live animated background!)
+        // Pinned Draggable LIVE Optical Lens Preview
         LiveOpticalLensPreview(
             previewPop = previewPop,
             onTogglePop = { previewPop = !previewPop },
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp)
+                .padding(horizontal = 20.dp)
         )
 
         Spacer(Modifier.height(10.dp))
 
-        // Quick 1-Tap Preset Strip
+        // Filter row: All / Dark / Light templates
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            listOf("All", "Dark", "Light").forEachIndexed { idx, label ->
+                val sel = templateFilter == idx
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .wateryPress(scaleDown = 0.90f) { templateFilter = idx }
+                        .background(if (sel) palette.accent else palette.surfaceGlassSubtle)
+                        .border(1.dp, if (sel) palette.accent else palette.borderSubtle, RoundedCornerShape(999.dp))
+                        .padding(horizontal = 12.dp, vertical = 5.dp)
+                ) {
+                    Text(
+                        text = label,
+                        color = if (sel) palette.onAccent else palette.textSecondary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = "${visiblePresets.size} themes",
+                color = palette.textTertiary,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        Spacer(Modifier.height(8.dp))
+
+        // Visual Template Swatch Cards (Dark & Light)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            GlassPreset.entries.forEach { preset ->
+            visiblePresets.forEach { preset ->
+                val pv = presetPreviewColors(preset)
                 val selected = settings.glassPreset == preset
-                Box(
+                Column(
                     modifier = Modifier
-                        .wateryPress(scaleDown = 0.90f) {
+                        .width(92.dp)
+                        .wateryPress(scaleDown = 0.91f) {
                             repository.updateSettings { applyGlassPreset(preset, it) }
                         }
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(if (selected) palette.accent else palette.surfaceGlassStrong)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Brush.verticalGradient(listOf(pv.bgTop, pv.bgBottom)))
                         .border(
-                            1.dp,
-                            if (selected) Color.White.copy(alpha = 0.45f) else palette.borderSubtle,
-                            RoundedCornerShape(999.dp)
+                            width = if (selected) 2.dp else 1.dp,
+                            color = if (selected) palette.accent else pv.ink.copy(alpha = 0.22f),
+                            shape = RoundedCornerShape(16.dp)
                         )
-                        .padding(horizontal = 14.dp, vertical = 7.dp)
+                        .padding(9.dp)
                 ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(14.dp)
+                                .clip(CircleShape)
+                                .background(pv.accent)
+                                .border(1.dp, Color.White.copy(alpha = 0.45f), CircleShape)
+                        )
+                        Text(
+                            text = "Aa",
+                            color = pv.ink,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(10.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(pv.glass.copy(alpha = 0.85f))
+                            .border(0.6.dp, pv.ink.copy(alpha = 0.18f), RoundedCornerShape(999.dp))
+                    )
+                    Spacer(Modifier.height(6.dp))
                     Text(
                         text = preset.label,
-                        color = if (selected) Color.White else palette.textPrimary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
+                        color = pv.ink,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -216,10 +309,10 @@ fun AppearanceStudioScreen(
 
         Spacer(Modifier.height(10.dp))
 
-        // 4 Clean Studio Tabs
-        Box(modifier = Modifier.padding(horizontal = 18.dp)) {
+        // 4 Clean Studio Tabs (aligned 20.dp)
+        Box(modifier = Modifier.padding(horizontal = 20.dp)) {
             GlassSegmentedControl(
-                options = listOf("Lens", "Depth", "Live Bg", "Motion"),
+                options = listOf("Lens", "Depth", "Colors", "Motion"),
                 selectedIndex = studioTab,
                 onSelect = { studioTab = it }
             )
@@ -227,424 +320,497 @@ fun AppearanceStudioScreen(
 
         Spacer(Modifier.height(10.dp))
 
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp)
-                .padding(bottom = 26.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            when (studioTab) {
-                0 -> {
-                    // MASTER TICK BOX: Sync Section Bar Settings to All Buttons, Icons & Boxes!
-                    GlassCard(cornerRadius = 22.dp, padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .wateryPress(scaleDown = 0.97f) {
-                                    repository.updateSettings { it.copy(syncBarToAllUi = !it.syncBarToAllUi) }
-                                },
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Checkbox(
+        AnimatedContent(
+            targetState = studioTab,
+            transitionSpec = {
+                val fwd = targetState >= initialState
+                val ms = motion.scaledMs(250, 80)
+                (slideInHorizontally(tween(ms, easing = HorizonMotion.WaterEase)) { if (fwd) it / 5 else -it / 5 } +
+                    fadeIn(tween(ms))) togetherWith
+                    (slideOutHorizontally(tween(motion.scaledMs(160, 50))) { if (fwd) -it / 6 else it / 6 } +
+                        fadeOut(tween(motion.scaledMs(120, 40))))
+            },
+            label = "studio_tab_switch",
+            modifier = Modifier.weight(1f)
+        ) { activeTab ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 26.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                when (activeTab) {
+                    0 -> {
+                        // One-Tap Optical Strength Boost
+                        GlassCard(cornerRadius = 22.dp, padding = PaddingValues(14.dp)) {
+                            Text(
+                                text = "QUICK INTENSITY",
+                                color = palette.textTertiary,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 1.0.sp
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                listOf(
+                                    "Subtle" to 0.30f,
+                                    "Balanced" to 0.56f,
+                                    "Pro" to 0.78f,
+                                    "Ultra" to 1.0f
+                                ).forEach { (label, k) ->
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .wateryPress(scaleDown = 0.90f) {
+                                                repository.updateSettings { s ->
+                                                    s.copy(
+                                                        lensEnabled = true,
+                                                        lensBendStrength = (0.22f + k * 0.74f).coerceIn(0f, 1f),
+                                                        glassThickness = (0.26f + k * 0.66f).coerceIn(0f, 1f),
+                                                        chromaticDispersion = (k * 0.68f).coerceIn(0f, 1f),
+                                                        barDepth3d = (0.30f + k * 0.66f).coerceIn(0f, 1f),
+                                                        cardDepth3d = (0.25f + k * 0.62f).coerceIn(0f, 1f),
+                                                        borderGlow = (0.35f + k * 0.95f).coerceIn(0f, 1.5f),
+                                                        edgeRefraction = (0.18f + k * 0.76f).coerceIn(0f, 1f),
+                                                        glassSheenSweep = (0.18f + k * 0.68f).coerceIn(0f, 1f)
+                                                    )
+                                                }
+                                            }
+                                            .background(palette.surfaceGlassSubtle)
+                                            .border(1.dp, palette.borderSubtle, RoundedCornerShape(12.dp))
+                                            .padding(vertical = 8.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            color = palette.textPrimary,
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.ExtraBold
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // Master Unified Sync + Auto Contrast Lock
+                        GlassCard(cornerRadius = 22.dp, padding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)) {
+                            StudioCheckRow(
+                                title = "Apply Bar Style to All UI",
+                                subtitle = "Sync opacity, depth & rim across cards & icons",
                                 checked = settings.syncBarToAllUi,
-                                onCheckedChange = { checked ->
-                                    repository.updateSettings { it.copy(syncBarToAllUi = checked) }
-                                },
-                                colors = CheckboxDefaults.colors(
-                                    checkedColor = palette.accent,
-                                    uncheckedColor = palette.textTertiary,
-                                    checkmarkColor = Color.White
-                                )
+                                onToggle = { on -> repository.updateSettings { it.copy(syncBarToAllUi = on) } }
                             )
-                            Spacer(Modifier.width(6.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Apply Bar Style to All UI",
-                                    color = palette.textPrimary,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = if (settings.syncBarToAllUi) {
-                                        "On · Opacity, depth, glow & tint sync to every card, button & icon"
-                                    } else {
-                                        "Off · Customize bar, cards & icons separately"
-                                    },
-                                    color = palette.textTertiary,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Medium
-                                )
-                            }
-                        }
-                    }
-
-                    // Optical Lens Controls
-                    GlassCard(cornerRadius = 24.dp, padding = PaddingValues(16.dp)) {
-                        StudioHeader(Icons.Rounded.Visibility, "Optical Lens (Light Bending)")
-                        Spacer(Modifier.height(8.dp))
-                        StudioSwitchRow(
-                            title = "Glass Lens Refraction",
-                            subtitle = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                "Real AGSL bending behind section bar"
-                            } else {
-                                "Soft glass rim & blur (AGSL needs Android 13+)"
-                            },
-                            checked = settings.lensEnabled,
-                            onToggle = { on -> repository.updateSettings { it.copy(lensEnabled = on) } }
-                        )
-                        StudioSliderRow(
-                            label = "Lens Bend Intensity",
-                            valueText = "${(settings.lensBendStrength * 100).roundToInt()}%",
-                            value = settings.lensBendStrength,
-                            range = 0f..1f,
-                            enabled = settings.lensEnabled,
-                            onChange = { v -> repository.updateSettings { it.copy(lensBendStrength = v) } }
-                        )
-                        StudioSliderRow(
-                            label = "Glass Thickness (Mota Kanch)",
-                            valueText = "${(settings.glassThickness * 100).roundToInt()}%",
-                            value = settings.glassThickness,
-                            range = 0f..1f,
-                            onChange = { v -> repository.updateSettings { it.copy(glassThickness = v) } }
-                        )
-                        StudioSliderRow(
-                            label = "Chromatic Prism Edge",
-                            valueText = "${(settings.chromaticDispersion * 100).roundToInt()}%",
-                            value = settings.chromaticDispersion,
-                            range = 0f..1f,
-                            enabled = settings.lensEnabled,
-                            onChange = { v -> repository.updateSettings { it.copy(chromaticDispersion = v) } }
-                        )
-                        StudioSliderRow(
-                            label = "Lens Magnification",
-                            valueText = String.format("%.2fx", settings.lensMagnification),
-                            value = settings.lensMagnification,
-                            range = 0.95f..1.20f,
-                            enabled = settings.lensEnabled,
-                            onChange = { v -> repository.updateSettings { it.copy(lensMagnification = v) } }
-                        )
-                        HorizontalDivider(color = palette.divider, modifier = Modifier.padding(vertical = 6.dp))
-                        StudioSwitchRow(
-                            title = "Soft Optical Rim on Cards",
-                            subtitle = "Seamless glass edge light across all boxes",
-                            checked = settings.lensOnCardsBevel,
-                            onToggle = { on -> repository.updateSettings { it.copy(lensOnCardsBevel = on) } }
-                        )
-                    }
-
-                    // Transparency & Frost
-                    GlassCard(cornerRadius = 24.dp, padding = PaddingValues(16.dp)) {
-                        StudioHeader(Icons.Rounded.Layers, "Glass Opacity & Frost")
-                        Spacer(Modifier.height(8.dp))
-                        StudioSliderRow(
-                            label = if (settings.syncBarToAllUi) "Unified Glass Opacity (All UI)" else "Bottom Bar Opacity",
-                            valueText = "${(settings.barOpacity * 100).roundToInt()}%",
-                            value = settings.barOpacity,
-                            range = 0.18f..0.98f,
-                            onChange = { v -> repository.updateSettings { it.copy(barOpacity = v) } }
-                        )
-                        if (!settings.syncBarToAllUi) {
-                            if (!settings.syncBarToAllUi) StudioSliderRow(
-                                label = "Card Glass Opacity",
-                                valueText = "${(settings.glassOpacity * 100).roundToInt()}%",
-                                value = settings.glassOpacity,
-                                range = 0.08f..0.96f,
-                                onChange = { v -> repository.updateSettings { it.copy(glassOpacity = v) } }
-                            )
-                            if (!settings.syncBarToAllUi) StudioSliderRow(
-                                label = "Strong Card Opacity",
-                                valueText = "${(settings.strongGlassOpacity * 100).roundToInt()}%",
-                                value = settings.strongGlassOpacity,
-                                range = 0.20f..0.98f,
-                                onChange = { v -> repository.updateSettings { it.copy(strongGlassOpacity = v) } }
+                            HorizontalDivider(color = palette.divider, modifier = Modifier.padding(vertical = 4.dp))
+                            StudioCheckRow(
+                                title = "Auto Contrast Lock",
+                                subtitle = "Keeps text readable on any custom bg/color",
+                                checked = settings.autoContrastLock,
+                                onToggle = { on -> repository.updateSettings { it.copy(autoContrastLock = on) } }
                             )
                         }
-                        StudioSliderRow(
-                            label = "Frost Blur Depth",
-                            valueText = "${settings.blurRadiusDp.roundToInt()} dp",
-                            value = settings.blurRadiusDp,
-                            range = 0f..60f,
-                            onChange = { v -> repository.updateSettings { it.copy(blurRadiusDp = v) } }
-                        )
-                    }
-                }
 
-                1 -> {
-                    // TAB 2: SEAMLESS 3D DEPTH, LIGHTING ANGLE & GEOMETRY
-                    GlassCard(cornerRadius = 24.dp, padding = PaddingValues(16.dp)) {
-                        StudioHeader(Icons.Rounded.AutoAwesome, "Seamless 3D Depth & Edge Light")
-                        Spacer(Modifier.height(8.dp))
-                        StudioSwitchRow(
-                            title = "3D Glass Icons & Depth",
-                            subtitle = "Soft directional shade & exterior shadow",
-                            checked = settings.iconGlow3d,
-                            onToggle = { on -> repository.updateSettings { it.copy(iconGlow3d = on) } }
-                        )
-                        StudioSliderRow(
-                            label = if (settings.syncBarToAllUi) "Unified 3D Depth (All UI)" else "Section Bar 3D Depth",
-                            valueText = "${(settings.barDepth3d * 100).roundToInt()}%",
-                            value = settings.barDepth3d,
-                            range = 0f..1f,
-                            onChange = { v -> repository.updateSettings { it.copy(barDepth3d = v) } }
-                        )
-                        StudioSliderRow(
-                            label = if (settings.syncBarToAllUi) "Unified Specular Rim Glow" else "Rim Specular Glow",
-                            valueText = "${(settings.borderGlow * 100).roundToInt()}%",
-                            value = settings.borderGlow,
-                            range = 0f..1.5f,
-                            onChange = { v -> repository.updateSettings { it.copy(borderGlow = v) } }
-                        )
-                        if (!settings.syncBarToAllUi) {
+                        // Optical Lens Controls
+                        GlassCard(cornerRadius = 24.dp, padding = PaddingValues(16.dp)) {
+                            StudioHeader(Icons.Rounded.Visibility, "Optical Lens")
+                            Spacer(Modifier.height(8.dp))
+                            StudioSwitchRow(
+                                title = "Glass Lens Refraction",
+                                subtitle = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) "AGSL bending active" else "Soft rim mode (API < 33)",
+                                checked = settings.lensEnabled,
+                                onToggle = { on -> repository.updateSettings { it.copy(lensEnabled = on) } }
+                            )
+                            StudioSliderRow(
+                                label = "Bend Intensity",
+                                valueText = "${(settings.lensBendStrength * 100).roundToInt()}%",
+                                value = settings.lensBendStrength,
+                                range = 0f..1f,
+                                enabled = settings.lensEnabled,
+                                onChange = { v -> repository.updateSettings { it.copy(lensBendStrength = v) } }
+                            )
+                            StudioSliderRow(
+                                label = "Glass Thickness",
+                                valueText = "${(settings.glassThickness * 100).roundToInt()}%",
+                                value = settings.glassThickness,
+                                range = 0f..1f,
+                                onChange = { v -> repository.updateSettings { it.copy(glassThickness = v) } }
+                            )
+                            StudioSliderRow(
+                                label = "Prism Dispersion",
+                                valueText = "${(settings.chromaticDispersion * 100).roundToInt()}%",
+                                value = settings.chromaticDispersion,
+                                range = 0f..1f,
+                                enabled = settings.lensEnabled,
+                                onChange = { v -> repository.updateSettings { it.copy(chromaticDispersion = v) } }
+                            )
+                            StudioSliderRow(
+                                label = "Magnification",
+                                valueText = String.format("%.2fx", settings.lensMagnification),
+                                value = settings.lensMagnification,
+                                range = 0.95f..1.20f,
+                                enabled = settings.lensEnabled,
+                                onChange = { v -> repository.updateSettings { it.copy(lensMagnification = v) } }
+                            )
                             HorizontalDivider(color = palette.divider, modifier = Modifier.padding(vertical = 6.dp))
-                            if (!settings.syncBarToAllUi) StudioSliderRow(
-                                label = "Card / Box 3D Depth",
-                                valueText = "${(settings.cardDepth3d * 100).roundToInt()}%",
-                                value = settings.cardDepth3d,
-                                range = 0f..1f,
-                                onChange = { v -> repository.updateSettings { it.copy(cardDepth3d = v) } }
+                            StudioSwitchRow(
+                                title = "Soft Rim on Cards",
+                                subtitle = "Seamless edge light on boxes",
+                                checked = settings.lensOnCardsBevel,
+                                onToggle = { on -> repository.updateSettings { it.copy(lensOnCardsBevel = on) } }
                             )
-                            if (!settings.syncBarToAllUi) StudioSliderRow(
-                                label = "Icon 3D Depth",
-                                valueText = "${(settings.iconDepth3d * 100).roundToInt()}%",
-                                value = settings.iconDepth3d,
-                                range = 0f..1f,
-                                enabled = settings.iconGlow3d,
-                                onChange = { v -> repository.updateSettings { it.copy(iconDepth3d = v) } }
+                        }
+
+                        // Transparency & Frost
+                        GlassCard(cornerRadius = 24.dp, padding = PaddingValues(16.dp)) {
+                            StudioHeader(Icons.Rounded.Layers, "Opacity & Frost")
+                            Spacer(Modifier.height(8.dp))
+                            StudioSliderRow(
+                                label = if (settings.syncBarToAllUi) "Unified Opacity" else "Bar Opacity",
+                                valueText = "${(settings.barOpacity * 100).roundToInt()}%",
+                                value = settings.barOpacity,
+                                range = 0.18f..0.98f,
+                                onChange = { v -> repository.updateSettings { it.copy(barOpacity = v) } }
                             )
-                            if (!settings.syncBarToAllUi) StudioSliderRow(
-                                label = "Icon Edge Light",
-                                valueText = "${(settings.iconGlowStrength * 100).roundToInt()}%",
-                                value = settings.iconGlowStrength,
+                            if (!settings.syncBarToAllUi) {
+                                StudioSliderRow(
+                                    label = "Card Opacity",
+                                    valueText = "${(settings.glassOpacity * 100).roundToInt()}%",
+                                    value = settings.glassOpacity,
+                                    range = 0.08f..0.96f,
+                                    onChange = { v -> repository.updateSettings { it.copy(glassOpacity = v) } }
+                                )
+                                StudioSliderRow(
+                                    label = "Strong Card Opacity",
+                                    valueText = "${(settings.strongGlassOpacity * 100).roundToInt()}%",
+                                    value = settings.strongGlassOpacity,
+                                    range = 0.20f..0.98f,
+                                    onChange = { v -> repository.updateSettings { it.copy(strongGlassOpacity = v) } }
+                                )
+                            }
+                            StudioSliderRow(
+                                label = "Frost Blur",
+                                valueText = "${settings.blurRadiusDp.roundToInt()} dp",
+                                value = settings.blurRadiusDp,
+                                range = 0f..60f,
+                                onChange = { v -> repository.updateSettings { it.copy(blurRadiusDp = v) } }
+                            )
+                        }
+                    }
+
+                    1 -> {
+                        // TAB 2: SEAMLESS 3D DEPTH, LIGHTING & GEOMETRY
+                        GlassCard(cornerRadius = 24.dp, padding = PaddingValues(16.dp)) {
+                            StudioHeader(Icons.Rounded.AutoAwesome, "3D Depth & Edge Light")
+                            Spacer(Modifier.height(8.dp))
+                            StudioSwitchRow(
+                                title = "3D Glass Icons",
+                                subtitle = "Soft shadow & directional highlight",
+                                checked = settings.iconGlow3d,
+                                onToggle = { on -> repository.updateSettings { it.copy(iconGlow3d = on) } }
+                            )
+                            StudioSliderRow(
+                                label = if (settings.syncBarToAllUi) "Unified 3D Depth" else "Bar 3D Depth",
+                                valueText = "${(settings.barDepth3d * 100).roundToInt()}%",
+                                value = settings.barDepth3d,
+                                range = 0f..1f,
+                                onChange = { v -> repository.updateSettings { it.copy(barDepth3d = v) } }
+                            )
+                            StudioSliderRow(
+                                label = if (settings.syncBarToAllUi) "Unified Rim Glow" else "Rim Glow",
+                                valueText = "${(settings.borderGlow * 100).roundToInt()}%",
+                                value = settings.borderGlow,
                                 range = 0f..1.5f,
-                                enabled = settings.iconGlow3d,
-                                onChange = { v -> repository.updateSettings { it.copy(iconGlowStrength = v) } }
+                                onChange = { v -> repository.updateSettings { it.copy(borderGlow = v) } }
                             )
+                            if (!settings.syncBarToAllUi) {
+                                HorizontalDivider(color = palette.divider, modifier = Modifier.padding(vertical = 6.dp))
+                                StudioSliderRow(
+                                    label = "Card 3D Depth",
+                                    valueText = "${(settings.cardDepth3d * 100).roundToInt()}%",
+                                    value = settings.cardDepth3d,
+                                    range = 0f..1f,
+                                    onChange = { v -> repository.updateSettings { it.copy(cardDepth3d = v) } }
+                                )
+                                StudioSliderRow(
+                                    label = "Icon 3D Depth",
+                                    valueText = "${(settings.iconDepth3d * 100).roundToInt()}%",
+                                    value = settings.iconDepth3d,
+                                    range = 0f..1f,
+                                    enabled = settings.iconGlow3d,
+                                    onChange = { v -> repository.updateSettings { it.copy(iconDepth3d = v) } }
+                                )
+                                StudioSliderRow(
+                                    label = "Icon Edge Light",
+                                    valueText = "${(settings.iconGlowStrength * 100).roundToInt()}%",
+                                    value = settings.iconGlowStrength,
+                                    range = 0f..1.5f,
+                                    enabled = settings.iconGlow3d,
+                                    onChange = { v -> repository.updateSettings { it.copy(iconGlowStrength = v) } }
+                                )
+                            }
                         }
-                    }
 
-                    GlassCard(cornerRadius = 24.dp, padding = PaddingValues(16.dp)) {
-                        StudioHeader(Icons.Rounded.Layers, "Lighting & Geometry")
-                        Spacer(Modifier.height(8.dp))
-                        StudioSliderRow(
-                            label = "Light Source Angle",
-                            valueText = "${settings.lightAngleDeg.roundToInt()}°",
-                            value = settings.lightAngleDeg,
-                            range = 0f..360f,
-                            onChange = { v -> repository.updateSettings { it.copy(lightAngleDeg = v) } }
-                        )
-                        StudioSliderRow(label = "Scroll Light Refraction", valueText = "${(settings.scrollLight * 100).roundToInt()}%", value = settings.scrollLight, range = 0f..1f, onChange = { v -> repository.updateSettings { it.copy(scrollLight = v) } })
-                        StudioSliderRow(label = "Light Bend", valueText = "${(settings.lightBend * 100).roundToInt()}%", value = settings.lightBend, range = 0f..1f, onChange = { v -> repository.updateSettings { it.copy(lightBend = v) } })
-                        StudioSliderRow(label = "Liquid Press Morph", valueText = "${(settings.pressMorph * 100).roundToInt()}%", value = settings.pressMorph, range = 0f..1f, onChange = { v -> repository.updateSettings { it.copy(pressMorph = v) } })
-                        StudioSliderRow(label = "UI Animation Speed", valueText = "${(settings.animSpeed * 100).roundToInt()}%", value = settings.animSpeed, range = 0.5f..2f, onChange = { v -> repository.updateSettings { it.copy(animSpeed = v) } })
-                        StudioSliderRow(label = "Outer Soft Glow", valueText = "${(settings.outerGlow * 100).roundToInt()}%", value = settings.outerGlow, range = 0f..1f, onChange = { v -> repository.updateSettings { it.copy(outerGlow = v) } })
-                        StudioSliderRow(label = "Edge Light Refraction", valueText = "${(settings.edgeRefraction * 100).roundToInt()}%", value = settings.edgeRefraction, range = 0f..1f, onChange = { v -> repository.updateSettings { it.copy(edgeRefraction = v) } })
-                        StudioSliderRow(label = "Wallpaper Light Width", valueText = "${(settings.lightWidth * 100).roundToInt()}%", value = settings.lightWidth, range = 0f..1f, onChange = { v -> repository.updateSettings { it.copy(lightWidth = v) } })
-                        StudioSliderRow(
-                            label = "Corner Roundness",
-                            valueText = "${(settings.cornerScale * 100).roundToInt()}%",
-                            value = settings.cornerScale,
-                            range = 0.55f..1.40f,
-                            onChange = { v -> repository.updateSettings { it.copy(cornerScale = v) } }
-                        )
-                        StudioSliderRow(
-                            label = "Border Thickness",
-                            valueText = String.format("%.1f dp", settings.borderWidthDp),
-                            value = settings.borderWidthDp,
-                            range = 0.5f..2.6f,
-                            onChange = { v -> repository.updateSettings { it.copy(borderWidthDp = v) } }
-                        )
-                    }
-                }
-
-                2 -> {
-                    // TAB 3: LIVE ANIMATED BACKGROUNDS (4 SOFT STYLES) + COLORS & GRADIENT
-                    GlassCard(cornerRadius = 24.dp, padding = PaddingValues(16.dp)) {
-                        StudioHeader(Icons.Rounded.AutoAwesome, "Live Background")
-                        Spacer(Modifier.height(8.dp))
-                        StudioSwitchRow(
-                            title = "Animated Live Background",
-                            subtitle = "Soft background motion shining through liquid glass",
-                            checked = settings.liveBgEnabled,
-                            onToggle = { on -> repository.updateSettings { it.copy(liveBgEnabled = on) } }
-                        )
-                        if (settings.liveBgEnabled) {
-                            Spacer(Modifier.height(8.dp))
-                            val bgStyles = LiveBgStyle.entries
-                            GlassSegmentedControl(
-                                options = bgStyles.map { it.label },
-                                selectedIndex = bgStyles.indexOf(settings.liveBgStyle).coerceAtLeast(0),
-                                onSelect = { idx -> repository.updateSettings { it.copy(liveBgStyle = bgStyles[idx]) } }
-                            )
+                        GlassCard(cornerRadius = 24.dp, padding = PaddingValues(16.dp)) {
+                            StudioHeader(Icons.Rounded.Contrast, "Lighting & Geometry")
                             Spacer(Modifier.height(8.dp))
                             StudioSliderRow(
-                                label = "Live Bg Intensity",
-                                valueText = "${(settings.liveBgIntensity * 100).roundToInt()}%",
-                                value = settings.liveBgIntensity,
-                                range = 0f..1f,
-                                onChange = { v -> repository.updateSettings { it.copy(liveBgIntensity = v) } }
+                                label = "Light Angle",
+                                valueText = "${settings.lightAngleDeg.roundToInt()}°",
+                                value = settings.lightAngleDeg,
+                                range = 0f..360f,
+                                onChange = { v -> repository.updateSettings { it.copy(lightAngleDeg = v) } }
                             )
-                            StudioSliderRow(
-                                label = "Animation Speed",
-                                valueText = String.format("%.1fx", settings.liveBgSpeed),
-                                value = settings.liveBgSpeed,
-                                range = 0.2f..2.0f,
-                                onChange = { v -> repository.updateSettings { it.copy(liveBgSpeed = v) } }
-                            )
+                            StudioSliderRow("Glass Sheen Sweep", "${(settings.glassSheenSweep * 100).roundToInt()}%", settings.glassSheenSweep, 0f..1f) { v ->
+                                repository.updateSettings { it.copy(glassSheenSweep = v) }
+                            }
+                            StudioSliderRow("Scroll Light", "${(settings.scrollLight * 100).roundToInt()}%", settings.scrollLight, 0f..1f) { v ->
+                                repository.updateSettings { it.copy(scrollLight = v) }
+                            }
+                            StudioSliderRow("Light Bend", "${(settings.lightBend * 100).roundToInt()}%", settings.lightBend, 0f..1f) { v ->
+                                repository.updateSettings { it.copy(lightBend = v) }
+                            }
+                            StudioSliderRow("Light Width", "${(settings.lightWidth * 100).roundToInt()}%", settings.lightWidth, 0f..1f) { v ->
+                                repository.updateSettings { it.copy(lightWidth = v) }
+                            }
+                            StudioSliderRow("Edge Refraction", "${(settings.edgeRefraction * 100).roundToInt()}%", settings.edgeRefraction, 0f..1f) { v ->
+                                repository.updateSettings { it.copy(edgeRefraction = v) }
+                            }
+                            StudioSliderRow("Outer Soft Glow", "${(settings.outerGlow * 100).roundToInt()}%", settings.outerGlow, 0f..1f) { v ->
+                                repository.updateSettings { it.copy(outerGlow = v) }
+                            }
+                            StudioSliderRow("Corner Roundness", "${(settings.cornerScale * 100).roundToInt()}%", settings.cornerScale, 0.55f..1.40f) { v ->
+                                repository.updateSettings { it.copy(cornerScale = v) }
+                            }
+                            StudioSliderRow("Border Thickness", String.format("%.1f dp", settings.borderWidthDp), settings.borderWidthDp, 0.5f..2.6f) { v ->
+                                repository.updateSettings { it.copy(borderWidthDp = v) }
+                            }
                         }
                     }
 
-                    GlassCard(cornerRadius = 24.dp, padding = PaddingValues(16.dp)) {
-                        StudioHeader(Icons.Rounded.Palette, "Theme & Accent Color")
-                        Spacer(Modifier.height(10.dp))
-                        val themeModes = ThemeMode.entries
-                        GlassSegmentedControl(
-                            options = listOf("System", "Light", "Dark"),
-                            selectedIndex = themeModes.indexOf(settings.themeMode).coerceAtLeast(0),
-                            onSelect = { idx -> repository.updateSettings { it.copy(themeMode = themeModes[idx]) } }
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        ColorSwatchRow(
-                            label = "Accent",
-                            swatches = HorizonAccents.palette,
-                            selectedColor = palette.accent,
-                            onPick = { c -> repository.updateSettings { it.copy(customAccentArgb = c.toArgb().toLong()) } },
-                            onReset = { repository.updateSettings { it.copy(customAccentArgb = 0L) } }
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        HslColorSliders(
-                            color = palette.accent,
-                            onChange = { c -> repository.updateSettings { it.copy(customAccentArgb = c.toArgb().toLong()) } }
-                        )
-                    }
-
-                    GlassCard(cornerRadius = 24.dp, padding = PaddingValues(16.dp)) {
-                        StudioHeader(Icons.Rounded.Layers, "Background Gradient & Tint")
-                        Spacer(Modifier.height(10.dp))
-                        GlassSegmentedControl(
-                            options = listOf("Top", "Middle", "Bottom"),
-                            selectedIndex = bgSlot,
-                            onSelect = { bgSlot = it }
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        val activeBgColor = when (bgSlot) {
-                            0 -> palette.bgTop
-                            1 -> palette.bgMid
-                            else -> palette.bgBottom
+                    2 -> {
+                        // TAB 3: LIVE BACKGROUNDS (5 STYLES) + COLORS & GRADIENT
+                        GlassCard(cornerRadius = 24.dp, padding = PaddingValues(16.dp)) {
+                            StudioHeader(Icons.Rounded.AutoAwesome, "Live Background")
+                            Spacer(Modifier.height(8.dp))
+                            StudioSwitchRow(
+                                title = "Animated Backdrop",
+                                subtitle = "Soft light shining through glass",
+                                checked = settings.liveBgEnabled,
+                                onToggle = { on -> repository.updateSettings { it.copy(liveBgEnabled = on) } }
+                            )
+                            if (settings.liveBgEnabled) {
+                                Spacer(Modifier.height(8.dp))
+                                val bgStyles = LiveBgStyle.entries
+                                GlassSegmentedControl(
+                                    options = bgStyles.map { it.label },
+                                    selectedIndex = bgStyles.indexOf(settings.liveBgStyle).coerceAtLeast(0),
+                                    onSelect = { idx -> repository.updateSettings { it.copy(liveBgStyle = bgStyles[idx]) } }
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                StudioSliderRow(
+                                    label = "Intensity",
+                                    valueText = "${(settings.liveBgIntensity * 100).roundToInt()}%",
+                                    value = settings.liveBgIntensity,
+                                    range = 0f..1f,
+                                    onChange = { v -> repository.updateSettings { it.copy(liveBgIntensity = v) } }
+                                )
+                                StudioSliderRow(
+                                    label = "Speed",
+                                    valueText = String.format("%.1fx", settings.liveBgSpeed),
+                                    value = settings.liveBgSpeed,
+                                    range = 0.2f..2.0f,
+                                    onChange = { v -> repository.updateSettings { it.copy(liveBgSpeed = v) } }
+                                )
+                            }
                         }
-                        ColorSwatchRow(
-                            label = when (bgSlot) { 0 -> "Top"; 1 -> "Mid"; else -> "Bottom" },
-                            swatches = BG_SWATCHES,
-                            selectedColor = activeBgColor,
-                            onPick = { c ->
-                                val argb = c.toArgb().toLong()
-                                repository.updateSettings { s ->
-                                    when (bgSlot) {
-                                        0 -> s.copy(customBgTopArgb = argb)
-                                        1 -> s.copy(customBgMidArgb = argb)
-                                        else -> s.copy(customBgBottomArgb = argb)
-                                    }
-                                }
-                            },
-                            onReset = {
-                                repository.updateSettings { s ->
-                                    when (bgSlot) {
-                                        0 -> s.copy(customBgTopArgb = 0L)
-                                        1 -> s.copy(customBgMidArgb = 0L)
-                                        else -> s.copy(customBgBottomArgb = 0L)
-                                    }
-                                }
-                            }
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        HslColorSliders(
-                            color = activeBgColor,
-                            onChange = { c ->
-                                val argb = c.toArgb().toLong()
-                                repository.updateSettings { s ->
-                                    when (bgSlot) {
-                                        0 -> s.copy(customBgTopArgb = argb)
-                                        1 -> s.copy(customBgMidArgb = argb)
-                                        else -> s.copy(customBgBottomArgb = argb)
-                                    }
-                                }
-                            }
-                        )
-                        HorizontalDivider(color = palette.divider, modifier = Modifier.padding(vertical = 8.dp))
-                        StudioSliderRow(
-                            label = "Gradient Angle",
-                            valueText = "${settings.gradientAngleDeg.roundToInt()}°",
-                            value = settings.gradientAngleDeg,
-                            range = 0f..360f,
-                            onChange = { v -> repository.updateSettings { it.copy(gradientAngleDeg = v) } }
-                        )
-                        StudioSliderRow(
-                            label = "Middle Stop Position",
-                            valueText = "${(settings.gradientCenterStop * 100).roundToInt()}%",
-                            value = settings.gradientCenterStop,
-                            range = 0.10f..0.90f,
-                            onChange = { v -> repository.updateSettings { it.copy(gradientCenterStop = v) } }
-                        )
-                        StudioSliderRow(
-                            label = "Gradient Intensity",
-                            valueText = "${(settings.gradientIntensity * 100).roundToInt()}%",
-                            value = settings.gradientIntensity,
-                            range = 0f..1.5f,
-                            onChange = { v -> repository.updateSettings { it.copy(gradientIntensity = v) } }
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        Text("Glass Tint", color = palette.textSecondary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.height(6.dp))
-                        val tints = CardTintMode.entries
-                        GlassSegmentedControl(
-                            options = tints.map { it.label },
-                            selectedIndex = tints.indexOf(settings.cardTintMode).coerceAtLeast(0),
-                            onSelect = { idx -> repository.updateSettings { it.copy(cardTintMode = tints[idx]) } }
-                        )
-                    }
-                }
 
-                else -> {
-                    // TAB 4: MOTION PHYSICS & BAR SEPARATION
-                    GlassCard(cornerRadius = 24.dp, padding = PaddingValues(16.dp)) {
-                        StudioHeader(Icons.Rounded.WaterDrop, "Watery Motion & Bounce")
-                        Spacer(Modifier.height(10.dp))
-                        val motionStyles = MotionStyle.entries
-                        GlassSegmentedControl(
-                            options = motionStyles.map { it.label },
-                            selectedIndex = motionStyles.indexOf(settings.motionStyle).coerceAtLeast(0),
-                            onSelect = { idx -> repository.updateSettings { it.copy(motionStyle = motionStyles[idx]) } }
-                        )
-                        if (settings.motionStyle == MotionStyle.WATERY_BOUNCE) {
+                        GlassCard(cornerRadius = 24.dp, padding = PaddingValues(16.dp)) {
+                            StudioHeader(Icons.Rounded.Palette, "Theme & Accent")
                             Spacer(Modifier.height(10.dp))
-                            StudioSliderRow(
-                                label = "Bounce Elasticity",
-                                valueText = "${(settings.bounceStrength * 100).roundToInt()}%",
-                                value = settings.bounceStrength,
-                                range = 0.05f..1.0f,
-                                onChange = { v -> repository.updateSettings { it.copy(bounceStrength = v) } }
+                            val themeModes = ThemeMode.entries
+                            GlassSegmentedControl(
+                                options = listOf("System", "Light", "Dark"),
+                                selectedIndex = themeModes.indexOf(settings.themeMode).coerceAtLeast(0),
+                                onSelect = { idx -> repository.updateSettings { it.copy(themeMode = themeModes[idx]) } }
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            ColorSwatchRow(
+                                label = "Accent",
+                                swatches = HorizonAccents.palette,
+                                selectedColor = palette.accent,
+                                onPick = { c -> repository.updateSettings { it.copy(customAccentArgb = c.toArgb().toLong()) } },
+                                onReset = { repository.updateSettings { it.copy(customAccentArgb = 0L) } }
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            HslColorSliders(
+                                slotKey = "accent",
+                                color = palette.accent,
+                                onChange = { c -> repository.updateSettings { it.copy(customAccentArgb = c.toArgb().toLong()) } }
+                            )
+                        }
+
+                        GlassCard(cornerRadius = 24.dp, padding = PaddingValues(16.dp)) {
+                            StudioHeader(Icons.Rounded.Layers, "Gradient & Tint")
+                            Spacer(Modifier.height(10.dp))
+                            GlassSegmentedControl(
+                                options = listOf("Top", "Middle", "Bottom"),
+                                selectedIndex = bgSlot,
+                                onSelect = { bgSlot = it }
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            val activeBgColor = when (bgSlot) {
+                                0 -> palette.bgTop
+                                1 -> palette.bgMid
+                                else -> palette.bgBottom
+                            }
+                            ColorSwatchRow(
+                                label = when (bgSlot) { 0 -> "Top"; 1 -> "Mid"; else -> "Bottom" },
+                                swatches = BG_SWATCHES,
+                                selectedColor = activeBgColor,
+                                onPick = { c ->
+                                    val argb = c.toArgb().toLong()
+                                    repository.updateSettings { s ->
+                                        when (bgSlot) {
+                                            0 -> s.copy(customBgTopArgb = argb)
+                                            1 -> s.copy(customBgMidArgb = argb)
+                                            else -> s.copy(customBgBottomArgb = argb)
+                                        }
+                                    }
+                                },
+                                onReset = {
+                                    repository.updateSettings { s ->
+                                        when (bgSlot) {
+                                            0 -> s.copy(customBgTopArgb = 0L)
+                                            1 -> s.copy(customBgMidArgb = 0L)
+                                            else -> s.copy(customBgBottomArgb = 0L)
+                                        }
+                                    }
+                                }
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            HslColorSliders(
+                                slotKey = "bg_$bgSlot",
+                                color = activeBgColor,
+                                onChange = { c ->
+                                    val argb = c.toArgb().toLong()
+                                    repository.updateSettings { s ->
+                                        when (bgSlot) {
+                                            0 -> s.copy(customBgTopArgb = argb)
+                                            1 -> s.copy(customBgMidArgb = argb)
+                                            else -> s.copy(customBgBottomArgb = argb)
+                                        }
+                                    }
+                                }
+                            )
+                            HorizontalDivider(color = palette.divider, modifier = Modifier.padding(vertical = 8.dp))
+                            StudioSliderRow("Angle", "${settings.gradientAngleDeg.roundToInt()}°", settings.gradientAngleDeg, 0f..360f) { v ->
+                                repository.updateSettings { it.copy(gradientAngleDeg = v) }
+                            }
+                            StudioSliderRow("Center Stop", "${(settings.gradientCenterStop * 100).roundToInt()}%", settings.gradientCenterStop, 0.10f..0.90f) { v ->
+                                repository.updateSettings { it.copy(gradientCenterStop = v) }
+                            }
+                            StudioSliderRow("Intensity", "${(settings.gradientIntensity * 100).roundToInt()}%", settings.gradientIntensity, 0f..1.5f) { v ->
+                                repository.updateSettings { it.copy(gradientIntensity = v) }
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            Text("Glass Tint", color = palette.textSecondary, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                            Spacer(Modifier.height(6.dp))
+                            val tints = CardTintMode.entries
+                            GlassSegmentedControl(
+                                options = tints.map { it.label },
+                                selectedIndex = tints.indexOf(settings.cardTintMode).coerceAtLeast(0),
+                                onSelect = { idx -> repository.updateSettings { it.copy(cardTintMode = tints[idx]) } }
                             )
                         }
                     }
 
-                    GlassCard(cornerRadius = 24.dp, padding = PaddingValues(16.dp)) {
-                        StudioHeader(Icons.Rounded.Layers, "Bottom Section Bar Style")
-                        Spacer(Modifier.height(10.dp))
-                        val barStyles = BarSeparationStyle.entries
-                        GlassSegmentedControl(
-                            options = barStyles.map { it.label },
-                            selectedIndex = barStyles.indexOf(settings.barSeparationStyle).coerceAtLeast(0),
-                            onSelect = { idx -> repository.updateSettings { it.copy(barSeparationStyle = barStyles[idx]) } }
+                    else -> {
+                        // TAB 4: CREATIVE ANIMATIONS, PHYSICS, DENSITY & BAR STYLE
+                        GlassCard(cornerRadius = 24.dp, padding = PaddingValues(16.dp)) {
+                            StudioHeader(Icons.Rounded.Animation, "Page Transitions")
+                            Spacer(Modifier.height(10.dp))
+                            val trStyles = TabTransitionStyle.entries
+                            GlassSegmentedControl(
+                                options = trStyles.map { it.label },
+                                selectedIndex = trStyles.indexOf(settings.tabTransitionStyle).coerceAtLeast(0),
+                                onSelect = { idx -> repository.updateSettings { it.copy(tabTransitionStyle = trStyles[idx]) } }
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            StudioSwitchRow(
+                                title = "Card Cascade Reveal",
+                                subtitle = "Staggered spring entry on screens",
+                                checked = settings.staggerCards,
+                                onToggle = { on -> repository.updateSettings { it.copy(staggerCards = on) } }
+                            )
+                            HorizontalDivider(color = palette.divider, modifier = Modifier.padding(vertical = 4.dp))
+                            StudioSwitchRow(
+                                title = "Tick Spark Burst",
+                                subtitle = "Stroke draw-in + radial micro-burst",
+                                checked = settings.tickBurstEnabled,
+                                onToggle = { on -> repository.updateSettings { it.copy(tickBurstEnabled = on) } }
+                            )
+                            HorizontalDivider(color = palette.divider, modifier = Modifier.padding(vertical = 4.dp))
+                            StudioSwitchRow(
+                                title = "Rolling Digit Flip",
+                                subtitle = "Odometer flip on timers & clocks",
+                                checked = settings.rollingDigits,
+                                onToggle = { on -> repository.updateSettings { it.copy(rollingDigits = on) } }
+                            )
+                        }
+
+                        GlassCard(cornerRadius = 24.dp, padding = PaddingValues(16.dp)) {
+                            StudioHeader(Icons.Rounded.WaterDrop, "Motion Physics")
+                            Spacer(Modifier.height(10.dp))
+                            val motionStyles = MotionStyle.entries
+                            GlassSegmentedControl(
+                                options = motionStyles.map { it.label },
+                                selectedIndex = motionStyles.indexOf(settings.motionStyle).coerceAtLeast(0),
+                                onSelect = { idx -> repository.updateSettings { it.copy(motionStyle = motionStyles[idx]) } }
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            if (settings.motionStyle == MotionStyle.WATERY_BOUNCE || settings.motionStyle == MotionStyle.CINEMATIC) {
+                                StudioSliderRow(
+                                    label = "Bounce Elasticity",
+                                    valueText = "${(settings.bounceStrength * 100).roundToInt()}%",
+                                    value = settings.bounceStrength,
+                                    range = 0.05f..1.0f,
+                                    onChange = { v -> repository.updateSettings { it.copy(bounceStrength = v) } }
+                                )
+                            }
+                            StudioSliderRow("UI Speed", "${(settings.animSpeed * 100).roundToInt()}%", settings.animSpeed, 0.5f..2.0f) { v ->
+                                repository.updateSettings { it.copy(animSpeed = v) }
+                            }
+                            StudioSliderRow("Liquid Press Morph", "${(settings.pressMorph * 100).roundToInt()}%", settings.pressMorph, 0f..1f) { v ->
+                                repository.updateSettings { it.copy(pressMorph = v) }
+                            }
+                            StudioSliderRow("Spacing Density", "${(settings.densityScale * 100).roundToInt()}%", settings.densityScale, 0.85f..1.15f) { v ->
+                                repository.updateSettings { it.copy(densityScale = v) }
+                            }
+                        }
+
+                        GlassCard(cornerRadius = 24.dp, padding = PaddingValues(16.dp)) {
+                            StudioHeader(Icons.Rounded.Layers, "Bottom Bar Style")
+                            Spacer(Modifier.height(10.dp))
+                            val barStyles = BarSeparationStyle.entries
+                            GlassSegmentedControl(
+                                options = barStyles.map { it.label },
+                                selectedIndex = barStyles.indexOf(settings.barSeparationStyle).coerceAtLeast(0),
+                                onSelect = { idx -> repository.updateSettings { it.copy(barSeparationStyle = barStyles[idx]) } }
+                            )
+                        }
+
+                        GlassPillButton(
+                            label = "Reset to Logo Default",
+                            icon = Icons.Rounded.Refresh,
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { repository.updateSettings { applyGlassPreset(GlassPreset.LOGO_GRAPHITE, it) } }
                         )
                     }
-
-                    GlassPillButton(
-                        label = "Reset to Logo Default",
-                        icon = Icons.Rounded.Refresh,
-                        modifier = Modifier.fillMaxWidth(),
-                        onClick = { repository.updateSettings { applyGlassPreset(GlassPreset.LOGO_GRAPHITE, it) } }
-                    )
                 }
             }
         }
@@ -652,8 +818,8 @@ fun AppearanceStudioScreen(
 }
 
 /**
- * Interactive Live Optical Lens Sandbox showing the user's selected Live Background
- * flowing directly behind a draggable thick-glass refracting bar!
+ * Interactive Live Optical Lens Sandbox showing the selected Live Background
+ * flowing directly behind a draggable thick-glass refracting bar.
  */
 @Composable
 private fun LiveOpticalLensPreview(
@@ -683,19 +849,19 @@ private fun LiveOpticalLensPreview(
 
     Box(
         modifier = modifier
-            .height(152.dp)
+            .height(144.dp)
             .drawBehind {
+                if (size.width <= 1f || size.height <= 1f) return@drawBehind
                 drawOuterOnlyShadow(
                     cornerRadiusPx = boxRadiusPx,
                     elevationDp = 4f + palette.cardDepth3d * 8f,
                     lightAngleDeg = palette.lightAngleDeg,
-                    alphaStrength = if (palette.isDark) 0.9f else 0.45f
+                    alphaStrength = if (palette.isDark) 0.9f else 0.42f
                 )
             }
             .clip(boxShape)
             .border(palette.borderWidthDp.coerceIn(0.6f, 1.6f).dp, palette.borderHighlight, boxShape)
     ) {
-        // Recorded pattern + live animated background behind the lens bar
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -705,6 +871,7 @@ private fun LiveOpticalLensPreview(
                     drawLayer(previewBackdrop)
                 }
                 .drawBehind {
+                    if (size.width <= 1f || size.height <= 1f) return@drawBehind
                     val cx = size.width * 0.5f
                     val cy = size.height * 0.5f
                     val r = maxOf(size.width, size.height) * 0.65f
@@ -730,7 +897,8 @@ private fun LiveOpticalLensPreview(
             }
 
             Canvas(modifier = Modifier.fillMaxSize()) {
-                val lineCol = palette.accentBright.copy(alpha = if (palette.isDark) 0.22f else 0.24f)
+                if (size.width <= 1f || size.height <= 1f) return@Canvas
+                val lineCol = palette.accentBright.copy(alpha = if (palette.isDark) 0.22f else 0.20f)
                 var x = 0f
                 while (x < size.width) {
                     drawLine(lineCol, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1.2f)
@@ -746,44 +914,43 @@ private fun LiveOpticalLensPreview(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("TOPR · 24 DEC", color = palette.textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.ExtraBold)
-                Text("08:45:12", color = palette.accentBright, fontSize = 14.5.sp, fontWeight = FontWeight.ExtraBold)
+                Text("TOPR · LIVE", color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold)
+                Text("08:45:12", color = palette.accentText, fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold)
             }
             Row(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 16.dp),
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("Physics Ch.1", color = palette.textSecondary, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
-                Text(if (palette.liveBgEnabled) palette.liveBgStyle.label.uppercase() else "STATIC", color = palette.accentBright, fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold)
+                Text(if (palette.isDark) "DARK GLASS" else "LIGHT GLASS", color = palette.textSecondary, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                Text(if (palette.liveBgEnabled) palette.liveBgStyle.label.uppercase() else "STATIC", color = palette.accentText, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
             }
             Box(
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .size(width = 232.dp, height = 26.dp)
+                    .size(width = 214.dp, height = 25.dp)
                     .clip(RoundedCornerShape(999.dp))
-                    .background(palette.accent.copy(alpha = 0.62f)),
+                    .background(palette.accent.copy(alpha = 0.78f)),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "DRAG GLASS TO BEND LIGHT",
-                    color = Color.White,
-                    fontSize = 11.sp,
+                    text = "DRAG TO BEND LIGHT",
+                    color = palette.onAccent,
+                    fontSize = 10.5.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 0.9.sp
                 )
             }
         }
 
-        // Draggable Floating Lens Slab (single unified rim + exterior-only shadow)
         val popScale by animateFloatAsState(
-            targetValue = if (previewPop) 1.04f else 1.0f,
+            targetValue = if (previewPop) 1.05f else 1.0f,
             animationSpec = motion.floatSpring(),
             label = "lens_pop"
         )
@@ -795,26 +962,27 @@ private fun LiveOpticalLensPreview(
                     scaleX = popScale
                     scaleY = popScale
                 }
-                .width(230.dp)
-                .height(60.dp)
+                .width(228.dp)
+                .height(58.dp)
                 .onGloballyPositioned { coords -> lensOrigin = coords.positionInRoot() }
                 .pointerInput(Unit) {
                     detectDragGestures(
                         onDrag = { change, amount ->
                             change.consume()
                             dragOffset = Offset(
-                                (dragOffset.x + amount.x).coerceIn(-120f, 120f),
-                                (dragOffset.y + amount.y).coerceIn(-75f, 75f)
+                                (dragOffset.x + amount.x).coerceIn(-110f, 110f),
+                                (dragOffset.y + amount.y).coerceIn(-62f, 62f)
                             )
                         }
                     )
                 }
                 .drawBehind {
+                    if (size.width <= 1f || size.height <= 1f) return@drawBehind
                     drawOuterOnlyShadow(
                         cornerRadiusPx = lensRadiusPx,
                         elevationDp = 5f + palette.barDepth3d * 10f,
                         lightAngleDeg = palette.lightAngleDeg,
-                        alphaStrength = if (palette.isDark) 1.0f else 0.50f
+                        alphaStrength = if (palette.isDark) 1.0f else 0.45f
                     )
                 }
                 .clip(lensShape)
@@ -880,7 +1048,7 @@ private fun ColorSwatchRow(
             text = label,
             color = palette.textSecondary,
             fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.ExtraBold,
             modifier = Modifier.width(50.dp)
         )
         Row(
@@ -898,8 +1066,8 @@ private fun ColorSwatchRow(
                         .clip(CircleShape)
                         .background(c)
                         .border(
-                            width = if (isSel) 2.2.dp else 1.dp,
-                            color = if (isSel) Color.White else palette.borderSubtle,
+                            width = if (isSel) 2.4.dp else 1.dp,
+                            color = if (isSel) palette.textPrimary else palette.borderSubtle,
                             shape = CircleShape
                         )
                 )
@@ -908,9 +1076,9 @@ private fun ColorSwatchRow(
         Spacer(Modifier.width(6.dp))
         Text(
             text = "Reset",
-            color = palette.accentBright,
+            color = palette.accentText,
             fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.ExtraBold,
             modifier = Modifier
                 .wateryPress(scaleDown = 0.90f, onClick = onReset)
                 .padding(horizontal = 4.dp, vertical = 2.dp)
@@ -920,15 +1088,25 @@ private fun ColorSwatchRow(
 
 @Composable
 private fun HslColorSliders(
+    slotKey: String,
     color: Color,
     onChange: (Color) -> Unit
 ) {
-    val hsv = remember(color) {
-        FloatArray(3).also { android.graphics.Color.colorToHSV(color.toArgb(), it) }
+    var h by remember(slotKey) {
+        val arr = FloatArray(3)
+        android.graphics.Color.colorToHSV(color.toArgb(), arr)
+        mutableFloatStateOf(arr[0])
     }
-    var h by remember(color) { mutableStateOf(hsv[0]) }
-    var s by remember(color) { mutableStateOf(hsv[1]) }
-    var v by remember(color) { mutableStateOf(hsv[2]) }
+    var s by remember(slotKey) {
+        val arr = FloatArray(3)
+        android.graphics.Color.colorToHSV(color.toArgb(), arr)
+        mutableFloatStateOf(arr[1])
+    }
+    var v by remember(slotKey) {
+        val arr = FloatArray(3)
+        android.graphics.Color.colorToHSV(color.toArgb(), arr)
+        mutableFloatStateOf(arr[2])
+    }
 
     Column {
         StudioSliderRow(
@@ -965,7 +1143,7 @@ private fun HslColorSliders(
 }
 
 @Composable
-private fun StudioHeader(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String) {
+private fun StudioHeader(icon: ImageVector, title: String) {
     val palette = LocalGlassPalette.current
     Row(verticalAlignment = Alignment.CenterVertically) {
         Glass3DIconBadge(icon = icon, size = 30.dp, cornerRadius = 10.dp)
@@ -973,8 +1151,8 @@ private fun StudioHeader(icon: androidx.compose.ui.graphics.vector.ImageVector, 
         Text(
             text = title,
             color = palette.textPrimary,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Bold,
+            fontSize = 14.5.sp,
+            fontWeight = FontWeight.ExtraBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -1002,13 +1180,13 @@ private fun StudioSliderRow(
                 text = label,
                 color = palette.textSecondary.copy(alpha = labelAlpha),
                 fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.Bold
             )
             Text(
                 text = valueText,
-                color = (if (palette.isDark) palette.accentBright else palette.accent).copy(alpha = labelAlpha),
+                color = palette.accentText.copy(alpha = labelAlpha),
                 fontSize = 11.5.sp,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.ExtraBold
             )
         }
         Slider(
@@ -1017,7 +1195,7 @@ private fun StudioSliderRow(
             valueRange = range,
             enabled = enabled,
             colors = SliderDefaults.colors(
-                thumbColor = if (palette.isDark) palette.accentBright else palette.accent,
+                thumbColor = palette.accentText,
                 activeTrackColor = palette.accent,
                 inactiveTrackColor = palette.divider
             ),
@@ -1041,18 +1219,49 @@ private fun StudioSwitchRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(title, color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
-            Text(subtitle, color = palette.textTertiary, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+            Text(title, color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold)
+            Text(subtitle, color = palette.textTertiary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
         }
         Switch(
             checked = checked,
             onCheckedChange = onToggle,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
+                checkedThumbColor = palette.onAccent,
                 checkedTrackColor = palette.accent,
                 uncheckedTrackColor = palette.surfaceGlassSubtle,
                 uncheckedBorderColor = palette.borderSubtle
             )
         )
+    }
+}
+
+@Composable
+private fun StudioCheckRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onToggle: (Boolean) -> Unit
+) {
+    val palette = LocalGlassPalette.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .wateryPress(scaleDown = 0.97f) { onToggle(!checked) },
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Checkbox(
+            checked = checked,
+            onCheckedChange = onToggle,
+            colors = CheckboxDefaults.colors(
+                checkedColor = palette.accent,
+                uncheckedColor = palette.textTertiary,
+                checkmarkColor = palette.onAccent
+            )
+        )
+        Spacer(Modifier.width(4.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold)
+            Text(subtitle, color = palette.textTertiary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        }
     }
 }

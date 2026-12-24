@@ -177,7 +177,7 @@ fun Glass3DIconBadge(
         contentAlignment = Alignment.Center
     ) {
         val iconColor = when {
-            emphasized -> Color.White
+            emphasized -> palette.onAccent
             palette.isDark -> Color(0xFFECF6F2)
             else -> coreTint
         }

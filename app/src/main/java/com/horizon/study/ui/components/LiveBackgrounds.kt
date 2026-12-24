@@ -70,7 +70,8 @@ fun LiveAnimatedBackground(
     Canvas(modifier = modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
-        val alphaScale = if (palette.isDark) k else k * 0.72f
+        if (w <= 2f || h <= 2f) return@Canvas
+        val alphaScale = if (palette.isDark) k else k * 0.68f
 
         when (style) {
             LiveBgStyle.AURORA -> {
@@ -85,7 +86,7 @@ fun LiveAnimatedBackground(
                         1 -> c2
                         else -> c3
                     }
-                    val radius = maxOf(w, h) * (0.52f + band * 0.08f)
+                    val radius = (maxOf(w, h) * (0.52f + band * 0.08f)).coerceAtLeast(10f)
                     drawCircle(
                         brush = Brush.radialGradient(
                             colorStops = arrayOf(
@@ -108,22 +109,22 @@ fun LiveAnimatedBackground(
                     Triple(
                         Offset(w * (0.18f + 0.16f * sin(phase)), h * (0.16f + 0.12f * cos(phase))),
                         c1,
-                        maxOf(w, h) * 0.62f
+                        (maxOf(w, h) * 0.62f).coerceAtLeast(10f)
                     ),
                     Triple(
                         Offset(w * (0.85f + 0.14f * cos(phase + 1.4f)), h * (0.28f + 0.15f * sin(phase + 0.9f))),
                         c2,
-                        maxOf(w, h) * 0.54f
+                        (maxOf(w, h) * 0.54f).coerceAtLeast(10f)
                     ),
                     Triple(
                         Offset(w * (0.24f + 0.18f * cos(phase + 2.8f)), h * (0.78f + 0.10f * sin(phase + 2.1f))),
                         c2,
-                        maxOf(w, h) * 0.58f
+                        (maxOf(w, h) * 0.58f).coerceAtLeast(10f)
                     ),
                     Triple(
                         Offset(w * (0.80f + 0.14f * sin(phase + 4.1f)), h * (0.82f + 0.10f * cos(phase + 3.6f))),
                         c3,
-                        maxOf(w, h) * 0.50f
+                        (maxOf(w, h) * 0.50f).coerceAtLeast(10f)
                     )
                 )
                 pts.forEachIndexed { idx, (center, col, rad) ->
@@ -184,7 +185,7 @@ fun LiveAnimatedBackground(
                     val swayX = p.x + 0.04f * sin(phase + idx * 1.3f)
                     val cx = swayX * w
                     val cy = wrappedY * h
-                    val r = p.radiusFraction * w
+                    val r = (p.radiusFraction * w).coerceAtLeast(6f)
                     val col = when (p.colorSlot) {
                         0 -> c1
                         1 -> c2
@@ -203,6 +204,46 @@ fun LiveAnimatedBackground(
                         ),
                         radius = r,
                         center = Offset(cx, cy)
+                    )
+                }
+            }
+
+            LiveBgStyle.SILK -> {
+                // Diagonal sweeping luminous silk curtains designed to shimmer under optical refraction
+                for (i in 0..3) {
+                    val t = phase + i * 1.55f
+                    val xCenter = w * (0.20f + 0.60f * ((i / 3f) + 0.18f * sin(t * 0.8f)))
+                    val ribbonW = (w * (0.28f + 0.06f * cos(t))).coerceAtLeast(24f)
+                    val col = when (i % 3) {
+                        0 -> c1
+                        1 -> c2
+                        else -> c3
+                    }
+                    val path = Path().apply {
+                        moveTo(xCenter - ribbonW * 0.6f, -h * 0.1f)
+                        cubicTo(
+                            xCenter - ribbonW * 0.2f + w * 0.12f * sin(t), h * 0.33f,
+                            xCenter + ribbonW * 0.2f - w * 0.10f * cos(t), h * 0.66f,
+                            xCenter - ribbonW * 0.1f, h * 1.1f
+                        )
+                        lineTo(xCenter + ribbonW * 0.7f, h * 1.1f)
+                        cubicTo(
+                            xCenter + ribbonW * 0.9f - w * 0.10f * cos(t), h * 0.66f,
+                            xCenter + ribbonW * 0.5f + w * 0.12f * sin(t), h * 0.33f,
+                            xCenter + ribbonW * 0.25f, -h * 0.1f
+                        )
+                        close()
+                    }
+                    drawPath(
+                        path = path,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                col.copy(alpha = (0.20f - i * 0.025f) * alphaScale),
+                                col.copy(alpha = (0.10f) * alphaScale),
+                                Color.Transparent
+                            )
+                        )
                     )
                 }
             }

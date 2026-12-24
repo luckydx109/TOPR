@@ -245,7 +245,8 @@ class HorizonRepository(private val context: Context) {
     suspend fun restoreFromConnectedStorage(): BackupValidationReport = withContext(Dispatchers.IO) {
         val rawUri = _state.value.settings.storageTreeUri
             ?: return@withContext BackupValidationReport(false, 0, 0, 0, 0, 0, "No TOPR folder connected")
-        val treeUri = Uri.parse(rawUri)
+        val treeUri = runCatching { Uri.parse(rawUri) }.getOrNull()
+            ?: return@withContext BackupValidationReport(false, 0, 0, 0, 0, 0, "Invalid TOPR folder link")
         val rawJson = ToprStorageManager.readBackupJsonFromTree(appContext, treeUri)
             ?: return@withContext BackupValidationReport(false, 0, 0, 0, 0, 0, "No backup found in TOPR/backup")
         val report = importBackupJson(rawJson, syncAfter = false)
@@ -483,27 +484,37 @@ class HorizonRepository(private val context: Context) {
     fun addImageAttachmentFromUri(ownerId: String, uri: Uri, title: String = "Image") {
         scope.launch {
             runCatching {
-                val input = appContext.contentResolver.openInputStream(uri) ?: return@runCatching
-                val rawBytes = input.use { it.readBytes() }
+                val tmpFile = File(attachmentsDir, "tmp_${UUID.randomUUID()}.img")
+                val copied = appContext.contentResolver.openInputStream(uri)?.use { inp ->
+                    FileOutputStream(tmpFile).use { out -> inp.copyTo(out) }
+                    true
+                } ?: false
+                if (!copied || !tmpFile.exists()) return@runCatching
+
                 val fileName = "${UUID.randomUUID()}.png"
                 val outFile = File(attachmentsDir, fileName)
-
-                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size, bounds)
-                var sampleSize = 1
-                val maxDim = 2048
-                while (bounds.outWidth / sampleSize > maxDim || bounds.outHeight / sampleSize > maxDim) {
-                    sampleSize *= 2
-                }
-                val opts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
-                val bitmap = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size, opts)
-                if (bitmap != null) {
-                    FileOutputStream(outFile).use { fos ->
-                        bitmap.compress(Bitmap.CompressFormat.PNG, 95, fos)
+                try {
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeFile(tmpFile.absolutePath, bounds)
+                    var sampleSize = 1
+                    val maxDim = 2048
+                    while (bounds.outWidth > 0 && bounds.outHeight > 0 &&
+                        (bounds.outWidth / sampleSize > maxDim || bounds.outHeight / sampleSize > maxDim)
+                    ) {
+                        sampleSize *= 2
                     }
-                    bitmap.recycle()
-                } else {
-                    outFile.writeBytes(rawBytes)
+                    val opts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+                    val bitmap = BitmapFactory.decodeFile(tmpFile.absolutePath, opts)
+                    if (bitmap != null) {
+                        FileOutputStream(outFile).use { fos ->
+                            bitmap.compress(Bitmap.CompressFormat.PNG, 92, fos)
+                        }
+                        bitmap.recycle()
+                    } else {
+                        tmpFile.copyTo(outFile, overwrite = true)
+                    }
+                } finally {
+                    runCatching { tmpFile.delete() }
                 }
 
                 db.upsertAttachment(
@@ -631,6 +642,7 @@ class HorizonRepository(private val context: Context) {
     // ---- Settings ----
 
     // Sliders fire many updates a second; refresh widgets once they settle.
+    private val settingsLock = Any()
     private val uiHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private val afterSettings = Runnable {
         refreshWidgets()
@@ -638,9 +650,11 @@ class HorizonRepository(private val context: Context) {
     }
 
     fun updateSettings(transform: (AppSettings) -> AppSettings) {
-        val next = transform(_state.value.settings)
-        prefs.saveSettings(next)
-        _state.update { it.copy(settings = next) }
+        synchronized(settingsLock) {
+            val next = transform(_state.value.settings)
+            prefs.saveSettings(next)
+            _state.update { it.copy(settings = next) }
+        }
         uiHandler.removeCallbacks(afterSettings)
         uiHandler.postDelayed(afterSettings, 400)
     }

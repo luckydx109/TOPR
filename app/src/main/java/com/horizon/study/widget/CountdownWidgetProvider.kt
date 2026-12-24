@@ -95,8 +95,9 @@ class CountdownWidgetProvider : AppWidgetProvider() {
             mgr: AppWidgetManager,
             appWidgetIds: IntArray
         ) {
-            val allCountdowns = runCatching { HorizonDatabase(context).getAllCountdowns() }
-                .getOrDefault(emptyList())
+            val allCountdowns = runCatching {
+                HorizonDatabase(context).use { it.getAllCountdowns() }
+            }.getOrDefault(emptyList())
             val prefs = PreferencesStore(context)
             val defaultId = prefs.getDefaultWidgetCountdown()
             val nowMs = System.currentTimeMillis()
@@ -110,7 +111,7 @@ class CountdownWidgetProvider : AppWidgetProvider() {
                         ?: allCountdowns.firstOrNull()
 
                     val themeMode = prefs.getWidgetTheme(widgetId)
-                    val dark = isDarkForWidget(context, themeMode)
+                    val dark = resolveWidgetDark(context, themeMode)
                     val opts = mgr.getAppWidgetOptions(widgetId)
                     val minW = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 180)
                     val minH = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 110)

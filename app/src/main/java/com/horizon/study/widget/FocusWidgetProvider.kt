@@ -203,7 +203,7 @@ class FocusWidgetProvider : AppWidgetProvider() {
             val settings = prefs.loadSettings()
             val snap = prefs.loadTimerSnapshot()
             val nowMs = System.currentTimeMillis()
-            val dark = isDark(context, settings.widgetThemeMode)
+            val dark = resolveWidgetDark(context, settings.widgetThemeMode)
 
             val bgRes = if (dark) R.drawable.widget_bg_dark else R.drawable.widget_bg_light
             val idleTabRes = if (dark) R.drawable.widget_tab_idle_dark else R.drawable.widget_tab_idle_light

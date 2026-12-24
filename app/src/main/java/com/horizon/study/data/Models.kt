@@ -157,12 +157,17 @@ enum class BlurIntensity(val key: String, val label: String, val radiusDp: Float
     }
 }
 
-enum class GlassPreset(val key: String, val label: String) {
-    LOGO_GRAPHITE("logo", "Logo"),
-    THICK_LENS("thick_lens", "Lens"),
-    FROSTED_MIST("frosted_mist", "Frost"),
-    EMERALD_CLEAR("emerald_clear", "Crystal"),
-    DEEP_OBSIDIAN("deep_obsidian", "Obsidian");
+enum class GlassPreset(val key: String, val label: String, val isLightTemplate: Boolean = false) {
+    LOGO_GRAPHITE("logo", "Logo", false),
+    DEEP_OBSIDIAN("deep_obsidian", "Obsidian", false),
+    EMERALD_CLEAR("emerald_clear", "Crystal", false),
+    THICK_LENS("thick_lens", "Lens", false),
+    NEBULA_INDIGO("nebula_indigo", "Nebula", false),
+    SUNSET_ROSE("sunset_rose", "Rose", false),
+    FROSTED_MIST("frosted_mist", "Frost", true),
+    IOS_DAYLIGHT("ios_daylight", "Daylight", true),
+    PEARL_SAGE("pearl_sage", "Pearl", true),
+    WARM_SAND("warm_sand", "Sand", true);
 
     companion object {
         fun fromKey(key: String?): GlassPreset = entries.firstOrNull { it.key == key } ?: LOGO_GRAPHITE
@@ -170,12 +175,24 @@ enum class GlassPreset(val key: String, val label: String) {
 }
 
 enum class MotionStyle(val key: String, val label: String) {
-    CRISP("crisp", "Crisp"),
+    CRISP("crisp", "Snappy"),
     FLUID("fluid", "Fluid"),
-    WATERY_BOUNCE("watery", "Watery");
+    WATERY_BOUNCE("watery", "Liquid"),
+    CINEMATIC("cinematic", "Cinematic");
 
     companion object {
         fun fromKey(key: String?): MotionStyle = entries.firstOrNull { it.key == key } ?: WATERY_BOUNCE
+    }
+}
+
+enum class TabTransitionStyle(val key: String, val label: String) {
+    CREATIVE("creative", "Unique"),
+    MORPH("morph", "Morph"),
+    FOLD("fold", "3D Fold"),
+    SLIDE("slide", "Slide");
+
+    companion object {
+        fun fromKey(key: String?): TabTransitionStyle = entries.firstOrNull { it.key == key } ?: CREATIVE
     }
 }
 
@@ -192,7 +209,7 @@ enum class BarSeparationStyle(val key: String, val label: String) {
 enum class CardTintMode(val key: String, val label: String) {
     MATCH_THEME("match", "Theme"),
     PURE_GLASS("pure", "Clear"),
-    EMERALD("emerald", "Emerald"),
+    EMERALD("emerald", "Tint"),
     SILVER("silver", "Silver");
 
     companion object {
@@ -204,7 +221,8 @@ enum class LiveBgStyle(val key: String, val label: String) {
     AURORA("aurora", "Aurora"),
     MESH("mesh", "Mesh"),
     WAVES("waves", "Waves"),
-    BOKEH("bokeh", "Bokeh");
+    BOKEH("bokeh", "Bokeh"),
+    SILK("silk", "Silk");
 
     companion object {
         fun fromKey(key: String?): LiveBgStyle = entries.firstOrNull { it.key == key } ?: AURORA
@@ -219,28 +237,30 @@ data class AppSettings(
     val glassPreset: GlassPreset = GlassPreset.LOGO_GRAPHITE,
     // Master unified material switch: when true, Section Bar settings apply cleanly to ALL cards, buttons & icons
     val syncBarToAllUi: Boolean = true,
+    // Automatic WCAG contrast protection so text never hides in dark or light mode
+    val autoContrastLock: Boolean = true,
     // Surface & opacity controls
     val glassOpacity: Float = 0.36f,
     val strongGlassOpacity: Float = 0.72f,
-    val blurRadiusDp: Float = 20f,
-    val barOpacity: Float = 0.44f,
+    val blurRadiusDp: Float = 22f,
+    val barOpacity: Float = 0.46f,
     // Real Optical Lens / Refraction controls (mota kanch light bend)
     val lensEnabled: Boolean = true,
-    val lensBendStrength: Float = 0.56f,
-    val glassThickness: Float = 0.52f,
-    val chromaticDispersion: Float = 0.28f,
+    val lensBendStrength: Float = 0.60f,
+    val glassThickness: Float = 0.56f,
+    val chromaticDispersion: Float = 0.30f,
     val lensMagnification: Float = 1.06f,
     val lensOnCardsBevel: Boolean = true,
     // Real 3D Depth, Edge Glow & Lighting Angle (soft seamless, zero fake circle)
     val iconGlow3d: Boolean = true,
-    val iconDepth3d: Float = 0.62f,
-    val cardDepth3d: Float = 0.52f,
-    val barDepth3d: Float = 0.68f,
-    val borderGlow: Float = 0.68f,
-    val iconGlowStrength: Float = 0.68f,
+    val iconDepth3d: Float = 0.64f,
+    val cardDepth3d: Float = 0.54f,
+    val barDepth3d: Float = 0.70f,
+    val borderGlow: Float = 0.72f,
+    val iconGlowStrength: Float = 0.72f,
     val lightAngleDeg: Float = 300f,
     val cornerScale: Float = 1.0f,
-    val borderWidthDp: Float = 1.15f,
+    val borderWidthDp: Float = 1.1f,
     // Background, Gradient, Custom Colors & Live Animated Backgrounds
     val customAccentArgb: Long = 0L,
     val customBgTopArgb: Long = 0L,
@@ -252,20 +272,26 @@ data class AppSettings(
     val cardTintMode: CardTintMode = CardTintMode.MATCH_THEME,
     val liveBgEnabled: Boolean = true,
     val liveBgStyle: LiveBgStyle = LiveBgStyle.AURORA,
-    val liveBgIntensity: Float = 0.62f,
+    val liveBgIntensity: Float = 0.64f,
     val liveBgSpeed: Float = 0.85f,
     val showAmbientOrbs: Boolean = false,
     val orbIntensity: Float = 0.35f,
-    // Motion & Bar separation
+    // Motion, Creative Animations & Bar separation
     val motionStyle: MotionStyle = MotionStyle.WATERY_BOUNCE,
-    val bounceStrength: Float = 0.60f,
-    val scrollLight: Float = 0.5f,
-    val lightBend: Float = 0.5f,
-    val pressMorph: Float = 0.5f,
+    val tabTransitionStyle: TabTransitionStyle = TabTransitionStyle.CREATIVE,
+    val staggerCards: Boolean = true,
+    val tickBurstEnabled: Boolean = true,
+    val rollingDigits: Boolean = true,
+    val glassSheenSweep: Float = 0.42f,
+    val densityScale: Float = 1.0f,
+    val bounceStrength: Float = 0.65f,
+    val scrollLight: Float = 0.48f,
+    val lightBend: Float = 0.52f,
+    val pressMorph: Float = 0.55f,
     val animSpeed: Float = 1.0f,
-    val outerGlow: Float = 0.0f,
-    val edgeRefraction: Float = 0.4f,
-    val lightWidth: Float = 0.5f,
+    val outerGlow: Float = 0.12f,
+    val edgeRefraction: Float = 0.46f,
+    val lightWidth: Float = 0.50f,
     val barSeparationStyle: BarSeparationStyle = BarSeparationStyle.FROSTED_FLOAT,
     // Study timer & app prefs
     val stdFocusMin: Int = 25,

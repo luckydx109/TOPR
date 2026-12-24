@@ -68,12 +68,14 @@ import androidx.compose.ui.unit.sp
 import com.horizon.study.data.HorizonRepository
 import com.horizon.study.data.SubjectItem
 import com.horizon.study.data.TopicAttachment
+import com.horizon.study.ui.components.EmptyStateOrb
 import com.horizon.study.ui.components.Glass3DIconBadge
 import com.horizon.study.ui.components.GlassCard
 import com.horizon.study.ui.components.GlassCheckButton
 import com.horizon.study.ui.components.GlassIconButton
 import com.horizon.study.ui.components.GlassPillButton
 import com.horizon.study.ui.components.GlassProgressBar
+import com.horizon.study.ui.components.staggeredEntrance
 import com.horizon.study.ui.theme.HorizonAccents
 import com.horizon.study.ui.theme.HorizonMotion
 import com.horizon.study.ui.theme.LocalGlassPalette
@@ -160,7 +162,7 @@ fun SyllabusScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 12.dp),
+                .padding(horizontal = 20.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (depth > 0 && !searchOpen) {
@@ -176,7 +178,7 @@ fun SyllabusScreen(
                         }
                     }
                 )
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(12.dp))
             } else if (!searchOpen) {
                 Glass3DIconBadge(
                     icon = Icons.Rounded.Folder,
@@ -196,23 +198,23 @@ fun SyllabusScreen(
                         else -> "Syllabus"
                     },
                     color = palette.textPrimary,
-                    fontSize = 25.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.6).sp,
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.5).sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 if (!searchOpen) {
                     Text(
                         text = when (depth) {
-                            0 -> "${overallSummary.percent}% complete"
+                            0 -> "${overallSummary.percent}% done"
                             1 -> "${selectedSubject?.chapters?.size ?: 0} chapters"
                             2 -> "${selectedChapter?.topics?.size ?: 0} topics"
                             else -> "${selectedTopic?.subtopics?.size ?: 0} subtopics"
                         },
                         color = palette.textTertiary,
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
                         maxLines = 1
                     )
                 }
@@ -222,10 +224,10 @@ fun SyllabusScreen(
                     icon = Icons.Rounded.CreateNewFolder,
                     contentDescription = "Connect TOPR folder",
                     size = 38.dp,
-                    tint = palette.accent,
+                    tint = palette.accentText,
                     onClick = { folderPicker.launch(null) }
                 )
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(10.dp))
             }
             GlassIconButton(
                 icon = if (searchOpen) Icons.Rounded.Close else Icons.Rounded.Search,
@@ -236,7 +238,7 @@ fun SyllabusScreen(
                     if (!searchOpen) searchQuery = ""
                 }
             )
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(10.dp))
             GlassIconButton(
                 icon = Icons.Rounded.Add,
                 contentDescription = "Add",
@@ -268,7 +270,7 @@ fun SyllabusScreen(
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 4.dp)
+                    .padding(horizontal = 20.dp, vertical = 4.dp)
             )
             Spacer(Modifier.height(6.dp))
             SearchResultsList(
@@ -292,13 +294,13 @@ fun SyllabusScreen(
             return@Column
         }
 
-        // Breadcrumb bar
+        // Breadcrumb bar (aligned 20.dp)
         if (depth > 0) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 18.dp, vertical = 2.dp),
+                    .padding(horizontal = 20.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 BreadcrumbChip("Syllabus", active = false) {
@@ -324,32 +326,38 @@ fun SyllabusScreen(
             Spacer(Modifier.height(6.dp))
         }
 
+        val motion = com.horizon.study.ui.theme.LocalMotionConfig.current
         AnimatedContent(
             targetState = listOf(depth, selectedSubjectId, selectedChapterId, selectedTopicId),
             transitionSpec = {
                 val forward = (targetState[0] as Int) >= (initialState[0] as Int)
-                (slideInHorizontally(HorizonMotion.silky(230)) { if (forward) it / 4 else -it / 4 } +
-                    fadeIn(HorizonMotion.silky(180))) togetherWith
-                    (slideOutHorizontally(HorizonMotion.silky(200)) { if (forward) -it / 5 else it / 5 } +
-                        fadeOut(HorizonMotion.crisp(130)))
+                val ms = motion.scaledMs(290, 90)
+                (slideInHorizontally(androidx.compose.animation.core.tween(ms, easing = HorizonMotion.OvershootEase)) { if (forward) it / 3 else -it / 3 } +
+                    androidx.compose.animation.scaleIn(
+                        androidx.compose.animation.core.tween(ms, easing = HorizonMotion.WaterEase),
+                        initialScale = if (forward) 0.90f else 1.04f
+                    ) + fadeIn(androidx.compose.animation.core.tween(motion.scaledMs(200, 60)))) togetherWith
+                    (slideOutHorizontally(androidx.compose.animation.core.tween(motion.scaledMs(190, 60))) { if (forward) -it / 6 else it / 6 } +
+                        fadeOut(androidx.compose.animation.core.tween(motion.scaledMs(130, 50))))
             },
             label = "explorer_depth",
             modifier = Modifier.weight(1f)
         ) { stateKey ->
             val lvl = stateKey[0] as Int
+            val gap = (12f * palette.densityScale).dp
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = bottomPadding),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(gap)
             ) {
                 when (lvl) {
                     0 -> {
                         if (subjects.isNotEmpty()) {
                             item(key = "overview") {
-                                GlassCard(cornerRadius = 24.dp, strong = true, padding = PaddingValues(16.dp)) {
+                                GlassCard(cornerRadius = 24.dp, strong = true, sheenSweep = true, padding = PaddingValues(16.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text("Overall", color = palette.textSecondary, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                                        Text("${overallSummary.percent}%", color = palette.accentBright.takeIf { palette.isDark } ?: palette.accent, fontSize = 16.sp, fontWeight = FontWeight.Bold, style = TextStyle(fontFeatureSettings = "tnum"))
+                                        Text("Overall", color = palette.textSecondary, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                                        Text("${overallSummary.percent}%", color = palette.accentText, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, style = TextStyle(fontFeatureSettings = "tnum"))
                                     }
                                     Spacer(Modifier.height(8.dp))
                                     GlassProgressBar(progress = overallSummary.percent / 100f, height = 6.dp)
@@ -357,12 +365,13 @@ fun SyllabusScreen(
                             }
                         } else {
                             item {
-                                EmptyExplorerCard("No subjects yet", "Tap + to start organizing.") {
+                                EmptyExplorerCard("No subjects", "Tap + to add.") {
                                     dialogState = ExplorerDialogState(ExplorerDialogMode.ADD_SUBJECT, heading = "Add Subject")
                                 }
                             }
                         }
-                        items(subjects, key = { it.id }) { subject ->
+                        items(subjects.size, key = { subjects[it].id }) { idx ->
+                            val subject = subjects[idx]
                             ExplorerRowCard(
                                 title = subject.name,
                                 subtitle = "${subject.completedChaptersCount}/${subject.chapters.size} chapters",
@@ -370,6 +379,7 @@ fun SyllabusScreen(
                                 checked = subject.effectiveCompleted,
                                 accentColor = HorizonAccents.forIndex(subject.accentIndex),
                                 showFolderIcon = true,
+                                modifier = Modifier.staggeredEntrance(idx, subject.id),
                                 onOpen = { selectedSubjectId = subject.id },
                                 onToggleCheck = { repository.toggleSubjectComplete(subject.id, !subject.effectiveCompleted) },
                                 onQuickAdd = {
@@ -592,6 +602,7 @@ private fun ExplorerRowCard(
     checked: Boolean,
     accentColor: Color,
     showFolderIcon: Boolean,
+    modifier: Modifier = Modifier,
     onOpen: () -> Unit,
     onToggleCheck: () -> Unit,
     onNotesClick: (() -> Unit)? = null,
@@ -605,7 +616,7 @@ private fun ExplorerRowCard(
     GlassCard(
         cornerRadius = 24.dp,
         padding = PaddingValues(start = 14.dp, end = 6.dp, top = 13.dp, bottom = 13.dp),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         onClick = onOpen
     ) {
         Row(
@@ -633,7 +644,7 @@ private fun ExplorerRowCard(
                     text = title,
                     color = if (checked) palette.textSecondary else palette.textPrimary,
                     fontSize = 15.5.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.ExtraBold,
                     textDecoration = if (checked) TextDecoration.LineThrough else TextDecoration.None,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -642,7 +653,7 @@ private fun ExplorerRowCard(
                     text = subtitle,
                     color = palette.textTertiary,
                     fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -659,13 +670,13 @@ private fun ExplorerRowCard(
                         .padding(horizontal = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Rounded.EditNote, null, tint = palette.accentBright.takeIf { palette.isDark } ?: palette.accent, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.EditNote, null, tint = palette.accentText, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(3.dp))
                     Text(
                         text = "Notes",
-                        color = palette.accentBright.takeIf { palette.isDark } ?: palette.accent,
+                        color = palette.accentText,
                         fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.ExtraBold
                     )
                 }
             }
@@ -692,12 +703,12 @@ private fun ExplorerRowCard(
                 )
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(
-                        text = { Text("Rename", fontWeight = FontWeight.Medium) },
+                        text = { Text("Rename", fontWeight = FontWeight.Bold) },
                         leadingIcon = { Icon(Icons.Rounded.Edit, null) },
                         onClick = { menuOpen = false; onRename() }
                     )
                     DropdownMenuItem(
-                        text = { Text("Delete", color = palette.danger, fontWeight = FontWeight.Medium) },
+                        text = { Text("Delete", color = palette.danger, fontWeight = FontWeight.Bold) },
                         leadingIcon = { Icon(Icons.Rounded.DeleteOutline, null, tint = palette.danger) },
                         onClick = { menuOpen = false; onDelete() }
                     )
@@ -714,11 +725,13 @@ private fun ExplorerRowCard(
 @Composable
 private fun EmptyExplorerCard(title: String, subtitle: String, onAction: () -> Unit) {
     val palette = LocalGlassPalette.current
-    GlassCard(cornerRadius = 24.dp, padding = PaddingValues(24.dp)) {
+    GlassCard(cornerRadius = 24.dp, sheenSweep = true, padding = PaddingValues(26.dp)) {
         Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(title, color = palette.textPrimary, fontSize = 16.5.sp, fontWeight = FontWeight.Bold)
+            EmptyStateOrb(icon = Icons.Rounded.Folder, size = 48.dp)
+            Spacer(Modifier.height(8.dp))
+            Text(title, color = palette.textPrimary, fontSize = 16.5.sp, fontWeight = FontWeight.ExtraBold)
             Spacer(Modifier.height(4.dp))
-            Text(subtitle, color = palette.textSecondary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            Text(subtitle, color = palette.textSecondary, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(14.dp))
             GlassPillButton(label = "Add", icon = Icons.Rounded.Add, primary = true, onClick = onAction)
         }

@@ -216,66 +216,83 @@ fun DailyReviewScreen(
 
         Spacer(Modifier.height(16.dp))
 
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(bottom = bottomPadding)
-        ) {
-            when (modeIndex) {
-                0 -> DayJournalView(
-                    date = selectedDate,
-                    content = draftContent,
-                    mood = draftMood,
-                    focusMinutes = focusByDay[selectedKey] ?: 0,
-                    onContentChange = { draftContent = it },
-                    onMoodChange = { draftMood = it },
-                    onPrev = {
-                        persistCurrent()
-                        selectedDate = selectedDate.minusDays(1)
-                    },
-                    onNext = {
-                        persistCurrent()
-                        selectedDate = selectedDate.plusDays(1)
-                    }
+        val motion = com.horizon.study.ui.theme.LocalMotionConfig.current
+        androidx.compose.animation.AnimatedContent(
+            targetState = modeIndex,
+            transitionSpec = {
+                val fwd = targetState >= initialState
+                val ms = motion.scaledMs(280, 90)
+                androidx.compose.animation.ContentTransform(
+                    targetContentEnter = androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(ms, easing = com.horizon.study.ui.theme.HorizonMotion.OvershootEase)) { if (fwd) it / 4 else -it / 4 } +
+                        fadeIn(androidx.compose.animation.core.tween(ms)),
+                    initialContentExit = androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(motion.scaledMs(180, 60))) { if (fwd) -it / 6 else it / 6 } +
+                        fadeOut(androidx.compose.animation.core.tween(motion.scaledMs(130, 50)))
                 )
+            },
+            label = "review_mode_switch",
+            modifier = Modifier.weight(1f)
+        ) { activeMode ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(bottom = bottomPadding)
+            ) {
+                when (activeMode) {
+                    0 -> DayJournalView(
+                        date = selectedDate,
+                        content = draftContent,
+                        mood = draftMood,
+                        focusMinutes = focusByDay[selectedKey] ?: 0,
+                        onContentChange = { draftContent = it },
+                        onMoodChange = { draftMood = it },
+                        onPrev = {
+                            persistCurrent()
+                            selectedDate = selectedDate.minusDays(1)
+                        },
+                        onNext = {
+                            persistCurrent()
+                            selectedDate = selectedDate.plusDays(1)
+                        }
+                    )
 
-                1 -> WeekCalendarView(
-                    anchorDate = selectedDate,
-                    reviewMap = reviewMap,
-                    focusByDay = focusByDay,
-                    onSelectDay = { d ->
-                        selectedDate = d
-                        modeIndex = 0
-                    },
-                    onShiftWeek = { delta ->
-                        selectedDate = selectedDate.plusWeeks(delta.toLong())
-                    }
-                )
+                    1 -> WeekCalendarView(
+                        anchorDate = selectedDate,
+                        reviewMap = reviewMap,
+                        focusByDay = focusByDay,
+                        onSelectDay = { d ->
+                            selectedDate = d
+                            modeIndex = 0
+                        },
+                        onShiftWeek = { delta ->
+                            selectedDate = selectedDate.plusWeeks(delta.toLong())
+                        }
+                    )
 
-                2 -> MonthCalendarView(
-                    visibleMonth = visibleMonth,
-                    selectedDate = selectedDate,
-                    activities = activities,
-                    reviewMap = reviewMap,
-                    focusByDay = focusByDay,
-                    onShiftMonth = { delta -> visibleMonth = visibleMonth.plusMonths(delta.toLong()) },
-                    onSelectDay = { d -> selectedDate = d },
-                    onOpenDayEditor = { d ->
-                        selectedDate = d
-                        modeIndex = 0
-                    }
-                )
+                    2 -> MonthCalendarView(
+                        visibleMonth = visibleMonth,
+                        selectedDate = selectedDate,
+                        activities = activities,
+                        reviewMap = reviewMap,
+                        focusByDay = focusByDay,
+                        onShiftMonth = { delta -> visibleMonth = visibleMonth.plusMonths(delta.toLong()) },
+                        onSelectDay = { d -> selectedDate = d },
+                        onOpenDayEditor = { d ->
+                            selectedDate = d
+                            modeIndex = 0
+                        }
+                    )
 
-                else -> YearCalendarHeatmapView(
-                    year = visibleYear,
-                    activities = activities,
-                    onShiftYear = { delta -> visibleYear += delta },
-                    onSelectMonth = { m ->
-                        visibleMonth = LocalDate.of(visibleYear, m, 1)
-                        modeIndex = 2
-                    }
-                )
+                    else -> YearCalendarHeatmapView(
+                        year = visibleYear,
+                        activities = activities,
+                        onShiftYear = { delta -> visibleYear += delta },
+                        onSelectMonth = { m ->
+                            visibleMonth = LocalDate.of(visibleYear, m, 1)
+                            modeIndex = 2
+                        }
+                    )
+                }
             }
         }
     }
@@ -307,14 +324,15 @@ private fun DayJournalView(
                     text = date.format(DateTimeFormatter.ofPattern("d MMMM yyyy")),
                     color = palette.textPrimary,
                     fontSize = 16.5.sp,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.ExtraBold
                 )
                 Text(
                     text = (if (isToday) "Today · " else "") +
                         date.dayOfWeek.getDisplayName(JavaTextStyle.FULL, Locale.getDefault()) +
-                        if (focusMinutes > 0) " · ${focusMinutes}m focused" else "",
+                        if (focusMinutes > 0) " · ${focusMinutes}m" else "",
                     color = palette.textTertiary,
-                    fontSize = 12.sp
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
                 )
             }
             GlassIconButton(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Next day", size = 34.dp, onClick = onNext)
@@ -339,9 +357,9 @@ private fun DayJournalView(
                 ) {
                     Text(
                         text = label,
-                        color = if (active) Color.White else palette.textSecondary,
+                        color = if (active) palette.onAccent else palette.textSecondary,
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.Bold,
                         maxLines = 1
                     )
                 }
@@ -576,12 +594,12 @@ private fun MonthCalendarView(
                             Text(
                                 text = cell.dayOfMonth.toString(),
                                 color = when {
-                                    isSelected -> Color.White
+                                    isSelected -> palette.onAccent
                                     !cell.inCurrentMonth -> palette.textTertiary.copy(alpha = 0.45f)
                                     else -> palette.textPrimary
                                 },
                                 fontSize = 13.sp,
-                                fontWeight = if (isSelected || isToday) FontWeight.SemiBold else FontWeight.Medium,
+                                fontWeight = if (isSelected || isToday) FontWeight.ExtraBold else FontWeight.SemiBold,
                                 style = TextStyle(fontFeatureSettings = "tnum")
                             )
                             if (cell.hasReview) {
@@ -589,7 +607,7 @@ private fun MonthCalendarView(
                                     Modifier
                                         .size(4.dp)
                                         .clip(CircleShape)
-                                        .background(if (isSelected) Color.White else palette.accent)
+                                        .background(if (isSelected) palette.onAccent else palette.accent)
                                 )
                             }
                         }

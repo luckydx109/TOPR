@@ -164,21 +164,16 @@ fun HorizonRoot(
                         }
                         val screenStates = rememberSaveableStateHolder()
 
+                        val motionConfig = com.horizon.study.ui.theme.LocalMotionConfig.current
                         AnimatedContent(
                             targetState = destinationId,
                             transitionSpec = {
-                                if (targetState >= 99) {
-                                    (slideInHorizontally(HorizonMotion.silky(260)) { it / 4 } +
-                                        fadeIn(HorizonMotion.silky(200))) togetherWith
-                                        fadeOut(HorizonMotion.crisp(140))
-                                } else if (initialState >= 99) {
-                                    fadeIn(HorizonMotion.silky(200)) togetherWith
-                                        (slideOutHorizontally(HorizonMotion.silky(220)) { it / 4 } +
-                                            fadeOut(HorizonMotion.crisp(140)))
-                                } else {
-                                    fadeIn(HorizonMotion.silky(180)) togetherWith
-                                        fadeOut(HorizonMotion.crisp(100))
-                                }
+                                com.horizon.study.ui.components.toprDestinationTransition(
+                                    style = state.settings.tabTransitionStyle,
+                                    initialId = initialState,
+                                    targetId = targetState,
+                                    motion = motionConfig
+                                )
                             },
                             label = "topr_root_nav",
                             modifier = Modifier.fillMaxSize()
