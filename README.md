@@ -8,13 +8,13 @@
 
 *Made by **luckyXdevelopers***
 
-[![Download APK](https://img.shields.io/badge/Download%20APK-v1.3.0%20(Release)-1EA372?style=for-the-badge&logo=android&logoColor=white)](https://github.com/luckydx109/TOPR/raw/main/releases/TOPR-v1.3.0-release.apk)
+[![Download APK](https://img.shields.io/badge/Download%20APK-v1.4.0%20(Release)-1EA372?style=for-the-badge&logo=android&logoColor=white)](https://github.com/luckydx109/TOPR/raw/main/releases/TOPR-v1.4.0-release.apk)
 [![License: MIT / Apache-2.0](https://img.shields.io/badge/License-MIT%20%7C%20Apache--2.0-05553C?style=for-the-badge)](LICENSE-MIT)
 [![Platform](https://img.shields.io/badge/Android-8.0%2B%20(API%2026–35)-0B7A54?style=for-the-badge&logo=android&logoColor=white)](https://github.com/luckydx109/TOPR/releases)
 
 <br/>
 
-**[⬇️ Direct Download — TOPR-v1.3.0-release.apk](https://github.com/luckydx109/TOPR/raw/main/releases/TOPR-v1.3.0-release.apk)**  
+**[⬇️ Direct Download — TOPR-v1.4.0-release.apk](https://github.com/luckydx109/TOPR/raw/main/releases/TOPR-v1.4.0-release.apk)**  
 *(Fast direct install for Android 8.0+ · `arm64-v8a`, `armeabi-v7a`, `x86_64` · 16 KB page aligned)*
 
 <br/>
@@ -27,15 +27,21 @@
 
 ## Why TOPR?
 
-**TOPR** is a fast, clutter-free, open-source productivity companion designed for **every student** — school exams, university finals, competitive prep, coding contests, research deadlines, or personal goals. Built with a **native Rust calculation engine** and a silky-smooth **emerald-forest liquid glass Jetpack Compose UI** with zero bouncy animations.
+**TOPR** is a fast, clutter-free, open-source productivity companion designed for **every student** — school exams, university finals, competitive prep, coding contests, research deadlines, or personal goals. Built with a **native Rust calculation engine** and a silky **emerald-forest liquid glass Jetpack Compose UI** with 3D glass-glow icons and customizable watery spring motion.
 
 ## Key Features
 
 - **Precision Countdowns** — Set exact start and target date/time for any milestone. Displays bold remaining **days** above live ticking **HRS : MIN : SEC** with tabular numerals and elapsed progress.
-- **Unified Tasks · To-Do · Daily Notes Hub** *(New in v1.3.0)* — One clean workspace combining **Tasks** (with priority cycle indicator), **To-Do**, and **Daily Quick Notes** (with silent auto-save). Quick-swap items between `Task ↔ To-Do`, collapse/clear completed items, and stay organized without clutter.
-- **2 Resizable Home Screen Widgets** —
+- **Unified Tasks · To-Do · Daily Notes Hub** — One clean workspace combining **Tasks** (with priority cycle indicator), **To-Do**, and **Daily Quick Notes** (with silent auto-save). Quick-swap items between `Task ↔ To-Do`, collapse/clear completed items, and stay organized without clutter.
+- **3 Resizable Home Screen Widgets** —
   - **`TOPR Countdown`** — Compact, standard, and large emerald liquid glass layouts with native `Chronometer` second-by-second ticking and exact Rust rollover alarms.
-  - **`TOPR Tasks & Notes`** *(New in v1.3.0)* — Switch live between **`Tasks | To-Do | Notes`** tabs right on the home screen, **tick/complete items directly without opening the app**, and jump straight to the active tab with **`+`**.
+  - **`TOPR Tasks & Notes`** — Switch live between **`Tasks | To-Do | Notes`** tabs right on the home screen, **tick/complete items directly without opening the app**, and jump straight to the active tab with **`+`**.
+  - **`TOPR Focus Timer`** *(New in v1.4.0)* — Switch between **Standard Pomodoro (`Std`)**, **Infinite Pomodoro (`Inf`)**, and **Stopwatch (`Watch`)** live on the home screen with **Start / Pause / Reset** controls and a live ticking `Chronometer`. Tap **`Custom`** to open the app straight into Custom interval setup.
+- **3D Glass-Glow UI, Frosted Dock & Appearance Studio** *(New in v1.4.0)* —
+  - Sculpted **3D liquid glass icons** with specular meniscus highlight, ambient halo, and subtle shadow depth.
+  - Elevated **frosted floating bottom bar** with a soft backdrop separation scrim so scrolling content never visually merges into the nav bar.
+  - **Watery smooth spring motion** with customizable bounce elasticity.
+  - **Manage → Appearance → Glass & Motion Studio** — Live-preview customization for **System / Light / Dark**, **Glass Preset (`Crystal / Frost / Obsidian`)**, **Opacity**, **Frost Blur Depth**, **Rim Glow**, **Corner Roundness**, **3D Icon Glow**, **Bottom Bar Separation & Opacity**, **Ambient Orbs**, and **Motion Feel (`Crisp / Fluid / Watery`)**.
 - **Syllabus Explorer + Optional Subtopics** — Navigate smoothly with breadcrumbs:
   `Subject › Chapter › Topic › Subtopic (optional)`  
   Completion checkboxes roll up automatically across nested levels in Rust.
@@ -44,7 +50,7 @@
   - **Undo / Redo** & multi-page notes with silent auto-save (zero `"Save?"` popups)
   - Built-in **Doodle Pad** (brush colors, size slider, eraser, undo/redo, light/dark dot-grid paper, saves PNG straight into the note)
   - **Insert Any Image** (`image/*` — PNG, JPG, WEBP, GIF, etc.) with pinch-to-zoom preview
-- **Focus Timer** — Four modes: **Standard Pomodoro**, **Infinite Pomodoro**, **Custom Pomodoro**, and **Stopwatch** (with laps & session logging), running accurately in the background via a foreground notification service.
+- **Focus Timer** — Four modes: **Standard Pomodoro**, **Infinite Pomodoro**, **Custom Pomodoro**, and **Stopwatch** (with laps & session logging), running accurately in the background via a foreground notification service synced live with the **`TOPR Focus Timer`** widget.
 - **Calendar Daily Review + 10 PM Reminder** — Anchored at the bottom of **Manage**. Auto-saves silently across **Day · Week · Month · Year** views with focus activity heatmaps, plus an automatic nightly **10:00 PM `"Review your day"`** notification (customizable time & toggle).
 - **Live Mobile Storage Backup (`TOPR/`)** — Connect any real `TOPR/` folder via Android's Storage Access Framework so every folder, task, note, image, doodle, review, and backup mirrors live:
   ```text
@@ -65,7 +71,6 @@
   - **App Uninstall / Clear Data:** Never deletes your `TOPR/` folder. Reinstall anytime and tap **Restore from TOPR Folder**.
   - **Reset Progress:** Resets completion checkmarks to `0%` in both app and `TOPR/` storage while keeping all syllabus folders, notes, and images safe.
   - **Clear All Permanently:** Wipes both in-app data and all mirrored `TOPR/` storage folders (double confirmation required).
-- **Themes & Smoothness** — Working **System / Light Glass / Dark Liquid Glass** switcher with dynamic status/navigation bar contrast, adjustable frost depth, and GPU-translated ambient glass orbs for smooth 60–120fps scrolling.
 
 ---
 

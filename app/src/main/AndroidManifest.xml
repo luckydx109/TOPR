@@ -79,6 +79,22 @@
         </receiver>
 
         <receiver
+            android:name=".widget.FocusWidgetProvider"
+            android:exported="true"
+            android:label="@string/focus_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.horizon.study.ACTION_FOCUS_WIDGET_MODE" />
+                <action android:name="com.horizon.study.ACTION_FOCUS_WIDGET_TOGGLE" />
+                <action android:name="com.horizon.study.ACTION_FOCUS_WIDGET_RESET" />
+                <action android:name="com.horizon.study.ACTION_FOCUS_WIDGET_REFRESH" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/focus_widget_info" />
+        </receiver>
+
+        <receiver
             android:name=".widget.WidgetBootReceiver"
             android:exported="true">
             <intent-filter>

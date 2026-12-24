@@ -29,10 +29,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.StickyNote2
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -66,6 +67,7 @@ import androidx.compose.ui.unit.sp
 import com.horizon.study.data.HorizonRepository
 import com.horizon.study.data.QuickNoteItem
 import com.horizon.study.data.TaskItem
+import com.horizon.study.ui.components.Glass3DIconBadge
 import com.horizon.study.ui.components.GlassCard
 import com.horizon.study.ui.components.GlassCheckButton
 import com.horizon.study.ui.components.GlassIconButton
@@ -141,18 +143,25 @@ fun TasksScreen(
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            Glass3DIconBadge(
+                icon = Icons.Rounded.CheckCircle,
+                size = 38.dp,
+                cornerRadius = 12.dp,
+                emphasized = true
+            )
+            Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "Tasks",
                     color = palette.textPrimary,
-                    fontSize = 26.sp,
+                    fontSize = 25.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = (-0.6).sp
                 )
                 Text(
                     text = headerCountText,
                     color = palette.textTertiary,
-                    fontSize = 12.5.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -371,7 +380,12 @@ fun TasksScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Icon(Icons.Rounded.StickyNote2, null, tint = palette.accent, modifier = Modifier.size(34.dp))
+                                Glass3DIconBadge(
+                                    icon = Icons.Rounded.Description,
+                                    size = 48.dp,
+                                    cornerRadius = 15.dp,
+                                    emphasized = true
+                                )
                                 Spacer(Modifier.height(10.dp))
                                 Text("Quick Daily Notes", color = palette.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                                 Spacer(Modifier.height(4.dp))

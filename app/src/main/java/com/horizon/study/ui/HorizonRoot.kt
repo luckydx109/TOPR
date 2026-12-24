@@ -4,13 +4,13 @@ import android.app.Activity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -37,6 +37,7 @@ import com.horizon.study.data.ThemeMode
 import com.horizon.study.ui.components.AmbientGlassBackground
 import com.horizon.study.ui.components.GlassBottomBar
 import com.horizon.study.ui.components.NavTabItem
+import com.horizon.study.ui.screens.AppearanceStudioScreen
 import com.horizon.study.ui.screens.CountdownScreen
 import com.horizon.study.ui.screens.DailyReviewScreen
 import com.horizon.study.ui.screens.FocusScreen
@@ -52,12 +53,15 @@ fun HorizonRoot(
     repository: HorizonRepository,
     initialTab: Int = 0,
     initialTasksSegment: Int = 0,
+    requestedFocusMode: Int = -1,
+    onFocusModeRequestConsumed: () -> Unit = {},
     openDailyReviewRequest: Boolean = false,
     onDailyReviewRequestConsumed: () -> Unit = {}
 ) {
     val state by repository.state.collectAsState()
     var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 4)) }
     var showDailyReview by remember { mutableStateOf(false) }
+    var showAppearanceStudio by remember { mutableStateOf(false) }
     var notesOwnerPair by remember { mutableStateOf<Pair<String, String>?>(null) }
 
     val systemDark = isSystemInDarkTheme()
@@ -80,6 +84,7 @@ fun HorizonRoot(
     LaunchedEffect(openDailyReviewRequest) {
         if (openDailyReviewRequest) {
             notesOwnerPair = null
+            showAppearanceStudio = false
             showDailyReview = true
             onDailyReviewRequestConsumed()
         }
@@ -101,43 +106,50 @@ fun HorizonRoot(
 
     val destinationId = when {
         notesOwnerPair != null -> 100
+        showAppearanceStudio -> 101
         showDailyReview -> 99
         else -> selectedTab
     }
 
-    HorizonTheme(
-        themeMode = state.settings.themeMode,
-        accentIndex = 0,
-        blurIntensity = state.settings.blurIntensity
-    ) {
+    HorizonTheme(settings = state.settings) {
         AmbientGlassBackground {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .statusBarsPadding()
             ) {
-                val listBottomPad = 104.dp
+                val listBottomPad = 114.dp
 
                 AnimatedContent(
                     targetState = destinationId,
                     transitionSpec = {
                         if (targetState >= 99) {
-                            (slideInHorizontally(HorizonMotion.silky(220)) { it / 4 } +
-                                fadeIn(HorizonMotion.silky(170))) togetherWith
-                                fadeOut(HorizonMotion.crisp(120))
+                            (slideInHorizontally(HorizonMotion.silky(260)) { it / 4 } +
+                                fadeIn(HorizonMotion.silky(200))) togetherWith
+                                fadeOut(HorizonMotion.crisp(140))
                         } else if (initialState >= 99) {
-                            fadeIn(HorizonMotion.silky(170)) togetherWith
-                                (slideOutHorizontally(HorizonMotion.silky(200)) { it / 4 } +
-                                    fadeOut(HorizonMotion.crisp(120)))
+                            fadeIn(HorizonMotion.silky(200)) togetherWith
+                                (slideOutHorizontally(HorizonMotion.silky(220)) { it / 4 } +
+                                    fadeOut(HorizonMotion.crisp(140)))
                         } else {
-                            fadeIn(HorizonMotion.silky(180)) togetherWith
-                                fadeOut(HorizonMotion.crisp(110))
+                            (fadeIn(HorizonMotion.silky(220)) +
+                                scaleIn(
+                                    initialScale = 0.96f,
+                                    animationSpec = HorizonMotion.waterySpring(0.66f, 340f)
+                                )) togetherWith
+                                fadeOut(HorizonMotion.crisp(120))
                         }
                     },
                     label = "topr_root_nav",
                     modifier = Modifier.fillMaxSize()
                 ) { destination ->
                     when (destination) {
+                        101 -> AppearanceStudioScreen(
+                            settings = state.settings,
+                            repository = repository,
+                            onClose = { showAppearanceStudio = false }
+                        )
+
                         100 -> {
                             val (ownerId, ownerTitle) = notesOwnerPair!!
                             val liveAttachments = remember(state.subjects, ownerId) {
@@ -194,7 +206,9 @@ fun HorizonRoot(
                             sessions = state.focusSessions,
                             streakDays = streak.currentStreak,
                             repository = repository,
-                            bottomPadding = listBottomPad
+                            bottomPadding = listBottomPad,
+                            requestedMode = requestedFocusMode,
+                            onRequestedModeConsumed = onFocusModeRequestConsumed
                         )
 
                         else -> ManageScreen(
@@ -203,7 +217,8 @@ fun HorizonRoot(
                             longestStreak = streak.longestStreak,
                             repository = repository,
                             bottomPadding = listBottomPad,
-                            onOpenDailyReview = { showDailyReview = true }
+                            onOpenDailyReview = { showDailyReview = true },
+                            onOpenAppearanceStudio = { showAppearanceStudio = true }
                         )
                     }
                 }
@@ -213,9 +228,7 @@ fun HorizonRoot(
                         items = navItems,
                         selectedIndex = selectedTab,
                         onSelect = { selectedTab = it },
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .navigationBarsPadding()
+                        modifier = Modifier.align(Alignment.BottomCenter)
                     )
                 }
             }

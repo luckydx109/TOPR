@@ -11,12 +11,27 @@ class PreferencesStore(context: Context) {
     fun markSeeded() = prefs.edit().putBoolean(KEY_SEEDED, true).apply()
 
     fun loadSettings(): AppSettings {
+        val legacyBlur = BlurIntensity.fromKey(
+            prefs.getString(KEY_BLUR_INTENSITY, BlurIntensity.STANDARD.key)
+        )
         return AppSettings(
             themeMode = ThemeMode.fromKey(prefs.getString(KEY_THEME_MODE, ThemeMode.DARK.key)),
             accentIndex = prefs.getInt(KEY_ACCENT_INDEX, 0).coerceIn(0, 5),
-            blurIntensity = BlurIntensity.fromKey(
-                prefs.getString(KEY_BLUR_INTENSITY, BlurIntensity.STANDARD.key)
+            blurIntensity = legacyBlur,
+            glassPreset = GlassPreset.fromKey(prefs.getString(KEY_GLASS_PRESET, GlassPreset.EMERALD_CLEAR.key)),
+            glassOpacity = prefs.getFloat(KEY_GLASS_OPACITY, 0.62f).coerceIn(0.25f, 0.95f),
+            blurRadiusDp = prefs.getFloat(KEY_BLUR_RADIUS_DP, legacyBlur.radiusDp).coerceIn(0f, 72f),
+            borderGlow = prefs.getFloat(KEY_BORDER_GLOW, 0.80f).coerceIn(0f, 1.5f),
+            cornerScale = prefs.getFloat(KEY_CORNER_SCALE, 1.0f).coerceIn(0.65f, 1.35f),
+            iconGlow3d = prefs.getBoolean(KEY_ICON_GLOW_3D, true),
+            iconGlowStrength = prefs.getFloat(KEY_ICON_GLOW_STRENGTH, 0.85f).coerceIn(0f, 1.5f),
+            showAmbientOrbs = prefs.getBoolean(KEY_AMBIENT_ORBS, true),
+            motionStyle = MotionStyle.fromKey(prefs.getString(KEY_MOTION_STYLE, MotionStyle.WATERY_BOUNCE.key)),
+            bounceStrength = prefs.getFloat(KEY_BOUNCE_STRENGTH, 0.65f).coerceIn(0f, 1f),
+            barSeparationStyle = BarSeparationStyle.fromKey(
+                prefs.getString(KEY_BAR_SEPARATION, BarSeparationStyle.FROSTED_FLOAT.key)
             ),
+            barOpacity = prefs.getFloat(KEY_BAR_OPACITY, 0.90f).coerceIn(0.68f, 0.98f),
             stdFocusMin = prefs.getInt(KEY_STD_FOCUS, 25).coerceIn(5, 180),
             stdShortBreakMin = prefs.getInt(KEY_STD_SHORT, 5).coerceIn(1, 60),
             stdLongBreakMin = prefs.getInt(KEY_STD_LONG, 15).coerceIn(5, 90),
@@ -47,6 +62,18 @@ class PreferencesStore(context: Context) {
             .putString(KEY_THEME_MODE, s.themeMode.key)
             .putInt(KEY_ACCENT_INDEX, s.accentIndex)
             .putString(KEY_BLUR_INTENSITY, s.blurIntensity.key)
+            .putString(KEY_GLASS_PRESET, s.glassPreset.key)
+            .putFloat(KEY_GLASS_OPACITY, s.glassOpacity)
+            .putFloat(KEY_BLUR_RADIUS_DP, s.blurRadiusDp)
+            .putFloat(KEY_BORDER_GLOW, s.borderGlow)
+            .putFloat(KEY_CORNER_SCALE, s.cornerScale)
+            .putBoolean(KEY_ICON_GLOW_3D, s.iconGlow3d)
+            .putFloat(KEY_ICON_GLOW_STRENGTH, s.iconGlowStrength)
+            .putBoolean(KEY_AMBIENT_ORBS, s.showAmbientOrbs)
+            .putString(KEY_MOTION_STYLE, s.motionStyle.key)
+            .putFloat(KEY_BOUNCE_STRENGTH, s.bounceStrength)
+            .putString(KEY_BAR_SEPARATION, s.barSeparationStyle.key)
+            .putFloat(KEY_BAR_OPACITY, s.barOpacity)
             .putInt(KEY_STD_FOCUS, s.stdFocusMin)
             .putInt(KEY_STD_SHORT, s.stdShortBreakMin)
             .putInt(KEY_STD_LONG, s.stdLongBreakMin)
@@ -142,6 +169,18 @@ class PreferencesStore(context: Context) {
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_ACCENT_INDEX = "accent_index"
         private const val KEY_BLUR_INTENSITY = "blur_intensity"
+        private const val KEY_GLASS_PRESET = "glass_preset"
+        private const val KEY_GLASS_OPACITY = "glass_opacity"
+        private const val KEY_BLUR_RADIUS_DP = "blur_radius_dp"
+        private const val KEY_BORDER_GLOW = "border_glow"
+        private const val KEY_CORNER_SCALE = "corner_scale"
+        private const val KEY_ICON_GLOW_3D = "icon_glow_3d"
+        private const val KEY_ICON_GLOW_STRENGTH = "icon_glow_strength"
+        private const val KEY_AMBIENT_ORBS = "ambient_orbs"
+        private const val KEY_MOTION_STYLE = "motion_style"
+        private const val KEY_BOUNCE_STRENGTH = "bounce_strength"
+        private const val KEY_BAR_SEPARATION = "bar_separation"
+        private const val KEY_BAR_OPACITY = "bar_opacity"
         private const val KEY_STD_FOCUS = "std_focus"
         private const val KEY_STD_SHORT = "std_short"
         private const val KEY_STD_LONG = "std_long"

@@ -4,6 +4,8 @@
     <string name="widget_description">Resizable emerald liquid glass countdown showing days remaining and live hours, minutes, and seconds.</string>
     <string name="tasks_widget_name">TOPR Tasks &amp; Notes</string>
     <string name="tasks_widget_description">Switch between Tasks, To-Do, and Daily Notes and tick items directly from your home screen.</string>
+    <string name="focus_widget_name">TOPR Focus Timer</string>
+    <string name="focus_widget_description">Switch Pomodoro or Stopwatch, start, pause, and reset your study timer right from your home screen.</string>
     <string name="widget_empty_title">Select Countdown</string>
     <string name="widget_expired_label">REACHED</string>
     <string name="notification_channel_focus">Focus Timer</string>

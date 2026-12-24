@@ -25,14 +25,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Book
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.AlertDialog
@@ -64,16 +68,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.horizon.study.R
 import com.horizon.study.core.HorizonCore
-import com.horizon.study.data.BlurIntensity
 import com.horizon.study.data.HorizonRepository
 import com.horizon.study.data.HorizonUiState
 import com.horizon.study.data.ThemeMode
+import com.horizon.study.ui.components.Glass3DIconBadge
 import com.horizon.study.ui.components.GlassCard
 import com.horizon.study.ui.components.GlassPillButton
 import com.horizon.study.ui.components.GlassSegmentedControl
 import com.horizon.study.ui.components.HorizonTimePickerDialog
+import com.horizon.study.ui.components.wateryPress
 import com.horizon.study.ui.theme.LocalGlassPalette
 import com.horizon.study.widget.CountdownWidgetProvider
+import com.horizon.study.widget.FocusWidgetProvider
 import com.horizon.study.widget.TasksWidgetProvider
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -87,7 +93,8 @@ fun ManageScreen(
     longestStreak: Int,
     repository: HorizonRepository,
     bottomPadding: Dp,
-    onOpenDailyReview: () -> Unit
+    onOpenDailyReview: () -> Unit,
+    onOpenAppearanceStudio: () -> Unit
 ) {
     val palette = LocalGlassPalette.current
     val context = LocalContext.current
@@ -192,7 +199,7 @@ fun ManageScreen(
             }
         }
 
-        // Theme (Fixed System / Light / Dark switch bar — no accent color dots)
+        // Theme & Advanced Appearance Studio
         GlassCard(cornerRadius = 24.dp, padding = PaddingValues(16.dp)) {
             SectionHeader("APPEARANCE")
             Spacer(Modifier.height(10.dp))
@@ -203,12 +210,44 @@ fun ManageScreen(
                 onSelect = { idx -> repository.updateSettings { it.copy(themeMode = themeModes[idx]) } }
             )
             Spacer(Modifier.height(12.dp))
-            val blurs = BlurIntensity.entries
-            GlassSegmentedControl(
-                options = blurs.map { it.label },
-                selectedIndex = blurs.indexOf(state.settings.blurIntensity).coerceAtLeast(0),
-                onSelect = { idx -> repository.updateSettings { it.copy(blurIntensity = blurs[idx]) } }
-            )
+            HorizontalDivider(color = palette.divider)
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .wateryPress(scaleDown = 0.96f, onClick = onOpenAppearanceStudio)
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Glass3DIconBadge(
+                    icon = Icons.Rounded.AutoAwesome,
+                    size = 34.dp,
+                    cornerRadius = 11.dp,
+                    emphasized = true
+                )
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Glass & Motion Studio",
+                        color = palette.textPrimary,
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "${state.settings.glassPreset.label} · ${(state.settings.glassOpacity * 100).toInt()}% · ${state.settings.motionStyle.label}",
+                        color = palette.textTertiary,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                Icon(
+                    Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = "Customize Appearance",
+                    tint = palette.textTertiary,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
         }
 
         // Live Mobile Storage Sync (`TOPR/` folder)
@@ -361,12 +400,12 @@ fun ManageScreen(
             Spacer(Modifier.height(10.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                GlassPillButton(
+                WidgetPinTile(
+                    icon = Icons.Rounded.Schedule,
                     label = "Dates",
-                    icon = Icons.Rounded.Widgets,
-                    primary = true,
+                    emphasized = true,
                     modifier = Modifier.weight(1f),
                     onClick = {
                         if (!CountdownWidgetProvider.requestPinWidget(context)) {
@@ -374,14 +413,23 @@ fun ManageScreen(
                         }
                     }
                 )
-                GlassPillButton(
+                WidgetPinTile(
+                    icon = Icons.Rounded.CheckCircle,
                     label = "Tasks",
-                    icon = Icons.Rounded.Widgets,
-                    primary = false,
                     modifier = Modifier.weight(1f),
                     onClick = {
                         if (!TasksWidgetProvider.requestPinWidget(context)) {
                             Toast.makeText(context, "Long-press home screen → Widgets → TOPR Tasks & Notes", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                )
+                WidgetPinTile(
+                    icon = Icons.Rounded.Timer,
+                    label = "Focus",
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        if (!FocusWidgetProvider.requestPinWidget(context)) {
+                            Toast.makeText(context, "Long-press home screen → Widgets → TOPR Focus Timer", Toast.LENGTH_LONG).show()
                         }
                     }
                 )
@@ -436,7 +484,7 @@ fun ManageScreen(
                 )
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("TOPR v1.3.0", color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text("TOPR v1.4.0", color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     Text(
                         text = "Made by luckyXdevelopers",
                         color = palette.accentBright.takeIf { palette.isDark } ?: palette.accent,
@@ -461,16 +509,12 @@ fun ManageScreen(
             onClick = onOpenDailyReview
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(RoundedCornerShape(13.dp))
-                        .background(palette.accentSoft)
-                        .border(1.dp, palette.accent.copy(alpha = 0.32f), RoundedCornerShape(13.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Rounded.Book, null, tint = palette.accentBright.takeIf { palette.isDark } ?: palette.accent, modifier = Modifier.size(21.dp))
-                }
+                Glass3DIconBadge(
+                    icon = Icons.Rounded.Book,
+                    size = 42.dp,
+                    cornerRadius = 13.dp,
+                    emphasized = true
+                )
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -618,12 +662,59 @@ private fun SettingsActionRow(icon: ImageVector, title: String, tint: Color? = n
     val palette = LocalGlassPalette.current
     val fg = tint ?: palette.textPrimary
     Row(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 11.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .wateryPress(scaleDown = 0.97f, onClick = onClick)
+            .padding(vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, null, tint = tint ?: palette.accent, modifier = Modifier.size(20.dp))
+        Glass3DIconBadge(
+            icon = icon,
+            size = 32.dp,
+            cornerRadius = 10.dp,
+            tint = tint ?: palette.accent
+        )
         Spacer(Modifier.width(12.dp))
         Text(title, color = fg, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = palette.textTertiary, modifier = Modifier.size(18.dp))
+    }
+}
+
+@Composable
+private fun WidgetPinTile(
+    icon: ImageVector,
+    label: String,
+    modifier: Modifier = Modifier,
+    emphasized: Boolean = false,
+    onClick: () -> Unit
+) {
+    val palette = LocalGlassPalette.current
+    val shape = RoundedCornerShape(18.dp)
+    Column(
+        modifier = modifier
+            .wateryPress(scaleDown = 0.90f, onClick = onClick)
+            .clip(shape)
+            .background(palette.surfaceGlassSubtle)
+            .border(1.dp, if (emphasized) palette.borderRimGlow else palette.borderSubtle, shape)
+            .padding(vertical = 12.dp, horizontal = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Glass3DIconBadge(
+            icon = icon,
+            size = 38.dp,
+            cornerRadius = 12.dp,
+            emphasized = emphasized
+        )
+        Spacer(Modifier.height(7.dp))
+        Text(
+            text = label,
+            color = palette.textPrimary,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }

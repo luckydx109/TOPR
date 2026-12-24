@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.sp
 import com.horizon.study.data.HorizonRepository
 import com.horizon.study.data.SubjectItem
 import com.horizon.study.data.TopicAttachment
+import com.horizon.study.ui.components.Glass3DIconBadge
 import com.horizon.study.ui.components.GlassCard
 import com.horizon.study.ui.components.GlassCheckButton
 import com.horizon.study.ui.components.GlassIconButton
@@ -176,6 +177,14 @@ fun SyllabusScreen(
                     }
                 )
                 Spacer(Modifier.width(10.dp))
+            } else if (!searchOpen) {
+                Glass3DIconBadge(
+                    icon = Icons.Rounded.Folder,
+                    size = 38.dp,
+                    cornerRadius = 12.dp,
+                    emphasized = true
+                )
+                Spacer(Modifier.width(12.dp))
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(

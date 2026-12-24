@@ -157,11 +157,53 @@ enum class BlurIntensity(val key: String, val label: String, val radiusDp: Float
     }
 }
 
+enum class GlassPreset(val key: String, val label: String) {
+    EMERALD_CLEAR("emerald_clear", "Crystal"),
+    FROSTED_MIST("frosted_mist", "Frost"),
+    DEEP_OBSIDIAN("deep_obsidian", "Obsidian");
+
+    companion object {
+        fun fromKey(key: String?): GlassPreset = entries.firstOrNull { it.key == key } ?: EMERALD_CLEAR
+    }
+}
+
+enum class MotionStyle(val key: String, val label: String) {
+    CRISP("crisp", "Crisp"),
+    FLUID("fluid", "Fluid"),
+    WATERY_BOUNCE("watery", "Watery");
+
+    companion object {
+        fun fromKey(key: String?): MotionStyle = entries.firstOrNull { it.key == key } ?: WATERY_BOUNCE
+    }
+}
+
+enum class BarSeparationStyle(val key: String, val label: String) {
+    FROSTED_FLOAT("float", "Float"),
+    ELEVATED_PILL("elevated", "Elevated"),
+    ULTRA_FROST("ultra", "Ultra");
+
+    companion object {
+        fun fromKey(key: String?): BarSeparationStyle = entries.firstOrNull { it.key == key } ?: FROSTED_FLOAT
+    }
+}
+
 @Immutable
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.DARK,
     val accentIndex: Int = 0,
     val blurIntensity: BlurIntensity = BlurIntensity.STANDARD,
+    val glassPreset: GlassPreset = GlassPreset.EMERALD_CLEAR,
+    val glassOpacity: Float = 0.62f,
+    val blurRadiusDp: Float = 38f,
+    val borderGlow: Float = 0.80f,
+    val cornerScale: Float = 1.0f,
+    val iconGlow3d: Boolean = true,
+    val iconGlowStrength: Float = 0.85f,
+    val showAmbientOrbs: Boolean = true,
+    val motionStyle: MotionStyle = MotionStyle.WATERY_BOUNCE,
+    val bounceStrength: Float = 0.65f,
+    val barSeparationStyle: BarSeparationStyle = BarSeparationStyle.FROSTED_FLOAT,
+    val barOpacity: Float = 0.90f,
     val stdFocusMin: Int = 25,
     val stdShortBreakMin: Int = 5,
     val stdLongBreakMin: Int = 15,

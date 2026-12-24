@@ -14,6 +14,7 @@ class WidgetBootReceiver : BroadcastReceiver() {
             Intent.ACTION_TIMEZONE_CHANGED -> {
                 CountdownWidgetProvider.refreshAll(context)
                 TasksWidgetProvider.refreshAll(context)
+                FocusWidgetProvider.refreshAll(context)
                 DailyReviewReminderReceiver.scheduleNext(context)
             }
         }

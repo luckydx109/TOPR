@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.sp
 import com.horizon.study.core.HorizonCore
 import com.horizon.study.data.CountdownItem
 import com.horizon.study.data.HorizonRepository
+import com.horizon.study.ui.components.Glass3DIconBadge
 import com.horizon.study.ui.components.GlassCard
 import com.horizon.study.ui.components.GlassIconButton
 import com.horizon.study.ui.components.GlassPillButton
@@ -120,11 +121,18 @@ fun CountdownScreen(
                 .padding(horizontal = 20.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            Glass3DIconBadge(
+                icon = Icons.Rounded.Schedule,
+                size = 38.dp,
+                cornerRadius = 12.dp,
+                emphasized = true
+            )
+            Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "TOPR",
                     color = palette.textPrimary,
-                    fontSize = 27.sp,
+                    fontSize = 26.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = (-0.5).sp,
                     maxLines = 1,
@@ -133,7 +141,7 @@ fun CountdownScreen(
                 Text(
                     text = LocalDate.now().format(DateTimeFormatter.ofPattern("EEE, d MMM")),
                     color = palette.textTertiary,
-                    fontSize = 12.5.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1
                 )
@@ -173,11 +181,11 @@ fun CountdownScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Schedule,
-                                contentDescription = null,
-                                tint = palette.accent,
-                                modifier = Modifier.size(38.dp)
+                            Glass3DIconBadge(
+                                icon = Icons.Rounded.Schedule,
+                                size = 54.dp,
+                                cornerRadius = 17.dp,
+                                emphasized = true
                             )
                             Spacer(Modifier.height(14.dp))
                             Text(

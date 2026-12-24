@@ -13,6 +13,7 @@ import com.horizon.study.core.StreakData
 import com.horizon.study.core.SyllabusProgressSummary
 import com.horizon.study.service.DailyReviewReminderReceiver
 import com.horizon.study.widget.CountdownWidgetProvider
+import com.horizon.study.widget.FocusWidgetProvider
 import com.horizon.study.widget.TasksWidgetProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -96,6 +97,7 @@ class HorizonRepository(private val context: Context) {
     private fun refreshWidgets() {
         CountdownWidgetProvider.refreshAll(appContext)
         TasksWidgetProvider.refreshAll(appContext)
+        FocusWidgetProvider.refreshAll(appContext)
     }
 
     // ---- Tasks / To-Do / Quick Notes (mirrored to TOPR/Tasks/ & live widget) ----
@@ -607,6 +609,7 @@ class HorizonRepository(private val context: Context) {
     fun persistTimer(snapshot: TimerSnapshot) {
         prefs.saveTimerSnapshot(snapshot)
         _state.update { it.copy(timer = snapshot) }
+        FocusWidgetProvider.refreshAll(appContext)
     }
 
     fun recordFocusSession(mode: Int, durationMinutes: Int, label: String) {

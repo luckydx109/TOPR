@@ -30,6 +30,8 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,6 +45,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -60,11 +65,14 @@ import com.horizon.study.data.FocusSessionRecord
 import com.horizon.study.data.HorizonRepository
 import com.horizon.study.data.TimerSnapshot
 import com.horizon.study.service.FocusTimerService
+import com.horizon.study.ui.components.Glass3DIconBadge
 import com.horizon.study.ui.components.GlassCard
 import com.horizon.study.ui.components.GlassIconButton
 import com.horizon.study.ui.components.GlassPillButton
 import com.horizon.study.ui.components.GlassSegmentedControl
+import com.horizon.study.ui.components.wateryPress
 import com.horizon.study.ui.theme.LocalGlassPalette
+import com.horizon.study.widget.FocusWidgetProvider
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 
@@ -75,7 +83,9 @@ fun FocusScreen(
     sessions: List<FocusSessionRecord>,
     streakDays: Int,
     repository: HorizonRepository,
-    bottomPadding: Dp
+    bottomPadding: Dp,
+    requestedMode: Int = -1,
+    onRequestedModeConsumed: () -> Unit = {}
 ) {
     val palette = LocalGlassPalette.current
     val context = LocalContext.current
@@ -145,6 +155,18 @@ fun FocusScreen(
                 completedSessionsToday = todaySessionsCount
             )
         )
+    }
+
+    LaunchedEffect(requestedMode) {
+        if (requestedMode in 0..3) {
+            if (!timer.isRunning && timer.mode != requestedMode) {
+                switchMode(requestedMode)
+            } else if (timer.mode != requestedMode && requestedMode == HorizonCore.MODE_CUSTOM) {
+                // Switch straight to Custom setup only when user tapped Custom on widget
+                switchMode(requestedMode)
+            }
+            onRequestedModeConsumed()
+        }
     }
 
     fun toggleStartPause() {
@@ -236,20 +258,41 @@ fun FocusScreen(
             .padding(top = 14.dp, bottom = bottomPadding),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Header
+        // Header with 3D Glass Badge & Pin Focus Widget action
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            Glass3DIconBadge(
+                icon = Icons.Rounded.Timer,
+                size = 38.dp,
+                cornerRadius = 12.dp,
+                emphasized = timer.isRunning
+            )
+            Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "Focus",
                     color = palette.textPrimary,
-                    fontSize = 26.sp,
+                    fontSize = 25.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = (-0.6).sp
                 )
             }
+            GlassIconButton(
+                icon = Icons.Rounded.Widgets,
+                contentDescription = "Pin Focus Widget",
+                size = 38.dp,
+                onClick = {
+                    if (!FocusWidgetProvider.requestPinWidget(context)) {
+                        android.widget.Toast.makeText(
+                            context,
+                            "Long-press home screen → Widgets → TOPR Focus Timer",
+                            android.widget.Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            )
         }
 
         Spacer(Modifier.height(16.dp))
@@ -260,7 +303,7 @@ fun FocusScreen(
             onSelect = { switchMode(it) }
         )
 
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(26.dp))
 
         // Main Liquid Glass Dial
         GlassCard(
@@ -337,7 +380,7 @@ fun FocusScreen(
 
                 Spacer(Modifier.height(24.dp))
 
-                // Only 3 clean controls
+                // 3 clean 3D glass controls with watery spring bounce
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(20.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -345,31 +388,62 @@ fun FocusScreen(
                     GlassIconButton(
                         icon = Icons.Rounded.Refresh,
                         contentDescription = if (timer.mode == HorizonCore.MODE_STOPWATCH) "Save & Reset" else "Reset",
-                        size = 50.dp,
+                        size = 52.dp,
                         onClick = { resetTimer() }
                     )
 
                     Box(
                         modifier = Modifier
-                            .size(72.dp)
+                            .size(74.dp)
+                            .wateryPress(scaleDown = 0.87f, onClick = { toggleStartPause() })
+                            .shadow(
+                                elevation = if (palette.iconGlow3d) (14f * palette.iconGlowStrength.coerceIn(0f, 1.3f)).dp else 0.dp,
+                                shape = CircleShape,
+                                ambientColor = ringColor,
+                                spotColor = ringColor
+                            )
                             .clip(CircleShape)
-                            .background(ringColor)
-                            .border(1.dp, Color.White.copy(alpha = 0.28f), CircleShape)
-                            .clickable { toggleStartPause() },
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        ringColor.copy(alpha = 0.92f),
+                                        ringColor,
+                                        Color(0xFF044632)
+                                    )
+                                )
+                            )
+                            .border(
+                                1.3.dp,
+                                Brush.verticalGradient(
+                                    listOf(Color.White.copy(alpha = 0.65f), ringColor.copy(alpha = 0.45f))
+                                ),
+                                CircleShape
+                            ),
                         contentAlignment = Alignment.Center
                     ) {
+                        if (palette.iconGlow3d) {
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                drawOval(
+                                    brush = Brush.verticalGradient(
+                                        listOf(Color.White.copy(alpha = 0.40f), Color.Transparent)
+                                    ),
+                                    topLeft = Offset(this.size.width * 0.16f, 3f),
+                                    size = Size(this.size.width * 0.68f, this.size.height * 0.42f)
+                                )
+                            }
+                        }
                         Icon(
                             imageVector = if (timer.isRunning) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                             contentDescription = if (timer.isRunning) "Pause" else "Start",
                             tint = Color.White,
-                            modifier = Modifier.size(34.dp)
+                            modifier = Modifier.size(36.dp)
                         )
                     }
 
                     GlassIconButton(
                         icon = if (timer.mode == HorizonCore.MODE_STOPWATCH) Icons.Rounded.Flag else Icons.Rounded.SkipNext,
                         contentDescription = if (timer.mode == HorizonCore.MODE_STOPWATCH) "Lap" else "Next phase",
-                        size = 50.dp,
+                        size = 52.dp,
                         onClick = { skipPhase() }
                     )
                 }
