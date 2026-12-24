@@ -389,7 +389,6 @@ fun AppearanceStudioScreen(
                                                         barDepth3d = (0.30f + k * 0.66f).coerceIn(0f, 1f),
                                                         cardDepth3d = (0.25f + k * 0.62f).coerceIn(0f, 1f),
                                                         borderGlow = (0.35f + k * 0.95f).coerceIn(0f, 1.5f),
-                                                        edgeRefraction = (0.18f + k * 0.76f).coerceIn(0f, 1f),
                                                         glassSheenSweep = (0.18f + k * 0.68f).coerceIn(0f, 1f)
                                                     )
                                                 }
@@ -580,18 +579,6 @@ fun AppearanceStudioScreen(
                             StudioSliderRow("Glass Sheen Sweep", "${(settings.glassSheenSweep * 100).roundToInt()}%", settings.glassSheenSweep, 0f..1f) { v ->
                                 repository.updateSettings { it.copy(glassSheenSweep = v) }
                             }
-                            StudioSliderRow("Scroll Light", "${(settings.scrollLight * 100).roundToInt()}%", settings.scrollLight, 0f..1f) { v ->
-                                repository.updateSettings { it.copy(scrollLight = v) }
-                            }
-                            StudioSliderRow("Light Bend", "${(settings.lightBend * 100).roundToInt()}%", settings.lightBend, 0f..1f) { v ->
-                                repository.updateSettings { it.copy(lightBend = v) }
-                            }
-                            StudioSliderRow("Light Width", "${(settings.lightWidth * 100).roundToInt()}%", settings.lightWidth, 0f..1f) { v ->
-                                repository.updateSettings { it.copy(lightWidth = v) }
-                            }
-                            StudioSliderRow("Edge Refraction", "${(settings.edgeRefraction * 100).roundToInt()}%", settings.edgeRefraction, 0f..1f) { v ->
-                                repository.updateSettings { it.copy(edgeRefraction = v) }
-                            }
                             StudioSliderRow("Outer Soft Glow", "${(settings.outerGlow * 100).roundToInt()}%", settings.outerGlow, 0f..1f) { v ->
                                 repository.updateSettings { it.copy(outerGlow = v) }
                             }
@@ -605,7 +592,7 @@ fun AppearanceStudioScreen(
                     }
 
                     2 -> {
-                        // TAB 3: LIVE BACKGROUNDS (5 STYLES) + COLORS & GRADIENT
+                        // TAB 3: LIVE BACKGROUNDS (4 STYLES) + COLORS & GRADIENT
                         GlassCard(cornerRadius = 24.dp, padding = PaddingValues(16.dp)) {
                             StudioHeader(Icons.Rounded.AutoAwesome, "Live Background")
                             Spacer(Modifier.height(8.dp))

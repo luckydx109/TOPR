@@ -2,22 +2,17 @@ package com.horizon.study.ui.components
 
 import android.graphics.RenderEffect
 import android.graphics.RuntimeShader
-import android.graphics.Shader
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -27,69 +22,189 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.layer.GraphicsLayer
-import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.horizon.study.ui.theme.LocalGlassPalette
 
 /**
- * AGSL curved edge refraction shader (API 33+) applied softly along scroll boundaries
- * (under pinned sticky headers and above the floating section bar) so scrolling cards
- * organically bend & melt into the glass edge instead of getting sharply clipped flat.
- * Uses a bell-curve alpha envelope gated by sampled content alpha so empty background
- * stays crystal clear and there is never a hard cut line at the outer rim.
- * All smoothstep edges satisfy edge0 < edge1 and pow bases >= 0.0001 for GPU safety.
+ * Single-pass AGSL liquid-glass scroll edge shader (Android 13 / API 33+).
+ *
+ * Completely DISCONNECTED from the bottom Section Bar settings:
+ *  - ZERO tinted fog / grey stain / beige smear (`barTintBase` is never mixed in!)
+ *  - ZERO horizontal border/sheen line mark
+ *  - ZERO overlapping two-layer blur artifacts
+ *
+ * Instead, as cards/text scroll upward toward the pinned header (or toward the edge when
+ * [uBotActive] > 0), a C2-continuous cylindrical meniscus curve gently bends their outer
+ * edges INWARD toward center with smooth depth foreshortening and pure premultiplied-alpha
+ * liquid dissolve. In the middle of the screen, pixels pass through 1:1 untouched.
  */
-private const val EDGE_WARP_AGSL = """
+private const val LIQUID_SCROLL_WARP_AGSL = """
 uniform shader content;
 uniform float2 uSize;
-uniform float uTopFade;
-uniform float uIsBottom;
-uniform float uBendPx;
-uniform float uDispPx;
-uniform float uFrostAlpha;
-uniform float4 uTint;
+uniform float uTopPx;
+uniform float uBotPx;
+uniform float uTopActive;
+uniform float uBotActive;
+
+half4 sampleLiquid(float2 uv, float2 sizePx) {
+    if (uv.x < 0.0 || uv.x > sizePx.x || uv.y < 0.0 || uv.y > sizePx.y) {
+        return half4(0.0);
+    }
+    return content.eval(uv);
+}
 
 half4 main(float2 coord) {
-    float h = max(uSize.y, 2.0);
     float w = max(uSize.x, 2.0);
-    // Normalized edge proximity: 1.0 at clipped boundary -> 0.0 toward inner content
-    float yNorm = uIsBottom > 0.5 ? (coord.y / h) : (1.0 - coord.y / h);
-    float t = clamp(yNorm, 0.0, 1.0);
-    float curve = pow(max(t, 0.0001), 1.8);
+    float h = max(uSize.y, 2.0);
 
-    // Curved optical lens ripple ("tedha medha") synced to section bar settings
-    float waveX = sin((coord.x / w) * 6.28318 + t * 3.1) * uBendPx * 0.36 * curve;
-    float shiftY = (uIsBottom > 0.5 ? -1.0 : 1.0) * uBendPx * curve;
-    float2 maxC = max(uSize - float2(1.0), float2(1.0));
-    float2 sampleBase = clamp(coord + float2(waveX, shiftY), float2(0.0), maxC);
+    bool inTop = (uTopActive > 0.004) && (coord.y < uTopPx);
+    bool inBot = (uBotActive > 0.004) && (coord.y > h - uBotPx);
+    if (!inTop && !inBot) {
+        return content.eval(coord);
+    }
 
-    float2 disp = float2(0.0, uDispPx * curve * (uIsBottom > 0.5 ? -1.0 : 1.0));
-    half4 cR = content.eval(clamp(sampleBase - disp, float2(0.0), maxC));
-    half4 cG = content.eval(sampleBase);
-    half4 cB = content.eval(clamp(sampleBase + disp, float2(0.0), maxC));
-    half3 col = half3(cR.r, cG.g, cB.b);
+    float u = 0.0;
+    float dir = 1.0;
+    float lipPx = max(uTopPx, 1.0);
+    if (inTop) {
+        u = clamp(1.0 - coord.y / max(uTopPx, 1.0), 0.0, 1.0) * uTopActive;
+        dir = 1.0;
+        lipPx = max(uTopPx, 1.0);
+    } else {
+        u = clamp((coord.y - (h - uBotPx)) / max(uBotPx, 1.0), 0.0, 1.0) * uBotActive;
+        dir = -1.0;
+        lipPx = max(uBotPx, 1.0);
+    }
 
-    // Blend gently toward frosted glass tint only where scrolling content exists
-    col = mix(col, half3(uTint.rgb), half(clamp(uFrostAlpha * curve, 0.0, 0.65)));
+    // C2-smooth liquid meniscus curve (zero slope & curvature at lip start -> zero crease/stain)
+    float s = u * u * (3.0 - 2.0 * u);
+    float curve = s * s;
 
-    float sampleA = max(max(cR.a, cG.a), cB.a);
-    // Smooth bell envelope: 0.0 at outer header rim (no razor cut!) and 0.0 at inner edge
-    float bell = smoothstep(0.0, 0.42, t) * smoothstep(0.0, 0.30, 1.0 - t);
-    float edgeAlpha = bell * uTopFade * clamp(sampleA, 0.0, 1.0);
-    return half4(col * half(edgeAlpha), half(edgeAlpha));
+    float cx = w * 0.5;
+    float nx = (coord.x - cx) / max(cx, 1.0);
+    float dome = clamp(1.0 - nx * nx, 0.0, 1.0);
+
+    // Liquid-glass inward bend: edges tuck gracefully inward toward center as content rolls up
+    float pinchScale = 1.0 + curve * 0.22;
+    float sampleX = cx + (coord.x - cx) * pinchScale;
+
+    // Gentle upward/downward depth foreshortening with subtle central meniscus arch
+    float sampleY = coord.y + dir * curve * lipPx * (0.44 + 0.14 * dome);
+
+    // Pure premultiplied-alpha optical softening (NO color tint -> ZERO dirty stain on white cards!)
+    float softPx = curve * 4.5;
+    half4 c0 = sampleLiquid(float2(sampleX, sampleY), uSize);
+    half4 c1 = sampleLiquid(float2(sampleX, sampleY - softPx), uSize);
+    half4 c2 = sampleLiquid(float2(sampleX, sampleY + softPx), uSize);
+    half4 c3 = sampleLiquid(float2(sampleX - softPx * 0.55, sampleY), uSize);
+    half4 c4 = sampleLiquid(float2(sampleX + softPx * 0.55, sampleY), uSize);
+
+    half4 blended = c0 * half(0.36) + (c1 + c2) * half(0.20) + (c3 + c4) * half(0.12);
+
+    // Pure alpha melt to 0 right at the edge — merges seamlessly into ANY background!
+    float fade = 1.0 - smoothstep(0.18, 0.96, u);
+    return blended * half(fade);
 }
 """
 
 /**
- * Reusable dynamic vertical scroll-edge optical fade mask (using Offscreen DstIn alpha blending)
- * so scrolled cards dissolve smoothly into ANY live animated background without flat razor cuts.
+ * Single-pass AGSL horizontal liquid-glass scroll edge shader (API 33+).
+ * Gently curves left/right scrolling pills & chips inward vertically as they glide out of view,
+ * with pure alpha melt and zero color stains or coupling to the bottom Section Bar.
+ */
+private const val HORIZONTAL_LIQUID_AGSL = """
+uniform shader content;
+uniform float2 uSize;
+uniform float uEdgePx;
+uniform float uLeftActive;
+uniform float uRightActive;
+
+half4 sampleH(float2 uv, float2 sizePx) {
+    if (uv.x < 0.0 || uv.x > sizePx.x || uv.y < 0.0 || uv.y > sizePx.y) {
+        return half4(0.0);
+    }
+    return content.eval(uv);
+}
+
+half4 main(float2 coord) {
+    float w = max(uSize.x, 2.0);
+    float h = max(uSize.y, 2.0);
+
+    bool inLeft = (uLeftActive > 0.004) && (coord.x < uEdgePx);
+    bool inRight = (uRightActive > 0.004) && (coord.x > w - uEdgePx);
+    if (!inLeft && !inRight) {
+        return content.eval(coord);
+    }
+
+    float u = 0.0;
+    float dir = 1.0;
+    if (inLeft) {
+        u = clamp(1.0 - coord.x / max(uEdgePx, 1.0), 0.0, 1.0) * uLeftActive;
+        dir = 1.0;
+    } else {
+        u = clamp((coord.x - (w - uEdgePx)) / max(uEdgePx, 1.0), 0.0, 1.0) * uRightActive;
+        dir = -1.0;
+    }
+
+    float s = u * u * (3.0 - 2.0 * u);
+    float curve = s * s;
+
+    float cy = h * 0.5;
+    float pinchY = 1.0 + curve * 0.16;
+    float sampleY = cy + (coord.y - cy) * pinchY;
+    float sampleX = coord.x + dir * curve * uEdgePx * 0.24;
+
+    half4 c = sampleH(float2(sampleX, sampleY), uSize);
+    float fade = 1.0 - smoothstep(0.14, 0.96, u);
+    return c * half(fade);
+}
+"""
+
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+private fun buildLiquidScrollEffect(
+    shader: RuntimeShader,
+    widthPx: Float,
+    heightPx: Float,
+    topPx: Float,
+    botPx: Float,
+    topActive: Float,
+    botActive: Float
+): RenderEffect? = runCatching {
+    shader.apply {
+        setFloatUniform("uSize", widthPx.coerceAtLeast(2f), heightPx.coerceAtLeast(2f))
+        setFloatUniform("uTopPx", topPx.coerceAtLeast(1f))
+        setFloatUniform("uBotPx", botPx.coerceAtLeast(1f))
+        setFloatUniform("uTopActive", topActive.coerceIn(0f, 1f))
+        setFloatUniform("uBotActive", botActive.coerceIn(0f, 1f))
+    }
+    RenderEffect.createRuntimeShaderEffect(shader, "content")
+}.getOrNull()
+
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+private fun buildHorizontalLiquidEffect(
+    shader: RuntimeShader,
+    widthPx: Float,
+    heightPx: Float,
+    edgePx: Float,
+    leftActive: Float,
+    rightActive: Float
+): RenderEffect? = runCatching {
+    shader.apply {
+        setFloatUniform("uSize", widthPx.coerceAtLeast(2f), heightPx.coerceAtLeast(2f))
+        setFloatUniform("uEdgePx", edgePx.coerceAtLeast(1f))
+        setFloatUniform("uLeftActive", leftActive.coerceIn(0f, 1f))
+        setFloatUniform("uRightActive", rightActive.coerceIn(0f, 1f))
+    }
+    RenderEffect.createRuntimeShaderEffect(shader, "content")
+}.getOrNull()
+
+/**
+ * Pure-alpha vertical edge dissolve (used for Android 8–12 fallback and compact sheets).
+ * Completely untinted — zero grey smudge or stain on Light or Dark themes.
  */
 fun Modifier.opticalVerticalEdges(
-    topFadeDp: Dp = 28.dp,
+    topFadeDp: Dp = 36.dp,
     bottomFadeDp: Dp = 36.dp,
     topStrength: Float = 1f,
     bottomStrength: Float = 1f
@@ -100,6 +215,8 @@ fun Modifier.opticalVerticalEdges(
     val tK = topStrength.coerceIn(0f, 1f)
     val bK = bottomStrength.coerceIn(0f, 1f)
 
+    if (tK <= 0.01f && bK <= 0.01f) return@composed this
+
     this
         .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
         .drawWithContent {
@@ -109,13 +226,13 @@ fun Modifier.opticalVerticalEdges(
             if (w <= 2f || h <= 2f) return@drawWithContent
 
             if (tK > 0.01f) {
-                val th = minOf(topPx, h * 0.35f)
+                val th = minOf(topPx, h * 0.32f)
                 drawRect(
                     brush = Brush.verticalGradient(
                         colorStops = arrayOf(
                             0f to Color.Black.copy(alpha = 1f - tK),
-                            0.35f to Color.Black.copy(alpha = 1f - tK * 0.62f),
-                            0.72f to Color.Black.copy(alpha = 1f - tK * 0.18f),
+                            0.32f to Color.Black.copy(alpha = 1f - tK * 0.68f),
+                            0.68f to Color.Black.copy(alpha = 1f - tK * 0.24f),
                             1f to Color.Black
                         ),
                         startY = 0f,
@@ -128,14 +245,14 @@ fun Modifier.opticalVerticalEdges(
             }
 
             if (bK > 0.01f) {
-                val bh = minOf(botPx, h * 0.38f)
+                val bh = minOf(botPx, h * 0.34f)
                 val startY = (h - bh).coerceAtLeast(0f)
                 drawRect(
                     brush = Brush.verticalGradient(
                         colorStops = arrayOf(
                             0f to Color.Black,
-                            0.28f to Color.Black.copy(alpha = 1f - bK * 0.18f),
-                            0.68f to Color.Black.copy(alpha = 1f - bK * 0.64f),
+                            0.32f to Color.Black.copy(alpha = 1f - bK * 0.24f),
+                            0.68f to Color.Black.copy(alpha = 1f - bK * 0.68f),
                             1f to Color.Black.copy(alpha = 1f - bK)
                         ),
                         startY = startY,
@@ -150,22 +267,44 @@ fun Modifier.opticalVerticalEdges(
 }
 
 /**
- * Reusable dynamic horizontal scroll-edge glass fade mask + subtle prism edge sheen.
- * Applied to ALL horizontalScroll rows (template strips, color swatches, breadcrumbs,
- * category chips, Notes page tabs & toolbar) so nothing EVER gets cut sharply left or right.
+ * Pure, stain-free horizontal liquid-glass scroll edges disconnected from the Section Bar.
+ * On API 33+, uses a single-pass AGSL vertical inward pinch + pure alpha melt.
+ * On API < 33, uses a pure untinted Offscreen DstIn fade.
  */
 fun Modifier.opticalHorizontalScrollEdges(
     scrollState: ScrollState,
-    edgeFadeDp: Dp = 26.dp,
-    tintEdges: Boolean = true
+    edgeFadeDp: Dp = 28.dp
 ): Modifier = composed {
-    val palette = LocalGlassPalette.current
     val density = LocalDensity.current
-    val fadePx = with(density) { edgeFadeDp.toPx() }.coerceAtLeast(1f)
-    val lensK = if (palette.lensEnabled) palette.lensBendStrength.coerceIn(0f, 1f) else 0f
-    val dispK = if (palette.lensEnabled) palette.chromaticDispersion.coerceIn(0f, 1f) else 0f
-    val effFadePx = (fadePx * (0.80f + lensK * 0.55f)).coerceAtLeast(12f)
+    val fadePx = with(density) { edgeFadeDp.toPx() }.coerceAtLeast(12f)
+    val leftK = (scrollState.value.toFloat() / fadePx).coerceIn(0f, 1f)
+    val rightRemaining = (scrollState.maxValue - scrollState.value).coerceAtLeast(0)
+    val rightK = (rightRemaining.toFloat() / fadePx).coerceIn(0f, 1f)
 
+    if (leftK <= 0.01f && rightK <= 0.01f) return@composed this
+
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val shader = remember { runCatching { RuntimeShader(HORIZONTAL_LIQUID_AGSL) }.getOrNull() }
+        if (shader != null) {
+            return@composed this.graphicsLayer {
+                val w = size.width
+                val h = size.height
+                if (w < 4f || h < 2f) return@graphicsLayer
+                clip = true
+                val edgeW = minOf(fadePx, w * 0.30f)
+                renderEffect = buildHorizontalLiquidEffect(
+                    shader = shader,
+                    widthPx = w,
+                    heightPx = h,
+                    edgePx = edgeW,
+                    leftActive = leftK,
+                    rightActive = rightK
+                )?.asComposeRenderEffect()
+            }
+        }
+    }
+
+    // Pure untinted DstIn fallback for API < 33
     this
         .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
         .drawWithContent {
@@ -173,19 +312,15 @@ fun Modifier.opticalHorizontalScrollEdges(
             val w = size.width
             val h = size.height
             if (w <= 4f || h <= 2f) return@drawWithContent
-
-            val leftK = (scrollState.value.toFloat() / effFadePx).coerceIn(0f, 1f)
-            val rightRemaining = (scrollState.maxValue - scrollState.value).coerceAtLeast(0)
-            val rightK = (rightRemaining.toFloat() / effFadePx).coerceIn(0f, 1f)
-            val edgeW = minOf(effFadePx, w * 0.30f)
+            val edgeW = minOf(fadePx, w * 0.30f)
 
             if (leftK > 0.01f) {
                 drawRect(
                     brush = Brush.horizontalGradient(
                         colorStops = arrayOf(
-                            0f to Color.Black.copy(alpha = 1f - leftK * 0.96f),
-                            0.38f to Color.Black.copy(alpha = 1f - leftK * 0.56f),
-                            0.78f to Color.Black.copy(alpha = 1f - leftK * 0.14f),
+                            0f to Color.Black.copy(alpha = 1f - leftK),
+                            0.38f to Color.Black.copy(alpha = 1f - leftK * 0.62f),
+                            0.78f to Color.Black.copy(alpha = 1f - leftK * 0.16f),
                             1f to Color.Black
                         ),
                         startX = 0f,
@@ -196,16 +331,15 @@ fun Modifier.opticalHorizontalScrollEdges(
                     blendMode = BlendMode.DstIn
                 )
             }
-
             if (rightK > 0.01f) {
                 val rx = (w - edgeW).coerceAtLeast(0f)
                 drawRect(
                     brush = Brush.horizontalGradient(
                         colorStops = arrayOf(
                             0f to Color.Black,
-                            0.22f to Color.Black.copy(alpha = 1f - rightK * 0.14f),
-                            0.62f to Color.Black.copy(alpha = 1f - rightK * 0.56f),
-                            1f to Color.Black.copy(alpha = 1f - rightK * 0.96f)
+                            0.22f to Color.Black.copy(alpha = 1f - rightK * 0.16f),
+                            0.62f to Color.Black.copy(alpha = 1f - rightK * 0.62f),
+                            1f to Color.Black.copy(alpha = 1f - rightK)
                         ),
                         startX = rx,
                         endX = w
@@ -215,185 +349,66 @@ fun Modifier.opticalHorizontalScrollEdges(
                     blendMode = BlendMode.DstIn
                 )
             }
-
-            // Subtle curved optical prism shimmer along active scrolled edges (synced to section bar)
-            if (tintEdges && (lensK > 0.05f || dispK > 0.05f)) {
-                val glowA = ((0.06f + lensK * 0.08f + dispK * 0.07f) * (0.5f + palette.borderGlow.coerceIn(0f, 1.5f) * 0.3f))
-                    .coerceIn(0f, 0.22f)
-                if (leftK > 0.05f) {
-                    drawRect(
-                        brush = Brush.horizontalGradient(
-                            colors = listOf(
-                                palette.accentBright.copy(alpha = glowA * leftK),
-                                Color.Transparent
-                            ),
-                            startX = 0f,
-                            endX = edgeW * 0.48f
-                        ),
-                        topLeft = Offset.Zero,
-                        size = Size(edgeW * 0.48f, h)
-                    )
-                }
-                if (rightK > 0.05f) {
-                    val gx = (w - edgeW * 0.48f).coerceAtLeast(0f)
-                    drawRect(
-                        brush = Brush.horizontalGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                palette.accentBright.copy(alpha = glowA * rightK)
-                            ),
-                            startX = gx,
-                            endX = w
-                        ),
-                        topLeft = Offset(gx, 0f),
-                        size = Size(edgeW * 0.48f, h)
-                    )
-                }
-            }
         }
 }
 
-@RequiresApi(Build.VERSION_CODES.TIRAMISU)
-private fun buildEdgeWarpEffect(
-    shader: RuntimeShader,
-    widthPx: Float,
-    heightPx: Float,
-    strength: Float,
-    isBottom: Boolean,
-    blurPx: Float,
-    bendPx: Float,
-    dispPx: Float,
-    frostAlpha: Float,
-    tint: Color
-): RenderEffect? = runCatching {
-    shader.apply {
-        setFloatUniform("uSize", widthPx.coerceAtLeast(2f), heightPx.coerceAtLeast(2f))
-        setFloatUniform("uTopFade", strength.coerceIn(0f, 1f))
-        setFloatUniform("uIsBottom", if (isBottom) 1f else 0f)
-        setFloatUniform("uBendPx", bendPx.coerceIn(0f, 26f))
-        setFloatUniform("uDispPx", dispPx.coerceIn(0f, 8f))
-        setFloatUniform("uFrostAlpha", frostAlpha.coerceIn(0f, 0.72f))
-        setFloatUniform("uTint", tint.red, tint.green, tint.blue, tint.alpha)
-    }
-    val warp = RenderEffect.createRuntimeShaderEffect(shader, "content")
-    if (blurPx > 1f) {
-        RenderEffect.createChainEffect(warp, RenderEffect.createBlurEffect(blurPx, blurPx, Shader.TileMode.CLAMP))
-    } else warp
-}.getOrNull()
-
 /**
- * Full-screen/container scroll region wrapper with:
- *  - Dynamic DstIn optical top & bottom alpha dissolve (ZERO razor-sharp cuts!)
- *  - Real AGSL curved refraction edge veil under the pinned sticky header & above the bottom bar
- *    (automatically follows the user's Section Bar lens, bend, prism & frost settings!)
- *  - Sibling GraphicsLayer capture (ZERO cyclic recursion!)
+ * Seamless single-pass liquid-glass scroll viewport — completely independent of the Section Bar.
+ * Cards rolling toward the top pinned header bend gracefully inward and dissolve purely via alpha
+ * into ANY Light or Dark background with ZERO grey smudge, ZERO stain, and ZERO seam line.
  */
 @Composable
 fun OpticalScrollViewport(
     modifier: Modifier = Modifier,
     topStrength: Float = 1f,
     bottomStrength: Float = 1f,
-    topFadeDp: Dp = 30.dp,
-    bottomFadeDp: Dp = 94.dp,
-    topEdgeHeight: Dp = 28.dp,
-    showBottomVeil: Boolean = false,
+    topFadeDp: Dp = 48.dp,
+    bottomFadeDp: Dp = 40.dp,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val palette = LocalGlassPalette.current
     val density = LocalDensity.current
-    val layer = rememberGraphicsLayer()
-    val useShader = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && palette.lensEnabled &&
-        (topStrength > 0.02f || (showBottomVeil && bottomStrength > 0.02f))
-    val shader = remember {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            runCatching { RuntimeShader(EDGE_WARP_AGSL) }.getOrNull()
-        } else null
-    }
-    val topVeilH = (topEdgeHeight * (0.85f + palette.glassThickness * 0.45f)).coerceIn(18.dp, 46.dp)
-    val blurEdgePx = with(density) { (palette.blurRadiusDp * 0.36f).coerceIn(0f, 14f).dp.toPx() }
-    val bendEdgePx = (palette.lensBendStrength * (6f + palette.glassThickness * 14f)).coerceIn(0f, 22f)
-    val dispEdgePx = (palette.chromaticDispersion * 4.5f).coerceIn(0f, 6f)
-    val frostEdgeAlpha = (palette.barOpacity * 0.34f).coerceIn(0.06f, 0.42f)
+    val topPx = with(density) { topFadeDp.toPx() }.coerceAtLeast(1f)
+    val botPx = with(density) { bottomFadeDp.toPx() }.coerceAtLeast(1f)
+    val tK = topStrength.coerceIn(0f, 1f)
+    val bK = bottomStrength.coerceIn(0f, 1f)
 
-    Box(modifier = modifier) {
-        // 1. Primary scrolling content with silky Offscreen DstIn edge fade
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .opticalVerticalEdges(
-                    topFadeDp = topFadeDp,
-                    bottomFadeDp = bottomFadeDp,
-                    topStrength = topStrength,
-                    bottomStrength = bottomStrength
-                )
-                .then(
-                    if (useShader) {
-                        Modifier.drawWithContent {
-                            layer.record { this@drawWithContent.drawContent() }
-                            drawLayer(layer)
-                        }
-                    } else Modifier
-                ),
-            content = content
-        )
-
-        // 2. Curved refracting glass veil sitting right beneath the pinned sticky header
-        if (useShader && shader != null && topStrength > 0.03f) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val shader = remember { runCatching { RuntimeShader(LIQUID_SCROLL_WARP_AGSL) }.getOrNull() }
+        if (shader != null) {
+            val active = tK > 0.004f || bK > 0.004f
             Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(topVeilH)
-                    .align(Alignment.TopCenter)
-                    .graphicsLayer {
-                        val w = size.width
-                        val h = size.height
-                        if (w < 2f || h < 2f) return@graphicsLayer
-                        clip = true
-                        renderEffect = buildEdgeWarpEffect(
+                modifier = modifier.graphicsLayer {
+                    val w = size.width
+                    val h = size.height
+                    clip = true
+                    renderEffect = if (active && w >= 2f && h >= 2f) {
+                        buildLiquidScrollEffect(
                             shader = shader,
                             widthPx = w,
                             heightPx = h,
-                            strength = topStrength * 0.72f,
-                            isBottom = false,
-                            blurPx = blurEdgePx,
-                            bendPx = bendEdgePx,
-                            dispPx = dispEdgePx,
-                            frostAlpha = frostEdgeAlpha,
-                            tint = palette.barTintBase
-                        )?.let { it.asComposeRenderEffect() }
-                    }
-                    .drawBehind {
-                        if (layer.size.width > 0 && layer.size.height > 0) {
-                            drawLayer(layer)
-                        }
-                    }
+                            topPx = minOf(topPx, h * 0.30f),
+                            botPx = minOf(botPx, h * 0.28f),
+                            topActive = tK,
+                            botActive = bK
+                        )?.asComposeRenderEffect()
+                    } else null
+                },
+                content = content
             )
-        }
-
-        // 3. Soft accent-tinted top horizon sheen line while actively scrolled
-        if (topStrength > 0.05f && palette.borderGlow > 0.08f) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .align(Alignment.TopCenter)
-                    .drawBehind {
-                        val a = ((0.14f + palette.borderGlow * 0.10f) * topStrength).coerceIn(0f, 0.34f)
-                        drawRect(
-                            Brush.horizontalGradient(
-                                listOf(
-                                    Color.Transparent,
-                                    palette.borderHighlight.copy(alpha = a),
-                                    palette.accentBright.copy(alpha = a * 0.75f),
-                                    palette.borderHighlight.copy(alpha = a),
-                                    Color.Transparent
-                                )
-                            )
-                        )
-                    }
-            )
+            return
         }
     }
+
+    // Pure untinted DstIn fallback on API < 33 (zero tint, zero seam line)
+    Box(
+        modifier = modifier.opticalVerticalEdges(
+            topFadeDp = topFadeDp * 0.78f,
+            bottomFadeDp = bottomFadeDp * 0.78f,
+            topStrength = tK,
+            bottomStrength = bK
+        ),
+        content = content
+    )
 }
 
 /**
@@ -449,16 +464,16 @@ fun Modifier.opticalBottomScrollBoundary(
         }
 }
 
-/** Smooth normalized 0..1 scroll progress for top edge fade on a ScrollState. */
-fun ScrollState.topEdgeStrength(thresholdPx: Float = 64f): Float =
+/** Smooth normalized 0..1 scroll progress for top edge bend on a ScrollState. */
+fun ScrollState.topEdgeStrength(thresholdPx: Float = 96f): Float =
     (value.toFloat() / thresholdPx.coerceAtLeast(1f)).coerceIn(0f, 1f)
 
 /** Smooth normalized 0..1 scroll progress for bottom edge fade on a ScrollState. */
-fun ScrollState.bottomEdgeStrength(thresholdPx: Float = 64f): Float =
+fun ScrollState.bottomEdgeStrength(thresholdPx: Float = 84f): Float =
     ((maxValue - value).coerceAtLeast(0).toFloat() / thresholdPx.coerceAtLeast(1f)).coerceIn(0f, 1f)
 
-/** Smooth normalized 0..1 scroll progress for top edge fade on a LazyListState. */
-fun LazyListState.topEdgeStrength(thresholdPx: Float = 64f): Float =
+/** Smooth normalized 0..1 scroll progress for top edge bend on a LazyListState. */
+fun LazyListState.topEdgeStrength(thresholdPx: Float = 96f): Float =
     if (firstVisibleItemIndex > 0) 1f
     else (firstVisibleItemScrollOffset.toFloat() / thresholdPx.coerceAtLeast(1f)).coerceIn(0f, 1f)
 

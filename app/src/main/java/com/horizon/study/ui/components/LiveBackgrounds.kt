@@ -141,42 +141,6 @@ fun LiveAnimatedBackground(
                 }
             }
 
-            LiveBgStyle.WAVES -> {
-                // Soft silk light curtains gently rippling across the screen (great for lens bending!)
-                for (waveIdx in 0..2) {
-                    val baseY = h * (0.34f + waveIdx * 0.24f)
-                    val amp = h * (0.045f + waveIdx * 0.014f)
-                    val path = Path().apply {
-                        moveTo(0f, baseY)
-                        val steps = 28
-                        for (s in 0..steps) {
-                            val x = (s.toFloat() / steps) * w
-                            val normX = (s.toFloat() / steps) * 2f * PI.toFloat()
-                            val y = baseY + sin(normX + phase + waveIdx * 1.6f) * amp +
-                                cos(normX * 1.5f - phase * 0.6f) * (amp * 0.45f)
-                            lineTo(x, y)
-                        }
-                        lineTo(w, h)
-                        lineTo(0f, h)
-                        close()
-                    }
-                    val col = when (waveIdx) {
-                        0 -> c1
-                        1 -> c2
-                        else -> c3
-                    }
-                    val aTop = (if (waveIdx == 2) 0.13f else 0.20f) * alphaScale
-                    drawPath(
-                        path = path,
-                        brush = Brush.verticalGradient(
-                            colors = listOf(col.copy(alpha = aTop), Color.Transparent),
-                            startY = baseY - amp,
-                            endY = baseY + h * 0.34f
-                        )
-                    )
-                }
-            }
-
             LiveBgStyle.BOKEH -> {
                 // Calm minimalist soft-focus depth spheres drifting upward silently
                 particles.forEachIndexed { idx, p ->

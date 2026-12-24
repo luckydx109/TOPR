@@ -80,7 +80,7 @@ import kotlin.math.sin
 
 /**
  * Dynamic rotatable multi-stop gradient backdrop + 4 soft professional Live Animated Backgrounds
- * (Aurora, Mesh, Waves, Bokeh) + optional subtle ambient light orbs.
+ * (Aurora, Mesh, Bokeh, Silk) + optional subtle ambient light orbs.
  */
 @Composable
 fun AmbientGlassBackground(
@@ -88,17 +88,6 @@ fun AmbientGlassBackground(
     content: @Composable BoxScope.() -> Unit
 ) {
     val palette = LocalGlassPalette.current
-    val fx = com.horizon.study.ui.theme.LocalFx.current
-    // Read only while drawing, so scrolling never recomposes the screen.
-    val scroll = remember { mutableFloatStateOf(0f) }
-    val connection = remember {
-        object : NestedScrollConnection {
-            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                scroll.floatValue += consumed.y
-                return Offset.Zero
-            }
-        }
-    }
     val angleRad = palette.gradientAngleDeg * (PI / 180.0)
     val dx = cos(angleRad).toFloat()
     val dy = sin(angleRad).toFloat()
@@ -107,7 +96,6 @@ fun AmbientGlassBackground(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .nestedScroll(connection)
             .drawBehind {
                 val cx = size.width * 0.5f
                 val cy = size.height * 0.5f
@@ -173,30 +161,6 @@ fun AmbientGlassBackground(
                 )
             }
         }
-        val scrollLight = fx.scrollLight.coerceIn(0f, 1f)
-        if (scrollLight > 0f) Canvas(Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            if (w <= 1f || h <= 1f) return@Canvas
-            val shift = scroll.floatValue * 0.35f
-            val bendFactor = fx.lightBend.coerceIn(0f, 1f)
-            val widthFactor = 0.4f + fx.lightWidth.coerceIn(0f, 1f) * 1.2f
-            repeat(3) { i ->
-                val y = (h * (0.2f + 0.33f * i) + shift).mod(h * 1.3f) - h * 0.15f
-                val bend = h * 0.18f * bendFactor * kotlin.math.sin(shift / 260f + i * 2f)
-                val path = Path().apply {
-                    moveTo(-w * 0.1f, y)
-                    cubicTo(w * 0.3f, y - bend, w * 0.7f, y + bend, w * 1.1f, y - h * 0.08f)
-                }
-                listOf(90.dp, 44.dp, 3.dp).forEachIndexed { n, t ->
-                    drawPath(
-                        path,
-                        palette.accentBright.copy(alpha = (scrollLight * if (n == 2) 0.22f else 0.05f).coerceIn(0f, 1f)),
-                        style = Stroke(t.toPx() * widthFactor, cap = StrokeCap.Round)
-                    )
-                }
-            }
-        }
         content()
     }
 }
@@ -230,7 +194,6 @@ fun GlassCard(
     val borderW = palette.borderWidthDp.dp
     val fx = com.horizon.study.ui.theme.LocalFx.current
     val outerGlowK = fx.outerGlow.coerceIn(0f, 1f)
-    val edgeRefrK = fx.edgeRefraction.coerceIn(0f, 1f)
 
     val clickMod = if (onClick != null) {
         Modifier.wateryPress(scaleDown = 0.97f, onClick = onClick)
@@ -306,14 +269,6 @@ fun GlassCard(
                         isDark = palette.isDark
                     )
                 }
-            }
-            .drawBehind {
-                if (size.width <= 1f || size.height <= 1f) return@drawBehind
-                if (edgeRefrK > 0.01f) for (t in listOf(16.dp, 8.dp)) drawRoundRect(
-                    Brush.linearGradient(listOf(Color.White.copy(alpha = 0.11f * edgeRefrK), Color.Transparent, palette.accentBright.copy(alpha = 0.10f * edgeRefrK))),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(radiusPx),
-                    style = Stroke((t.toPx() * edgeRefrK).coerceAtLeast(1f))
-                )
             }
             .border(specularBorder, shape)
     ) {

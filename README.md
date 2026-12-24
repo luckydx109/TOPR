@@ -8,13 +8,13 @@
 
 *Made by **luckyXdevelopers***
 
-[![Download APK](https://img.shields.io/badge/Download%20APK-v2.2.0%20(Release)-2F7D63?style=for-the-badge&logo=android&logoColor=white)](https://github.com/luckydx109/TOPR/raw/main/releases/TOPR-v2.2.0-release.apk)
+[![Download APK](https://img.shields.io/badge/Download%20APK-v2.3.0%20(Release)-2F7D63?style=for-the-badge&logo=android&logoColor=white)](https://github.com/luckydx109/TOPR/raw/main/releases/TOPR-v2.3.0-release.apk)
 [![License: MIT / Apache-2.0](https://img.shields.io/badge/License-MIT%20%7C%20Apache--2.0-05553C?style=for-the-badge)](LICENSE-MIT)
 [![Platform](https://img.shields.io/badge/Android-8.0%2B%20(API%2026–35)-0B7A54?style=for-the-badge&logo=android&logoColor=white)](https://github.com/luckydx109/TOPR/releases)
 
 <br/>
 
-**[⬇️ Direct Download — TOPR-v2.2.0-release.apk](https://github.com/luckydx109/TOPR/raw/main/releases/TOPR-v2.2.0-release.apk)**  
+**[⬇️ Direct Download — TOPR-v2.3.0-release.apk](https://github.com/luckydx109/TOPR/raw/main/releases/TOPR-v2.3.0-release.apk)**  
 *(Fast direct install for Android 8.0+ · `arm64-v8a`, `armeabi-v7a`, `x86_64` · 16 KB page aligned)*
 
 <br/>
@@ -31,18 +31,20 @@
 
 ## Key Features
 
-- **Optical Scroll-Edge Refraction & Pinned Headers** *(New in v2.2.0)* —
-  - Every vertical list and horizontal strip app-wide (template pills, swatches, breadcrumbs, category chips, Notes pages & rich toolbar) dissolves through curved AGSL glass refraction (`EDGE_WARP_AGSL` synced live to Section Bar lens, bend, prism & frost settings) with zero razor-sharp cuts.
+- **Seamless Inward Liquid-Glass Scroll Edges** *(New in v2.3.0)* —
+  - Completely disconnected from the bottom Section Bar settings — rebuilt as a clean single-pass AGSL shader (`LIQUID_SCROLL_WARP_AGSL` + `HORIZONTAL_LIQUID_AGSL`, Android 13+) with **zero tint, zero grey smudge, and zero seam lines**.
+  - Cards and horizontal pills curve gracefully inward like liquid bending behind thick glass and dissolve via pure premultiplied alpha into any Light or Dark backdrop.
+  - Removed **`Waves`** live wallpaper and wavy scroll-light/refraction overlays (`Scroll Light`, `Light Bend`, `Light Width`, `Edge Refraction`) for a cleaner, distraction-free glass canvas.
+  - Enabled transparent edge-to-edge navigation bar (`isNavigationBarContrastEnforced = false`) so backgrounds extend smoothly to the bottom edge.
+- **Pinned Headers & Strict Section Bar Boundary** *(v2.2.0)* —
   - All section headers (`Dates`, `Tasks`, `Syllabus`, `Focus`, `Manage`, `Daily Review`, `Appearance Studio`) stay pinned cleanly at the top while pages scroll underneath.
-  - Strict bottom scroll boundary locked to the floating section bar's lower rim (including 3-button & gesture nav insets), so nothing peeks out below or outside the bar.
-  - Unclipped 3D glass icon badges across `Manage` and tightened symbol sizing/shadows app-wide, plus crisp white icons on saturated iOS accents (`#0A84FF` Blue, Emerald, Indigo, etc.).
-- **Creative Liquid Animations** *(Added in v2.1.0)* —
-  - **Unique Per-Tab Transitions** (`Unique`, `Morph`, `3D Fold`, `Slide`) — Aperture horizon bloom on Dates, card-deck deal on Tasks, glass binder unfold on Syllabus, zen radial bloom on Focus, frosted drawer push on Manage, plus bespoke transitions for Notes Studio, Daily Review, and Appearance Studio.
-  - **Elastic Mercury Bottom Bar & Segmented Pills**, **Staggered Card Cascade**, **Odometer Rolling Digit Flips**, **Path-Drawn Checkmark + 8-Ray Spark Burst**, **Focus Orbit Halo Comet**, **Hero Glass Sheen Sweep**, and **Living Empty-State Orbs**.
-- **Soft Bold iOS Typography & Auto Contrast Lock** — Bundled static **Nunito** weights (`500–800`), concise low-clutter labels, symmetrical `20.dp` grid alignment, and automatic luminance checking (`onAccent`, `accentText`, `resolveWidgetDark`) so icons and text never hide in dark or light mode.
+  - Strict bottom scroll boundary locked to the floating section bar's lower rim, unclipped 3D glass badges across `Manage`, and crisp white icons on saturated iOS accents (`#0A84FF` Blue, Emerald, Indigo, etc.).
+- **Creative Liquid Animations** —
+  - **Unique Per-Tab Transitions** (`Unique`, `Morph`, `3D Fold`, `Slide`), **Elastic Mercury Bottom Bar & Segmented Pills**, **Staggered Card Cascade**, **Odometer Rolling Digit Flips**, **Path-Drawn Checkmark + 8-Ray Spark Burst**, **Focus Orbit Halo Comet**, **Hero Glass Sheen Sweep**, and **Living Empty-State Orbs**.
+- **Soft Bold iOS Typography & Auto Contrast Lock** — Bundled static **Nunito** weights (`500–800`), concise low-clutter labels, symmetrical `20.dp` grid alignment, and automatic luminance checking (`onAccent`, `accentText`, `resolveWidgetDark`).
 - **9 Dark & Light Glass Templates + Expanded Studio** —
-  - **5 Dark Templates** (`Logo`, `Obsidian`, `Crystal`, `Lens`, `Nebula`) + **4 Light Templates** (`Frost`, `Daylight`, `Pearl`, `Sand`) with **`All / Dark / Light`** filter and live visual swatch cards *(Rose template removed in v2.2.0)*.
-  - **Quick Intensity Boost** (`Subtle / Balanced / Pro / Ultra`), **5 Soft Live Backgrounds** (`Aurora`, `Mesh`, `Waves`, `Bokeh`, **`Silk`**), **Scroll-Reactive Light Refraction**, **AGSL Thick-Glass Lens Shader (Android 13+)**, **Spacing Density**, **Keep Screen On**, separated **Haptics / Sound** toggles, and a **7-Day Focus Bar Chart** in Manage.
+  - **5 Dark Templates** (`Logo`, `Obsidian`, `Crystal`, `Lens`, `Nebula`) + **4 Light Templates** (`Frost`, `Daylight`, `Pearl`, `Sand`) with **`All / Dark / Light`** filter and live visual swatch cards.
+  - **Quick Intensity Boost** (`Subtle / Balanced / Pro / Ultra`), **4 Soft Live Backgrounds** (`Aurora`, `Mesh`, `Bokeh`, `Silk`), **AGSL Thick-Glass Lens Shader (Android 13+)**, **Spacing Density**, **Keep Screen On**, separated **Haptics / Sound** toggles, and a **7-Day Focus Bar Chart** in Manage.
 - **Precision Countdowns** — Set exact start and target date/time for any milestone. Displays bold remaining **days** above live ticking **HRS : MIN : SEC** with rolling digits and elapsed progress.
 - **Unified Tasks · To-Do · Daily Notes Hub** — One clean workspace combining **Tasks** (with priority cycle indicator), **To-Do**, and **Daily Quick Notes** (with silent auto-save). Quick-swap items between `Task ↔ To-Do`, collapse/clear completed items, and stay organized without clutter.
 - **3 Resizable Glass-Synced Home Screen Widgets** —

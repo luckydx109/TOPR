@@ -219,7 +219,6 @@ enum class CardTintMode(val key: String, val label: String) {
 enum class LiveBgStyle(val key: String, val label: String) {
     AURORA("aurora", "Aurora"),
     MESH("mesh", "Mesh"),
-    WAVES("waves", "Waves"),
     BOKEH("bokeh", "Bokeh"),
     SILK("silk", "Silk");
 
@@ -243,7 +242,7 @@ data class AppSettings(
     val strongGlassOpacity: Float = 0.72f,
     val blurRadiusDp: Float = 22f,
     val barOpacity: Float = 0.46f,
-    // Real Optical Lens / Refraction controls (mota kanch light bend)
+    // Real Optical Lens / Refraction controls (bottom section bar & preview)
     val lensEnabled: Boolean = true,
     val lensBendStrength: Float = 0.60f,
     val glassThickness: Float = 0.56f,
@@ -284,13 +283,9 @@ data class AppSettings(
     val glassSheenSweep: Float = 0.42f,
     val densityScale: Float = 1.0f,
     val bounceStrength: Float = 0.65f,
-    val scrollLight: Float = 0.48f,
-    val lightBend: Float = 0.52f,
     val pressMorph: Float = 0.55f,
     val animSpeed: Float = 1.0f,
     val outerGlow: Float = 0.12f,
-    val edgeRefraction: Float = 0.46f,
-    val lightWidth: Float = 0.50f,
     val barSeparationStyle: BarSeparationStyle = BarSeparationStyle.FROSTED_FLOAT,
     // Study timer & app prefs
     val stdFocusMin: Int = 25,

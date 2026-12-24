@@ -183,13 +183,9 @@ fun applyGlassPreset(preset: GlassPreset, s: AppSettings): AppSettings = when (p
         glassSheenSweep = 0.42f,
         densityScale = 1.0f,
         bounceStrength = 0.65f,
-        scrollLight = 0.48f,
-        lightBend = 0.52f,
         pressMorph = 0.55f,
         animSpeed = 1.0f,
         outerGlow = 0.12f,
-        edgeRefraction = 0.46f,
-        lightWidth = 0.50f,
         barSeparationStyle = BarSeparationStyle.FROSTED_FLOAT
     )
 
@@ -225,8 +221,7 @@ fun applyGlassPreset(preset: GlassPreset, s: AppSettings): AppSettings = when (p
         liveBgStyle = LiveBgStyle.MESH,
         liveBgIntensity = 0.58f,
         glassSheenSweep = 0.50f,
-        outerGlow = 0.18f,
-        edgeRefraction = 0.52f
+        outerGlow = 0.18f
     )
 
     GlassPreset.EMERALD_CLEAR -> s.copy(
@@ -292,10 +287,9 @@ fun applyGlassPreset(preset: GlassPreset, s: AppSettings): AppSettings = when (p
         gradientAngleDeg = 125f,
         cardTintMode = CardTintMode.PURE_GLASS,
         liveBgEnabled = true,
-        liveBgStyle = LiveBgStyle.WAVES,
+        liveBgStyle = LiveBgStyle.AURORA,
         liveBgIntensity = 0.74f,
         glassSheenSweep = 0.68f,
-        edgeRefraction = 0.78f,
         outerGlow = 0.20f
     )
 
@@ -364,8 +358,7 @@ fun applyGlassPreset(preset: GlassPreset, s: AppSettings): AppSettings = when (p
         liveBgStyle = LiveBgStyle.MESH,
         liveBgIntensity = 0.62f,
         glassSheenSweep = 0.38f,
-        outerGlow = 0.0f,
-        edgeRefraction = 0.34f
+        outerGlow = 0.0f
     )
 
     GlassPreset.IOS_DAYLIGHT -> s.copy(
@@ -396,11 +389,10 @@ fun applyGlassPreset(preset: GlassPreset, s: AppSettings): AppSettings = when (p
         gradientAngleDeg = 155f,
         cardTintMode = CardTintMode.PURE_GLASS,
         liveBgEnabled = true,
-        liveBgStyle = LiveBgStyle.WAVES,
+        liveBgStyle = LiveBgStyle.MESH,
         liveBgIntensity = 0.56f,
         glassSheenSweep = 0.40f,
-        outerGlow = 0.0f,
-        edgeRefraction = 0.38f
+        outerGlow = 0.0f
     )
 
     GlassPreset.PEARL_SAGE -> s.copy(
