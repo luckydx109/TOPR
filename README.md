@@ -19,7 +19,8 @@
 
 <br/>
 
-<img src="assets/topr_github_preview_with_logo_4k.jpg" alt="TOPR App Preview Screens" width="100%" />
+<img src="assets/TOPR%20Study%20Planner%20Showcase.png" alt="TOPR App Preview Screens" width="100%" />
+
 </div>
 
 ---
