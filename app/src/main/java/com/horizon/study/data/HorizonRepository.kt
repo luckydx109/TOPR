@@ -630,12 +630,19 @@ class HorizonRepository(private val context: Context) {
 
     // ---- Settings ----
 
+    // Sliders fire many updates a second; refresh widgets once they settle.
+    private val uiHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val afterSettings = Runnable {
+        refreshWidgets()
+        DailyReviewReminderReceiver.scheduleNext(appContext)
+    }
+
     fun updateSettings(transform: (AppSettings) -> AppSettings) {
         val next = transform(_state.value.settings)
         prefs.saveSettings(next)
         _state.update { it.copy(settings = next) }
-        refreshWidgets()
-        DailyReviewReminderReceiver.scheduleNext(appContext)
+        uiHandler.removeCallbacks(afterSettings)
+        uiHandler.postDelayed(afterSettings, 400)
     }
 
     // ---- Rust Aggregations ----

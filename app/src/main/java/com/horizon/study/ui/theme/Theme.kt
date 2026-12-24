@@ -89,6 +89,13 @@ fun applyGlassPreset(preset: GlassPreset, s: AppSettings): AppSettings = when (p
         orbIntensity = 0.35f,
         motionStyle = MotionStyle.WATERY_BOUNCE,
         bounceStrength = 0.60f,
+        scrollLight = 0.5f,
+        lightBend = 0.5f,
+        pressMorph = 0.5f,
+        animSpeed = 1.0f,
+        outerGlow = 0.0f,
+        edgeRefraction = 0.4f,
+        lightWidth = 0.5f,
         barSeparationStyle = BarSeparationStyle.FROSTED_FLOAT
     )
 
@@ -265,6 +272,8 @@ data class HorizonGlassPalette(
     val lensMagnification: Float,
     val lensOnCardsBevel: Boolean
 )
+
+val LocalFx = staticCompositionLocalOf { AppSettings() }
 
 val LocalGlassPalette = staticCompositionLocalOf {
     buildGlassPalette(isDark = true, settings = AppSettings())
@@ -522,10 +531,18 @@ fun HorizonTheme(
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
     }
-    val palette = remember(isDark, settings) { buildGlassPalette(isDark, settings) }
+    val palette = remember(isDark, settings) {
+        val p = buildGlassPalette(isDark, settings)
+        if (!settings.syncBarToAllUi) p else p.copy(
+            surfaceGlass = p.barBackground,
+            surfaceGlassStrong = p.barBackgroundTop,
+            surfaceGlassSubtle = p.barBackground,
+            borderHighlight = p.barBorderTop
+        )
+    }
 
-    val motionConfig = remember(settings.motionStyle, settings.bounceStrength) {
-        MotionConfig(style = settings.motionStyle, bounceStrength = settings.bounceStrength)
+    val motionConfig = remember(settings.motionStyle, settings.bounceStrength, settings.animSpeed) {
+        MotionConfig(style = settings.motionStyle, bounceStrength = settings.bounceStrength, speed = settings.animSpeed)
     }
 
     val m3Scheme = if (isDark) {
@@ -556,7 +573,8 @@ fun HorizonTheme(
 
     CompositionLocalProvider(
         LocalGlassPalette provides palette,
-        LocalMotionConfig provides motionConfig
+        LocalMotionConfig provides motionConfig,
+        LocalFx provides settings
     ) {
         MaterialTheme(
             colorScheme = m3Scheme,

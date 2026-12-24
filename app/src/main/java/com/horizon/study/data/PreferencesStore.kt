@@ -47,6 +47,13 @@ class PreferencesStore(context: Context) {
             gradientCenterStop = prefs.getFloat(KEY_GRADIENT_CENTER, 0.48f).coerceIn(0.10f, 0.90f),
             gradientIntensity = prefs.getFloat(KEY_GRADIENT_INTENSITY, 1.0f).coerceIn(0f, 1.5f),
             cardTintMode = CardTintMode.fromKey(prefs.getString(KEY_CARD_TINT_MODE, CardTintMode.MATCH_THEME.key)),
+            scrollLight = prefs.getFloat("fx_light", 0.5f).coerceIn(0f, 1f),
+            lightBend = prefs.getFloat("fx_bend", 0.5f).coerceIn(0f, 1f),
+            pressMorph = prefs.getFloat("fx_morph", 0.5f).coerceIn(0f, 1f),
+            animSpeed = prefs.getFloat("fx_speed", 1.0f).coerceIn(0.5f, 2.0f),
+            outerGlow = prefs.getFloat("fx_glow", 0.0f).coerceIn(0f, 1f),
+            edgeRefraction = prefs.getFloat("fx_edge", 0.4f).coerceIn(0f, 1f),
+            lightWidth = prefs.getFloat("fx_width", 0.5f).coerceIn(0f, 1f),
             liveBgEnabled = prefs.getBoolean(KEY_LIVE_BG_ENABLED, true),
             liveBgStyle = LiveBgStyle.fromKey(prefs.getString(KEY_LIVE_BG_STYLE, LiveBgStyle.AURORA.key)),
             liveBgIntensity = prefs.getFloat(KEY_LIVE_BG_INTENSITY, 0.62f).coerceIn(0f, 1f),
@@ -117,6 +124,13 @@ class PreferencesStore(context: Context) {
             .putFloat(KEY_GRADIENT_CENTER, s.gradientCenterStop)
             .putFloat(KEY_GRADIENT_INTENSITY, s.gradientIntensity)
             .putString(KEY_CARD_TINT_MODE, s.cardTintMode.key)
+            .putFloat("fx_light", s.scrollLight)
+            .putFloat("fx_bend", s.lightBend)
+            .putFloat("fx_morph", s.pressMorph)
+            .putFloat("fx_speed", s.animSpeed)
+            .putFloat("fx_glow", s.outerGlow)
+            .putFloat("fx_edge", s.edgeRefraction)
+            .putFloat("fx_width", s.lightWidth)
             .putBoolean(KEY_LIVE_BG_ENABLED, s.liveBgEnabled)
             .putString(KEY_LIVE_BG_STYLE, s.liveBgStyle.key)
             .putFloat(KEY_LIVE_BG_INTENSITY, s.liveBgIntensity)

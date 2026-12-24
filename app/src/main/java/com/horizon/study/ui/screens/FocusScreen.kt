@@ -264,18 +264,11 @@ fun FocusScreen(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Glass3DIconBadge(
-                icon = Icons.Rounded.Timer,
-                size = 38.dp,
-                cornerRadius = 12.dp,
-                emphasized = timer.isRunning
-            )
-            Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "Focus",
                     color = palette.textPrimary,
-                    fontSize = 25.sp,
+                    fontSize = 28.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = (-0.6).sp
                 )
@@ -492,7 +485,7 @@ fun FocusScreen(
         // Stopwatch Laps
         if (timer.mode == HorizonCore.MODE_STOPWATCH && laps.isNotEmpty()) {
             Spacer(Modifier.height(14.dp))
-            GlassCard(cornerRadius = 22.dp, padding = PaddingValues(16.dp), modifier = Modifier.fillMaxWidth()) {
+            GlassCard(cornerRadius = 24.dp, padding = PaddingValues(16.dp), modifier = Modifier.fillMaxWidth()) {
                 Text(
                     text = "LAPS",
                     color = palette.textTertiary,
@@ -528,7 +521,7 @@ fun FocusScreen(
         Spacer(Modifier.height(14.dp))
 
         // Today's compact summary strip
-        GlassCard(cornerRadius = 22.dp, padding = PaddingValues(horizontal = 18.dp, vertical = 14.dp), modifier = Modifier.fillMaxWidth()) {
+        GlassCard(cornerRadius = 24.dp, padding = PaddingValues(horizontal = 18.dp, vertical = 14.dp), modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,

@@ -346,14 +346,14 @@ fun AppearanceStudioScreen(
                             onChange = { v -> repository.updateSettings { it.copy(barOpacity = v) } }
                         )
                         if (!settings.syncBarToAllUi) {
-                            StudioSliderRow(
+                            if (!settings.syncBarToAllUi) StudioSliderRow(
                                 label = "Card Glass Opacity",
                                 valueText = "${(settings.glassOpacity * 100).roundToInt()}%",
                                 value = settings.glassOpacity,
                                 range = 0.08f..0.96f,
                                 onChange = { v -> repository.updateSettings { it.copy(glassOpacity = v) } }
                             )
-                            StudioSliderRow(
+                            if (!settings.syncBarToAllUi) StudioSliderRow(
                                 label = "Strong Card Opacity",
                                 valueText = "${(settings.strongGlassOpacity * 100).roundToInt()}%",
                                 value = settings.strongGlassOpacity,
@@ -398,14 +398,14 @@ fun AppearanceStudioScreen(
                         )
                         if (!settings.syncBarToAllUi) {
                             HorizontalDivider(color = palette.divider, modifier = Modifier.padding(vertical = 6.dp))
-                            StudioSliderRow(
+                            if (!settings.syncBarToAllUi) StudioSliderRow(
                                 label = "Card / Box 3D Depth",
                                 valueText = "${(settings.cardDepth3d * 100).roundToInt()}%",
                                 value = settings.cardDepth3d,
                                 range = 0f..1f,
                                 onChange = { v -> repository.updateSettings { it.copy(cardDepth3d = v) } }
                             )
-                            StudioSliderRow(
+                            if (!settings.syncBarToAllUi) StudioSliderRow(
                                 label = "Icon 3D Depth",
                                 valueText = "${(settings.iconDepth3d * 100).roundToInt()}%",
                                 value = settings.iconDepth3d,
@@ -413,7 +413,7 @@ fun AppearanceStudioScreen(
                                 enabled = settings.iconGlow3d,
                                 onChange = { v -> repository.updateSettings { it.copy(iconDepth3d = v) } }
                             )
-                            StudioSliderRow(
+                            if (!settings.syncBarToAllUi) StudioSliderRow(
                                 label = "Icon Edge Light",
                                 valueText = "${(settings.iconGlowStrength * 100).roundToInt()}%",
                                 value = settings.iconGlowStrength,
@@ -434,6 +434,13 @@ fun AppearanceStudioScreen(
                             range = 0f..360f,
                             onChange = { v -> repository.updateSettings { it.copy(lightAngleDeg = v) } }
                         )
+                        StudioSliderRow(label = "Scroll Light Refraction", valueText = "${(settings.scrollLight * 100).roundToInt()}%", value = settings.scrollLight, range = 0f..1f, onChange = { v -> repository.updateSettings { it.copy(scrollLight = v) } })
+                        StudioSliderRow(label = "Light Bend", valueText = "${(settings.lightBend * 100).roundToInt()}%", value = settings.lightBend, range = 0f..1f, onChange = { v -> repository.updateSettings { it.copy(lightBend = v) } })
+                        StudioSliderRow(label = "Liquid Press Morph", valueText = "${(settings.pressMorph * 100).roundToInt()}%", value = settings.pressMorph, range = 0f..1f, onChange = { v -> repository.updateSettings { it.copy(pressMorph = v) } })
+                        StudioSliderRow(label = "UI Animation Speed", valueText = "${(settings.animSpeed * 100).roundToInt()}%", value = settings.animSpeed, range = 0.5f..2f, onChange = { v -> repository.updateSettings { it.copy(animSpeed = v) } })
+                        StudioSliderRow(label = "Outer Soft Glow", valueText = "${(settings.outerGlow * 100).roundToInt()}%", value = settings.outerGlow, range = 0f..1f, onChange = { v -> repository.updateSettings { it.copy(outerGlow = v) } })
+                        StudioSliderRow(label = "Edge Light Refraction", valueText = "${(settings.edgeRefraction * 100).roundToInt()}%", value = settings.edgeRefraction, range = 0f..1f, onChange = { v -> repository.updateSettings { it.copy(edgeRefraction = v) } })
+                        StudioSliderRow(label = "Wallpaper Light Width", valueText = "${(settings.lightWidth * 100).roundToInt()}%", value = settings.lightWidth, range = 0f..1f, onChange = { v -> repository.updateSettings { it.copy(lightWidth = v) } })
                         StudioSliderRow(
                             label = "Corner Roundness",
                             valueText = "${(settings.cornerScale * 100).roundToInt()}%",

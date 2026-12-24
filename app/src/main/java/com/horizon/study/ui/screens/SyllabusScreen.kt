@@ -339,14 +339,14 @@ fun SyllabusScreen(
             val lvl = stateKey[0] as Int
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 4.dp, bottom = bottomPadding),
-                verticalArrangement = Arrangement.spacedBy(11.dp)
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = bottomPadding),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 when (lvl) {
                     0 -> {
                         if (subjects.isNotEmpty()) {
                             item(key = "overview") {
-                                GlassCard(cornerRadius = 22.dp, strong = true, padding = PaddingValues(16.dp)) {
+                                GlassCard(cornerRadius = 24.dp, strong = true, padding = PaddingValues(16.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text("Overall", color = palette.textSecondary, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                                         Text("${overallSummary.percent}%", color = palette.accentBright.takeIf { palette.isDark } ?: palette.accent, fontSize = 16.sp, fontWeight = FontWeight.Bold, style = TextStyle(fontFeatureSettings = "tnum"))
@@ -603,7 +603,7 @@ private fun ExplorerRowCard(
     var menuOpen by remember { mutableStateOf(false) }
 
     GlassCard(
-        cornerRadius = 22.dp,
+        cornerRadius = 24.dp,
         padding = PaddingValues(start = 14.dp, end = 6.dp, top = 13.dp, bottom = 13.dp),
         modifier = Modifier.fillMaxWidth(),
         onClick = onOpen
@@ -757,8 +757,8 @@ private fun SearchResultsList(
     }
 
     LazyColumn(
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = bottomPadding),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = bottomPadding),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         items(results) { (title, pathLabel, meta) ->
             GlassCard(cornerRadius = 18.dp, padding = PaddingValues(14.dp), onClick = meta.first) {

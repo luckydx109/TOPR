@@ -154,7 +154,7 @@ fun TasksScreen(
                 Text(
                     text = "Tasks",
                     color = palette.textPrimary,
-                    fontSize = 25.sp,
+                    fontSize = 28.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = (-0.6).sp
                 )
@@ -278,13 +278,13 @@ fun TasksScreen(
 
         LazyColumn(
             modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = bottomPadding),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 2.dp, bottom = bottomPadding),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (segment < 2) {
                 if (filteredActive.isEmpty() && filteredDone.isEmpty()) {
                     item {
-                        GlassCard(cornerRadius = 22.dp, padding = PaddingValues(24.dp)) {
+                        GlassCard(cornerRadius = 24.dp, padding = PaddingValues(24.dp)) {
                             Column(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalAlignment = Alignment.CenterHorizontally
@@ -294,13 +294,6 @@ fun TasksScreen(
                                     color = palette.textPrimary,
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.Bold
-                                )
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    text = "Add above — tick them in-app or right from the home screen widget.",
-                                    color = palette.textSecondary,
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.Medium
                                 )
                             }
                         }
@@ -375,7 +368,7 @@ fun TasksScreen(
                 // Daily Notes Tab
                 if (quickNotes.isEmpty()) {
                     item {
-                        GlassCard(cornerRadius = 22.dp, padding = PaddingValues(24.dp)) {
+                        GlassCard(cornerRadius = 24.dp, padding = PaddingValues(24.dp)) {
                             Column(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalAlignment = Alignment.CenterHorizontally

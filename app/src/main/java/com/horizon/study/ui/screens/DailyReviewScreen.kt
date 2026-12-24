@@ -181,7 +181,7 @@ fun DailyReviewScreen(
                 Text(
                     text = "Daily Review",
                     color = palette.textPrimary,
-                    fontSize = 24.sp,
+                    fontSize = 28.sp,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = (-0.6).sp
                 )

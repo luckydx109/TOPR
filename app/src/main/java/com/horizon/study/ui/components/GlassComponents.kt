@@ -1,5 +1,14 @@
 package com.horizon.study.ui.components
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import android.os.Build
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
@@ -79,6 +88,17 @@ fun AmbientGlassBackground(
     content: @Composable BoxScope.() -> Unit
 ) {
     val palette = LocalGlassPalette.current
+    val fx = com.horizon.study.ui.theme.LocalFx.current
+    // Read only while drawing, so scrolling never recomposes the screen.
+    val scroll = remember { mutableFloatStateOf(0f) }
+    val connection = remember {
+        object : NestedScrollConnection {
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                scroll.floatValue += consumed.y
+                return Offset.Zero
+            }
+        }
+    }
     val angleRad = palette.gradientAngleDeg * (PI / 180.0)
     val dx = cos(angleRad).toFloat()
     val dy = sin(angleRad).toFloat()
@@ -87,6 +107,7 @@ fun AmbientGlassBackground(
     Box(
         modifier = modifier
             .fillMaxSize()
+            .nestedScroll(connection)
             .drawBehind {
                 val cx = size.width * 0.5f
                 val cy = size.height * 0.5f
@@ -152,6 +173,30 @@ fun AmbientGlassBackground(
                 )
             }
         }
+        val scrollLight = fx.scrollLight.coerceIn(0f, 1f)
+        if (scrollLight > 0f) Canvas(Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            if (w <= 1f || h <= 1f) return@Canvas
+            val shift = scroll.floatValue * 0.35f
+            val bendFactor = fx.lightBend.coerceIn(0f, 1f)
+            val widthFactor = 0.4f + fx.lightWidth.coerceIn(0f, 1f) * 1.2f
+            repeat(3) { i ->
+                val y = (h * (0.2f + 0.33f * i) + shift).mod(h * 1.3f) - h * 0.15f
+                val bend = h * 0.18f * bendFactor * kotlin.math.sin(shift / 260f + i * 2f)
+                val path = Path().apply {
+                    moveTo(-w * 0.1f, y)
+                    cubicTo(w * 0.3f, y - bend, w * 0.7f, y + bend, w * 1.1f, y - h * 0.08f)
+                }
+                listOf(90.dp, 44.dp, 3.dp).forEachIndexed { n, t ->
+                    drawPath(
+                        path,
+                        palette.accentBright.copy(alpha = (scrollLight * if (n == 2) 0.22f else 0.05f).coerceIn(0f, 1f)),
+                        style = Stroke(t.toPx() * widthFactor, cap = StrokeCap.Round)
+                    )
+                }
+            }
+        }
         content()
     }
 }
@@ -182,6 +227,7 @@ fun GlassCard(
     val depth = palette.cardDepth3d.coerceIn(0f, 1f)
     val glow = palette.borderGlow.coerceIn(0f, 1.5f)
     val borderW = palette.borderWidthDp.dp
+    val fx = com.horizon.study.ui.theme.LocalFx.current
 
     val clickMod = if (onClick != null) {
         Modifier.wateryPress(scaleDown = 0.97f, onClick = onClick)
@@ -218,6 +264,16 @@ fun GlassCard(
         modifier = modifier
             .then(clickMod)
             .drawBehind {
+                if (fx.outerGlow > 0f) for (i in 1..4) {
+                    val d = 3.dp.toPx() * i
+                    drawRoundRect(
+                        palette.accentBright.copy(alpha = fx.outerGlow * 0.14f / i),
+                        topLeft = Offset(-d, -d),
+                        size = androidx.compose.ui.geometry.Size(size.width + 2 * d, size.height + 2 * d),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(radiusPx + d),
+                        style = Stroke(3.dp.toPx())
+                    )
+                }
                 if (depth > 0.06f) {
                     drawOuterOnlyShadow(
                         cornerRadiusPx = radiusPx,
@@ -228,7 +284,10 @@ fun GlassCard(
                 }
             }
             .clip(shape)
-            .background(baseFill)
+            .background(
+                if (palette.syncBarToAllUi) Brush.verticalGradient(listOf(palette.barBackgroundTop, palette.barBackground))
+                else androidx.compose.ui.graphics.SolidColor(baseFill)
+            )
             .background(sheenBrush)
             .drawBehind {
                 if (palette.lensOnCardsBevel && (depth > 0.04f || glow > 0.05f)) {
@@ -241,6 +300,14 @@ fun GlassCard(
                         isDark = palette.isDark
                     )
                 }
+            }
+            .drawBehind {
+                val k = fx.edgeRefraction
+                if (k > 0f) for (t in listOf(16.dp, 8.dp)) drawRoundRect(
+                    Brush.linearGradient(listOf(Color.White.copy(alpha = 0.11f * k), Color.Transparent, palette.accentBright.copy(alpha = 0.10f * k))),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(radiusPx),
+                    style = Stroke(t.toPx() * k)
+                )
             }
             .border(specularBorder, shape)
     ) {

@@ -176,14 +176,14 @@ fun ManageScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 18.dp)
+            .padding(horizontal = 20.dp)
             .padding(top = 12.dp, bottom = bottomPadding),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
             text = "Manage",
             color = palette.textPrimary,
-            fontSize = 26.sp,
+            fontSize = 28.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = (-0.6).sp,
             modifier = Modifier.padding(horizontal = 4.dp)
@@ -484,7 +484,7 @@ fun ManageScreen(
                 )
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("TOPR v1.7.0", color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text("TOPR v2.0.0", color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     Text(
                         text = "Made by luckyXdevelopers",
                         color = palette.accentBright.takeIf { palette.isDark } ?: palette.accent,

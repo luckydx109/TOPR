@@ -259,6 +259,13 @@ data class AppSettings(
     // Motion & Bar separation
     val motionStyle: MotionStyle = MotionStyle.WATERY_BOUNCE,
     val bounceStrength: Float = 0.60f,
+    val scrollLight: Float = 0.5f,
+    val lightBend: Float = 0.5f,
+    val pressMorph: Float = 0.5f,
+    val animSpeed: Float = 1.0f,
+    val outerGlow: Float = 0.0f,
+    val edgeRefraction: Float = 0.4f,
+    val lightWidth: Float = 0.5f,
     val barSeparationStyle: BarSeparationStyle = BarSeparationStyle.FROSTED_FLOAT,
     // Study timer & app prefs
     val stdFocusMin: Int = 25,

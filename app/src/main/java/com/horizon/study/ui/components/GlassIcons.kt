@@ -41,6 +41,7 @@ fun Modifier.wateryPress(
     onClick: (() -> Unit)? = null
 ): Modifier = composed {
     val motion = LocalMotionConfig.current
+    val morph = com.horizon.study.ui.theme.LocalFx.current.pressMorph.coerceIn(0f, 1f)
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -49,7 +50,7 @@ fun Modifier.wateryPress(
         label = "watery_press_scale"
     )
     val base = this.graphicsLayer {
-        scaleX = scale
+        scaleX = scale + (1f - scale) * morph * 1.5f
         scaleY = scale
     }
     if (onClick != null) {

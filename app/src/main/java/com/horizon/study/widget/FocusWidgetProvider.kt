@@ -350,6 +350,7 @@ class FocusWidgetProvider : AppWidgetProvider() {
                     )
                     views.setOnClickPendingIntent(R.id.fw_btn_toggle, togglePi)
 
+                    views.glassTint(context, R.id.fw_root, mgr, widgetId)
                     mgr.updateAppWidget(widgetId, views)
                 }
             }

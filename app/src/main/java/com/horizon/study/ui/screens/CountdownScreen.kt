@@ -167,13 +167,13 @@ fun CountdownScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, bottom = bottomPadding),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 6.dp, bottom = bottomPadding),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (heroItem == null) {
                 item {
                     GlassCard(
-                        cornerRadius = 28.dp,
+                        cornerRadius = 24.dp,
                         padding = PaddingValues(28.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -193,13 +193,6 @@ fun CountdownScreen(
                                 color = palette.textPrimary,
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.SemiBold
-                            )
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                text = "Track exact days, hours, minutes, and seconds for exams, deadlines, or personal goals.",
-                                color = palette.textSecondary,
-                                fontSize = 13.5.sp,
-                                textAlign = TextAlign.Center
                             )
                             Spacer(Modifier.height(18.dp))
                             GlassPillButton(
@@ -292,12 +285,6 @@ fun CountdownScreen(
                     color = palette.textPrimary,
                     fontSize = 20.sp,
                     fontWeight = FontWeight.SemiBold
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = "Pick which countdown displays on your widget.",
-                    color = palette.textSecondary,
-                    fontSize = 13.5.sp
                 )
                 Spacer(Modifier.height(16.dp))
 
@@ -583,7 +570,7 @@ private fun SecondaryCountdownRow(
     }
 
     GlassCard(
-        cornerRadius = 22.dp,
+        cornerRadius = 24.dp,
         padding = PaddingValues(16.dp),
         modifier = Modifier.fillMaxWidth(),
         onClick = onEdit

@@ -260,6 +260,7 @@ class TasksWidgetProvider : AppWidgetProvider() {
                         }
                     }
 
+                    views.glassTint(context, R.id.tw_root, mgr, widgetId)
                     mgr.updateAppWidget(widgetId, views)
                 }
             }

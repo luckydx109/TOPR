@@ -15,9 +15,11 @@ import com.horizon.study.data.MotionStyle
 @Immutable
 data class MotionConfig(
     val style: MotionStyle = MotionStyle.WATERY_BOUNCE,
-    val bounceStrength: Float = 0.65f
+    val bounceStrength: Float = 0.65f,
+    val speed: Float = 1f
 ) {
     private val clampedBounce: Float get() = bounceStrength.coerceIn(0f, 1f)
+    private val safeSpeed: Float get() = speed.coerceIn(0.4f, 2.5f)
 
     /** Lower damping ratio = richer watery bounce (clamped safely so UI never jitters wildly). */
     val springDamping: Float
@@ -28,35 +30,35 @@ data class MotionConfig(
         }
 
     val navStiffness: Float
-        get() = when (style) {
+        get() = safeSpeed * safeSpeed * when (style) {
             MotionStyle.CRISP -> 600f
             MotionStyle.FLUID -> 380f
             MotionStyle.WATERY_BOUNCE -> 340f - (clampedBounce * 75f)
         }
 
     fun dpSpring(stiffnessOverride: Float? = null): FiniteAnimationSpec<Dp> = when (style) {
-        MotionStyle.CRISP -> tween(durationMillis = 190, easing = HorizonMotion.SmoothEase)
+        MotionStyle.CRISP -> tween(durationMillis = (190 / safeSpeed).toInt().coerceAtLeast(40), easing = HorizonMotion.SmoothEase)
         else -> spring(dampingRatio = springDamping, stiffness = stiffnessOverride ?: navStiffness)
     }
 
     fun floatSpring(stiffnessOverride: Float? = null): FiniteAnimationSpec<Float> = when (style) {
-        MotionStyle.CRISP -> tween(durationMillis = 170, easing = HorizonMotion.SmoothEase)
+        MotionStyle.CRISP -> tween(durationMillis = (170 / safeSpeed).toInt().coerceAtLeast(40), easing = HorizonMotion.SmoothEase)
         else -> spring(dampingRatio = springDamping, stiffness = stiffnessOverride ?: (navStiffness * 1.15f))
     }
 
     fun pressSpring(): FiniteAnimationSpec<Float> = when (style) {
-        MotionStyle.CRISP -> tween(durationMillis = 120, easing = HorizonMotion.SmoothEase)
-        MotionStyle.FLUID -> spring(dampingRatio = 0.80f, stiffness = 520f)
+        MotionStyle.CRISP -> tween(durationMillis = (120 / safeSpeed).toInt().coerceAtLeast(30), easing = HorizonMotion.SmoothEase)
+        MotionStyle.FLUID -> spring(dampingRatio = 0.80f, stiffness = 520f * safeSpeed * safeSpeed)
         MotionStyle.WATERY_BOUNCE -> spring(
             dampingRatio = (0.64f - clampedBounce * 0.22f).coerceIn(0.42f, 0.68f),
-            stiffness = 460f
+            stiffness = 460f * safeSpeed * safeSpeed
         )
     }
 
     fun <T> contentSpec(): AnimationSpec<T> = when (style) {
-        MotionStyle.CRISP -> tween(durationMillis = 190, easing = HorizonMotion.SmoothEase)
-        MotionStyle.FLUID -> tween(durationMillis = 280, easing = HorizonMotion.WaterEase)
-        MotionStyle.WATERY_BOUNCE -> tween(durationMillis = 320, easing = HorizonMotion.WaterEase)
+        MotionStyle.CRISP -> tween(durationMillis = (190 / safeSpeed).toInt().coerceAtLeast(40), easing = HorizonMotion.SmoothEase)
+        MotionStyle.FLUID -> tween(durationMillis = (280 / safeSpeed).toInt().coerceAtLeast(50), easing = HorizonMotion.WaterEase)
+        MotionStyle.WATERY_BOUNCE -> tween(durationMillis = (320 / safeSpeed).toInt().coerceAtLeast(60), easing = HorizonMotion.WaterEase)
     }
 }
 

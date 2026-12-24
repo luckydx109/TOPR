@@ -237,6 +237,7 @@ class CountdownWidgetProvider : AppWidgetProvider() {
                     )
                     views.setOnClickPendingIntent(R.id.widget_root, pi)
 
+                    views.glassTint(context, R.id.widget_root, mgr, widgetId)
                     mgr.updateAppWidget(widgetId, views)
                 }
             }
