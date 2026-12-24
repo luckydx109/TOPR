@@ -286,6 +286,17 @@ data class AppSettings(
     val pressMorph: Float = 0.55f,
     val animSpeed: Float = 1.0f,
     val outerGlow: Float = 0.12f,
+    // Independent Scroll & Slide Liquid Glass settings (disconnected from bottom section bar)
+    val scrollEdgeEnabled: Boolean = true,
+    val scrollEdgeHorizontal: Boolean = true,
+    val scrollEdgeDirection: Float = -0.75f, // -1.0 = Inward (Andar), 0 = Flat, +1.0 = Outward (Bahar)
+    val scrollEdgeIntensity: Float = 0.72f,
+    val scrollEdgeMorph: Float = 0.50f,
+    val scrollEdgeBlur: Float = 0.45f,
+    val scrollEdgeBend: Float = 0.62f,
+    val scrollEdgeSizeDp: Float = 48f,
+    val scrollEdgeDepth: Float = 0.55f,
+    val scrollEdgeFade: Float = 0.75f,
     val barSeparationStyle: BarSeparationStyle = BarSeparationStyle.FROSTED_FLOAT,
     // Study timer & app prefs
     val stdFocusMin: Int = 25,

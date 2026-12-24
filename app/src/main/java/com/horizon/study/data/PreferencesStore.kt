@@ -51,6 +51,16 @@ class PreferencesStore(context: Context) {
             pressMorph = prefs.getFloat("fx_morph", 0.55f).coerceIn(0f, 1f),
             animSpeed = prefs.getFloat("fx_speed", 1.0f).coerceIn(0.5f, 2.0f),
             outerGlow = prefs.getFloat("fx_glow", 0.12f).coerceIn(0f, 1f),
+            scrollEdgeEnabled = prefs.getBoolean("se_enabled", true),
+            scrollEdgeHorizontal = prefs.getBoolean("se_horiz", true),
+            scrollEdgeDirection = prefs.getFloat("se_dir", -0.75f).coerceIn(-1f, 1f),
+            scrollEdgeIntensity = prefs.getFloat("se_intensity", 0.72f).coerceIn(0f, 1f),
+            scrollEdgeMorph = prefs.getFloat("se_morph", 0.50f).coerceIn(0f, 1f),
+            scrollEdgeBlur = prefs.getFloat("se_blur", 0.45f).coerceIn(0f, 1f),
+            scrollEdgeBend = prefs.getFloat("se_bend", 0.62f).coerceIn(0f, 1f),
+            scrollEdgeSizeDp = prefs.getFloat("se_size_dp", 48f).coerceIn(18f, 96f),
+            scrollEdgeDepth = prefs.getFloat("se_depth", 0.55f).coerceIn(0f, 1f),
+            scrollEdgeFade = prefs.getFloat("se_fade", 0.75f).coerceIn(0f, 1f),
             liveBgEnabled = prefs.getBoolean(KEY_LIVE_BG_ENABLED, true),
             liveBgStyle = LiveBgStyle.fromKey(prefs.getString(KEY_LIVE_BG_STYLE, LiveBgStyle.AURORA.key)),
             liveBgIntensity = prefs.getFloat(KEY_LIVE_BG_INTENSITY, 0.64f).coerceIn(0f, 1f),
@@ -131,6 +141,16 @@ class PreferencesStore(context: Context) {
             .putFloat("fx_morph", s.pressMorph)
             .putFloat("fx_speed", s.animSpeed)
             .putFloat("fx_glow", s.outerGlow)
+            .putBoolean("se_enabled", s.scrollEdgeEnabled)
+            .putBoolean("se_horiz", s.scrollEdgeHorizontal)
+            .putFloat("se_dir", s.scrollEdgeDirection)
+            .putFloat("se_intensity", s.scrollEdgeIntensity)
+            .putFloat("se_morph", s.scrollEdgeMorph)
+            .putFloat("se_blur", s.scrollEdgeBlur)
+            .putFloat("se_bend", s.scrollEdgeBend)
+            .putFloat("se_size_dp", s.scrollEdgeSizeDp)
+            .putFloat("se_depth", s.scrollEdgeDepth)
+            .putFloat("se_fade", s.scrollEdgeFade)
             .putBoolean(KEY_LIVE_BG_ENABLED, s.liveBgEnabled)
             .putString(KEY_LIVE_BG_STYLE, s.liveBgStyle.key)
             .putFloat(KEY_LIVE_BG_INTENSITY, s.liveBgIntensity)

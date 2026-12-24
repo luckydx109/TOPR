@@ -511,6 +511,146 @@ fun AppearanceStudioScreen(
                                 onChange = { v -> repository.updateSettings { it.copy(blurRadiusDp = v) } }
                             )
                         }
+
+                        // Independent Scroll & Slide Liquid Glass Controls (NOT linked to Section Bar)
+                        GlassCard(cornerRadius = 24.dp, padding = PaddingValues(16.dp)) {
+                            StudioHeader(Icons.Rounded.AutoAwesome, "Scroll & Slide Liquid Glass")
+                            Spacer(Modifier.height(8.dp))
+                            StudioSwitchRow(
+                                title = "Liquid Scroll Edges",
+                                subtitle = "Separate from bottom section bar",
+                                checked = settings.scrollEdgeEnabled,
+                                onToggle = { on -> repository.updateSettings { it.copy(scrollEdgeEnabled = on) } }
+                            )
+                            if (settings.scrollEdgeEnabled) {
+                                Spacer(Modifier.height(8.dp))
+                                // Quick 1-tap Scroll Glass Presets
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    data class ScrollPreset(
+                                        val label: String,
+                                        val intensity: Float,
+                                        val dir: Float,
+                                        val morph: Float,
+                                        val blur: Float,
+                                        val bend: Float,
+                                        val sizeDp: Float,
+                                        val depth: Float,
+                                        val fade: Float
+                                    )
+                                    listOf(
+                                        ScrollPreset("Off", 0f, -0.75f, 0.50f, 0.45f, 0.62f, 48f, 0.55f, 0.75f),
+                                        ScrollPreset("Soft", 0.45f, -0.50f, 0.35f, 0.35f, 0.40f, 38f, 0.35f, 0.80f),
+                                        ScrollPreset("Liquid", 0.72f, -0.75f, 0.50f, 0.45f, 0.62f, 48f, 0.55f, 0.75f),
+                                        ScrollPreset("Deep", 1.0f, -1.0f, 0.85f, 0.75f, 0.92f, 72f, 0.85f, 0.88f)
+                                    ).forEach { p ->
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .wateryPress(scaleDown = 0.90f) {
+                                                    repository.updateSettings { s ->
+                                                        s.copy(
+                                                            scrollEdgeEnabled = true,
+                                                            scrollEdgeIntensity = p.intensity,
+                                                            scrollEdgeDirection = p.dir,
+                                                            scrollEdgeMorph = p.morph,
+                                                            scrollEdgeBlur = p.blur,
+                                                            scrollEdgeBend = p.bend,
+                                                            scrollEdgeSizeDp = p.sizeDp,
+                                                            scrollEdgeDepth = p.depth,
+                                                            scrollEdgeFade = p.fade
+                                                        )
+                                                    }
+                                                }
+                                                .background(palette.surfaceGlassSubtle)
+                                                .border(1.dp, palette.borderSubtle, RoundedCornerShape(12.dp))
+                                                .padding(vertical = 7.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = p.label,
+                                                color = palette.textPrimary,
+                                                fontSize = 11.5.sp,
+                                                fontWeight = FontWeight.ExtraBold
+                                            )
+                                        }
+                                    }
+                                }
+                                Spacer(Modifier.height(10.dp))
+                                val dirPct = (settings.scrollEdgeDirection * 100).roundToInt()
+                                val dirLabel = when {
+                                    dirPct < -2 -> "Inward ${-dirPct}%"
+                                    dirPct > 2 -> "Outward $dirPct%"
+                                    else -> "Flat 0%"
+                                }
+                                StudioSliderRow(
+                                    label = "Direction (In / Out)",
+                                    valueText = dirLabel,
+                                    value = settings.scrollEdgeDirection,
+                                    range = -1f..1f,
+                                    onChange = { v -> repository.updateSettings { it.copy(scrollEdgeDirection = v) } }
+                                )
+                                StudioSliderRow(
+                                    label = "Intensity",
+                                    valueText = "${(settings.scrollEdgeIntensity * 100).roundToInt()}%",
+                                    value = settings.scrollEdgeIntensity,
+                                    range = 0f..1f,
+                                    onChange = { v -> repository.updateSettings { it.copy(scrollEdgeIntensity = v) } }
+                                )
+                                StudioSliderRow(
+                                    label = "Bend Amount",
+                                    valueText = "${(settings.scrollEdgeBend * 100).roundToInt()}%",
+                                    value = settings.scrollEdgeBend,
+                                    range = 0f..1f,
+                                    onChange = { v -> repository.updateSettings { it.copy(scrollEdgeBend = v) } }
+                                )
+                                StudioSliderRow(
+                                    label = "Morph / Arch",
+                                    valueText = "${(settings.scrollEdgeMorph * 100).roundToInt()}%",
+                                    value = settings.scrollEdgeMorph,
+                                    range = 0f..1f,
+                                    onChange = { v -> repository.updateSettings { it.copy(scrollEdgeMorph = v) } }
+                                )
+                                StudioSliderRow(
+                                    label = "Depth Roll",
+                                    valueText = "${(settings.scrollEdgeDepth * 100).roundToInt()}%",
+                                    value = settings.scrollEdgeDepth,
+                                    range = 0f..1f,
+                                    onChange = { v -> repository.updateSettings { it.copy(scrollEdgeDepth = v) } }
+                                )
+                                StudioSliderRow(
+                                    label = "Soft Blur",
+                                    valueText = "${(settings.scrollEdgeBlur * 100).roundToInt()}%",
+                                    value = settings.scrollEdgeBlur,
+                                    range = 0f..1f,
+                                    onChange = { v -> repository.updateSettings { it.copy(scrollEdgeBlur = v) } }
+                                )
+                                StudioSliderRow(
+                                    label = "Size / Reach",
+                                    valueText = "${settings.scrollEdgeSizeDp.roundToInt()} dp",
+                                    value = settings.scrollEdgeSizeDp,
+                                    range = 18f..96f,
+                                    onChange = { v -> repository.updateSettings { it.copy(scrollEdgeSizeDp = v) } }
+                                )
+                                StudioSliderRow(
+                                    label = "Alpha Fade",
+                                    valueText = "${(settings.scrollEdgeFade * 100).roundToInt()}%",
+                                    value = settings.scrollEdgeFade,
+                                    range = 0f..1f,
+                                    onChange = { v -> repository.updateSettings { it.copy(scrollEdgeFade = v) } }
+                                )
+                                HorizontalDivider(color = palette.divider, modifier = Modifier.padding(vertical = 6.dp))
+                                StudioSwitchRow(
+                                    title = "Apply to Horizontal Strips",
+                                    subtitle = "Templates, swatches, breadcrumbs & toolbar",
+                                    checked = settings.scrollEdgeHorizontal,
+                                    onToggle = { on -> repository.updateSettings { it.copy(scrollEdgeHorizontal = on) } }
+                                )
+                            }
+                        }
                     }
 
                     1 -> {

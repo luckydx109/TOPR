@@ -186,8 +186,8 @@ fun HorizonRoot(
                                 .then(
                                     if (destinationId < 99) {
                                         Modifier.opticalBottomScrollBoundary(
-                                            cutoffBottomDp = navBarBottom + 10.dp,
-                                            fadeBandDp = 44.dp
+                                            cutoffBottomDp = navBarBottom + 74.dp,
+                                            fadeBandDp = 46.dp
                                         )
                                     } else Modifier
                                 )
