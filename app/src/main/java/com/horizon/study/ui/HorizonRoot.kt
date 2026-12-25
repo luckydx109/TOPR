@@ -161,9 +161,15 @@ fun HorizonRoot(
                             .statusBarsPadding()
                     ) {
                         val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-                        val listBottomPad = 104.dp + navBarBottom
+                        val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+                        val liveBarHeight = com.horizon.study.ui.components.opticalBottomBarHeightDp(
+                            barStyle = state.settings.barStyle,
+                            selStyle = state.settings.selectorStyle,
+                            fontScale = fontScale
+                        )
+                        val listBottomPad = liveBarHeight + 38.dp + navBarBottom
 
-                        // Preserves Claude's BackHandler fix (screens register later so theirs win)
+                        // Preserves BackHandler priority (nested screens register later so theirs win)
                         BackHandler(enabled = destinationId >= 99) {
                             when (destinationId) {
                                 100 -> notesOwnerPair = null
@@ -191,7 +197,8 @@ fun HorizonRoot(
                                     if (destinationId < 99) {
                                         Modifier.opticalSectionBarShapeMask(
                                             navBarBottomDp = navBarBottom,
-                                            cornerScale = state.settings.cornerScale
+                                            cornerScale = state.settings.barStyle.cornerScale,
+                                            barHeightDp = liveBarHeight
                                         )
                                     } else Modifier
                                 )
@@ -205,23 +212,25 @@ fun HorizonRoot(
                                     )
 
                                     100 -> {
-                                        val shown = remember { notesOwnerPair } ?: return@SaveableStateProvider
+                                        val shown = notesOwnerPair ?: return@SaveableStateProvider
                                         val (ownerId, ownerTitle) = shown
-                                        val liveAttachments = remember(state.subjects, ownerId) {
-                                            state.subjects.flatMap { it.chapters }.flatMap { c ->
-                                                c.topics.flatMap { t ->
-                                                    if (t.id == ownerId) t.attachments
-                                                    else t.subtopics.firstOrNull { it.id == ownerId }?.attachments.orEmpty()
+                                        androidx.compose.runtime.key(ownerId) {
+                                            val liveAttachments = remember(state.subjects, ownerId) {
+                                                state.subjects.flatMap { it.chapters }.flatMap { c ->
+                                                    c.topics.flatMap { t ->
+                                                        if (t.id == ownerId) t.attachments
+                                                        else t.subtopics.firstOrNull { it.id == ownerId }?.attachments.orEmpty()
+                                                    }
                                                 }
                                             }
+                                            NotesStudioScreen(
+                                                ownerId = ownerId,
+                                                ownerTitle = ownerTitle,
+                                                attachments = liveAttachments,
+                                                repository = repository,
+                                                onClose = { notesOwnerPair = null }
+                                            )
                                         }
-                                        NotesStudioScreen(
-                                            ownerId = ownerId,
-                                            ownerTitle = ownerTitle,
-                                            attachments = liveAttachments,
-                                            repository = repository,
-                                            onClose = { notesOwnerPair = null }
-                                        )
                                     }
 
                                     99 -> DailyReviewScreen(

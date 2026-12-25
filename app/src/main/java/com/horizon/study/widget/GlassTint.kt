@@ -34,20 +34,19 @@ fun resolveWidgetDark(context: Context, mode: ThemeMode): Boolean {
             night == Configuration.UI_MODE_NIGHT_YES
         }
     }
-    if (!s.syncBarToAllUi) return nominalDark
     val p = buildGlassPalette(nominalDark, s)
-    val effectiveBg = p.barBackground.compositeOver(p.bgMid)
+    val ws = s.widgetStyle
+    val baseFill = androidx.compose.ui.graphics.lerp(p.barBackground, p.accent, ws.tintMix.coerceIn(0f, 1f) * 0.42f)
+        .compositeOver(p.bgMid)
+        .copy(alpha = ws.opacity.coerceIn(0.20f, 1f))
+    val effectiveBg = baseFill.compositeOver(if (nominalDark) Color(0xFF0A0F12) else Color(0xFFF3F6F5))
     return if (s.autoContrastLock) effectiveBg.luminance() < 0.40f else p.isDark
 }
 
-/** Draws the section bar's colour, border, corners and depth behind a widget. */
+/** Draws the widget's glass style and adjusts inner padding so content stays inside thick rims. */
 fun RemoteViews.glassTint(context: Context, rootId: Int, mgr: AppWidgetManager, widgetId: Int) {
     runCatching {
         val s = PreferencesStore(context).loadSettings()
-        if (!s.syncBarToAllUi) {
-            setImageViewResource(R.id.glass_bg, 0)
-            return@runCatching
-        }
         val isDark = when (s.widgetThemeMode) {
             ThemeMode.DARK -> true
             ThemeMode.LIGHT -> false
@@ -61,16 +60,18 @@ fun RemoteViews.glassTint(context: Context, rootId: Int, mgr: AppWidgetManager, 
         val rawW = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 180).coerceIn(60, 500)
         val rawH = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 110).coerceIn(40, 500)
         // Cap max bitmap dimension so RemoteViews stays well under Android's Binder IPC limit on high-DPI screens.
-        val densityScale = (context.resources.displayMetrics.density * 0.5f).coerceAtLeast(0.5f)
+        val densityPx = context.resources.displayMetrics.density.coerceAtLeast(1f)
+        val densityScale = (densityPx * 0.5f).coerceAtLeast(0.5f)
         val maxDimPx = 420f
         val fitScale = minOf(densityScale, maxDimPx / maxOf(rawW, rawH).toFloat())
         val w = (rawW * fitScale).toInt().coerceAtLeast(16)
         val h = (rawH * fitScale).toInt().coerceAtLeast(16)
+        val minDim = minOf(w, h).toFloat()
         val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val ws = s.widgetStyle
-        val stroke = (ws.borderWidthDp.coerceIn(0.4f, 3.4f) * fitScale).coerceAtLeast(1f)
-        val radius = 24f * ws.cornerScale.coerceIn(0.45f, 1.45f) * fitScale
+        val stroke = (ws.borderWidthDp.coerceIn(0.4f, 3.4f) * fitScale).coerceIn(1f, minDim * 0.08f)
+        val radius = (24f * ws.cornerScale.coerceIn(0.45f, 1.45f) * fitScale).coerceAtMost(minDim * 0.48f)
         val rect = RectF(stroke / 2f, stroke / 2f, w - stroke / 2f, h - stroke / 2f)
         val opacity = ws.opacity.coerceIn(0.20f, 1f)
         val tintMix = ws.tintMix.coerceIn(0f, 1f)
@@ -84,10 +85,9 @@ fun RemoteViews.glassTint(context: Context, rootId: Int, mgr: AppWidgetManager, 
             canvas.drawRoundRect(r, rad, rad, paint)
         }
         val height = h.toFloat()
-        // Optional subtle outer halo glow (progressive curve)
         val ogK = com.horizon.study.ui.components.progressiveCurve(ws.outerGlow)
         if (ogK > 0.02f) {
-            val gW = (2.0f + ogK * 4.0f) * fitScale
+            val gW = ((2.0f + ogK * 4.0f) * fitScale).coerceAtMost(minDim * 0.08f)
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = gW
             paint.shader = null
@@ -97,14 +97,12 @@ fun RemoteViews.glassTint(context: Context, rootId: Int, mgr: AppWidgetManager, 
         }
         // Base thick glass body
         draw(0f, 0f, height, solid(p.barBackgroundTop), solid(p.barBackground))
-        // Frosted haze boost driven by widget blurDp slider
         val blurHint = (ws.blurDp / 36f).coerceIn(0f, 1f)
         if (blurHint > 0.04f) {
             paint.shader = null
             paint.color = Color.White.copy(alpha = blurHint * (if (isDark) 0.08f else 0.24f)).toArgb()
             canvas.drawRoundRect(rect, radius, radius, paint)
         }
-        // 3D depth underside shading (heavy sculpted glass feel)
         if (ws.depth3d > 0.02f) {
             draw(
                 0f, height * 0.38f, height,
@@ -112,7 +110,6 @@ fun RemoteViews.glassTint(context: Context, rootId: Int, mgr: AppWidgetManager, 
                 Color.Black.copy(alpha = (0.38f * ws.depth3d.coerceIn(0f, 1f)).coerceIn(0f, 0.48f)).toArgb()
             )
         }
-        // Upper convex inner specular light sheen (NO waves!)
         val magBoost = ((ws.magnification - 1f).coerceIn(0f, 0.25f) * 1.4f)
         val specA = (0.10f + ws.innerLight.coerceIn(0f, 1.4f) * 0.18f + magBoost * 0.12f) * (if (isDark) 1.0f else 1.35f)
         draw(
@@ -120,10 +117,9 @@ fun RemoteViews.glassTint(context: Context, rootId: Int, mgr: AppWidgetManager, 
             Color.White.copy(alpha = specA.coerceIn(0f, 0.48f)).toArgb(),
             0
         )
-        // Thick inner glass bevel rim
         if (ws.glassThickness > 0.04f) {
-            val bevelW = (1.0f + ws.glassThickness * 7.2f) * fitScale
-            val innerInset = bevelW * 0.52f + stroke
+            val bevelW = ((1.0f + ws.glassThickness * 6.8f) * fitScale).coerceAtMost(minDim * 0.18f)
+            val innerInset = (bevelW * 0.52f + stroke).coerceAtMost(minDim * 0.22f)
             val innerRect = RectF(
                 innerInset, innerInset,
                 (w - innerInset).coerceAtLeast(innerInset + 4f),
@@ -139,13 +135,12 @@ fun RemoteViews.glassTint(context: Context, rootId: Int, mgr: AppWidgetManager, 
                 innerRect, (radius - innerInset * 0.5f).coerceAtLeast(2f)
             )
         }
-        // Curved inner bend specular band (NO waves!)
         val bendK = com.horizon.study.ui.components.progressiveCurve(ws.bend)
         if (bendK > 0.02f) {
-            val bInset = stroke + (1.4f + ws.glassThickness * 3.0f) * fitScale
+            val bInset = (stroke + (1.4f + ws.glassThickness * 2.8f) * fitScale).coerceAtMost(minDim * 0.22f)
             val bRect = RectF(bInset, bInset, (w - bInset).coerceAtLeast(bInset + 4f), (h - bInset).coerceAtLeast(bInset + 4f))
             paint.style = Paint.Style.STROKE
-            paint.strokeWidth = (1.0f + ws.bend * 1.8f) * fitScale
+            paint.strokeWidth = ((1.0f + ws.bend * 1.8f) * fitScale).coerceAtMost(minDim * 0.06f)
             draw(
                 w.toFloat(), 0f, height,
                 Color.White.copy(alpha = (0.10f + bendK * 0.34f).coerceIn(0f, 0.48f)).toArgb(),
@@ -153,13 +148,12 @@ fun RemoteViews.glassTint(context: Context, rootId: Int, mgr: AppWidgetManager, 
                 bRect, (radius - bInset * 0.5f).coerceAtLeast(2f)
             )
         }
-        // Prism dispersion hairline (cyan/amber split — zero waves!)
         val dispK = com.horizon.study.ui.components.progressiveCurve(ws.dispersion)
         if (dispK > 0.02f) {
-            val pInset = stroke + (1.1f + ws.glassThickness * 1.8f) * fitScale
+            val pInset = (stroke + (1.1f + ws.glassThickness * 1.8f) * fitScale).coerceAtMost(minDim * 0.20f)
             val pRect = RectF(pInset, pInset, (w - pInset).coerceAtLeast(pInset + 4f), (h - pInset).coerceAtLeast(pInset + 4f))
             paint.style = Paint.Style.STROKE
-            paint.strokeWidth = (1.0f + ws.dispersion * 1.4f) * fitScale
+            paint.strokeWidth = ((1.0f + ws.dispersion * 1.4f) * fitScale).coerceAtMost(minDim * 0.05f)
             val prismA = (0.06f + dispK * 0.36f) * (if (isDark) 1f else 0.62f)
             draw(
                 w.toFloat(), 0f, height,
@@ -168,10 +162,19 @@ fun RemoteViews.glassTint(context: Context, rootId: Int, mgr: AppWidgetManager, 
                 pRect, (radius - pInset * 0.5f).coerceAtLeast(2f)
             )
         }
-        // Outer crisp specular border
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = stroke
         draw(w.toFloat(), 0f, height, p.borderHighlight.toArgb(), p.borderRimGlow.toArgb())
+
+        // Auto-adjust widget inner padding so text, tabs, checks & progress bars never hit thick glass bevels.
+        val extraInsetDp = ((ws.glassThickness.coerceIn(0f, 1f) * 6.5f) + (ws.borderWidthDp.coerceIn(0.4f, 3.4f) * 0.8f))
+            .coerceIn(0f, 9f)
+        val baseH = if (rawW < 170) 14f else 16f
+        val baseV = if (rawH < 96) 10f else 13f
+        val padH = ((baseH + extraInsetDp) * densityPx).toInt()
+        val padV = ((baseV + extraInsetDp * 0.85f) * densityPx).toInt()
+        setViewPadding(rootId, padH, padV, padH, padV)
+
         setInt(rootId, "setBackgroundResource", 0)
         setImageViewBitmap(R.id.glass_bg, bitmap)
     }

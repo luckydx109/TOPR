@@ -69,11 +69,7 @@ class WidgetConfigActivity : ComponentActivity() {
         val repo = (application as HorizonApp).repository
         setContent {
             val state by repo.state.collectAsState()
-            HorizonTheme(
-                themeMode = state.settings.themeMode,
-                accentIndex = state.settings.accentIndex,
-                blurIntensity = state.settings.blurIntensity
-            ) {
+            HorizonTheme(settings = state.settings) {
                 val palette = LocalGlassPalette.current
                 var selectedId by remember(state.countdowns) {
                     mutableStateOf(

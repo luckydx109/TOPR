@@ -17,7 +17,9 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -108,8 +110,13 @@ fun DailyReviewScreen(
     val latestContent by androidx.compose.runtime.rememberUpdatedState(draftContent)
     val latestMood by androidx.compose.runtime.rememberUpdatedState(draftMood)
 
+    val latestOriginalContent by androidx.compose.runtime.rememberUpdatedState(existingEntry?.content ?: "")
+    val latestOriginalMood by androidx.compose.runtime.rememberUpdatedState(existingEntry?.mood ?: 0)
+
     val persistCurrent: () -> Unit = {
-        repository.saveDailyReviewImmediate(latestKey, latestContent, latestMood)
+        if (latestContent != latestOriginalContent || latestMood != latestOriginalMood) {
+            repository.saveDailyReviewImmediate(latestKey, latestContent, latestMood)
+        }
     }
 
     // Silent auto-save on typing debounce
@@ -161,6 +168,7 @@ fun DailyReviewScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .navigationBarsPadding()
             .imePadding()
             .padding(horizontal = 20.dp)
             .padding(top = 14.dp)
@@ -335,7 +343,9 @@ private fun DayJournalView(
                     text = date.format(DateTimeFormatter.ofPattern("d MMMM yyyy")),
                     color = palette.textPrimary,
                     fontSize = 16.5.sp,
-                    fontWeight = FontWeight.ExtraBold
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = (if (isToday) "Today · " else "") +
@@ -343,7 +353,9 @@ private fun DayJournalView(
                         if (focusMinutes > 0) " · ${focusMinutes}m" else "",
                     color = palette.textTertiary,
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
             GlassIconButton(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Next day", size = 34.dp, onClick = onNext)
@@ -363,7 +375,7 @@ private fun DayJournalView(
                         .background(if (active) palette.accent else palette.surfaceGlassSubtle)
                         .border(1.dp, if (active) palette.accent else palette.borderSubtle, RoundedCornerShape(12.dp))
                         .clickable { onMoodChange(if (active) 0 else id) }
-                        .padding(vertical = 8.dp),
+                        .padding(horizontal = 4.dp, vertical = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -371,7 +383,8 @@ private fun DayJournalView(
                         color = if (active) palette.onAccent else palette.textSecondary,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -385,9 +398,13 @@ private fun DayJournalView(
         padding = PaddingValues(20.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .height(340.dp)
+            .heightIn(min = 280.dp, max = 420.dp)
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 240.dp)
+        ) {
             if (content.isEmpty()) {
                 Text(
                     text = "What went well today?\nWhat needs focus tomorrow?\n\nStart writing — everything saves automatically.",
@@ -405,7 +422,9 @@ private fun DayJournalView(
                     lineHeight = 24.sp
                 ),
                 cursorBrush = SolidColor(palette.accent),
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 240.dp)
             )
         }
     }
@@ -434,7 +453,11 @@ private fun WeekCalendarView(
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.weight(1f)
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 6.dp)
             )
             GlassIconButton(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Next week", size = 34.dp, onClick = { onShiftWeek(1) })
         }
@@ -547,12 +570,16 @@ private fun MonthCalendarView(
                     text = visibleMonth.format(DateTimeFormatter.ofPattern("MMMM yyyy")),
                     color = palette.textPrimary,
                     fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = "${grid.reviewCount} reviews · ${grid.totalFocusMinutes}m focus",
                     color = palette.textTertiary,
-                    fontSize = 11.5.sp
+                    fontSize = 11.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
             GlassIconButton(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Next month", size = 34.dp, onClick = { onShiftMonth(1) })
@@ -643,13 +670,17 @@ private fun MonthCalendarView(
                 color = palette.textPrimary,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
+            Spacer(Modifier.width(8.dp))
             Text(
                 text = if (mins > 0) "${mins}m focus · Open" else "Open",
                 color = palette.accent,
                 fontSize = 12.5.sp,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1
             )
         }
         Spacer(Modifier.height(6.dp))
@@ -714,22 +745,31 @@ private fun YearCalendarHeatmapView(
                             text = monthName,
                             color = palette.textPrimary,
                             fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
                             text = "${m.reviewCount} logs",
                             color = palette.textSecondary,
-                            fontSize = 11.5.sp
+                            fontSize = 11.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = "${m.totalFocusMinutes}m",
                             color = if (m.totalFocusMinutes > 0) palette.accent else palette.textTertiary,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
-                            style = TextStyle(fontFeatureSettings = "tnum")
+                            style = TextStyle(fontFeatureSettings = "tnum"),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
+                }
+                repeat((3 - row.size).coerceAtLeast(0)) {
+                    Spacer(Modifier.weight(1f))
                 }
             }
         }

@@ -14,36 +14,40 @@ class HorizonApp : Application() {
         super.onCreate()
         repository = HorizonRepository(this)
         createNotificationChannels()
-        DailyReviewReminderReceiver.scheduleNext(this)
+        // A reminder scheduling failure must not stop the app from opening.
+        runCatching { DailyReviewReminderReceiver.scheduleNext(this) }
+            .onFailure { android.util.Log.e("TOPR", "Reminder scheduling failed", it) }
     }
 
     private fun createNotificationChannels() {
-        val nm = getSystemService(NotificationManager::class.java) ?: return
-        val focusChannel = NotificationChannel(
-            CHANNEL_FOCUS,
-            getString(R.string.notification_channel_focus),
-            NotificationManager.IMPORTANCE_LOW
-        ).apply {
-            description = getString(R.string.notification_channel_focus_desc)
-            setShowBadge(false)
-        }
-        val alertsChannel = NotificationChannel(
-            CHANNEL_ALERTS,
-            getString(R.string.notification_channel_alerts),
-            NotificationManager.IMPORTANCE_HIGH
-        ).apply {
-            description = getString(R.string.notification_channel_alerts_desc)
-        }
-        val reviewChannel = NotificationChannel(
-            CHANNEL_REVIEW,
-            getString(R.string.notification_channel_review),
-            NotificationManager.IMPORTANCE_HIGH
-        ).apply {
-            description = getString(R.string.notification_channel_review_desc)
-        }
-        nm.createNotificationChannel(focusChannel)
-        nm.createNotificationChannel(alertsChannel)
-        nm.createNotificationChannel(reviewChannel)
+        runCatching {
+            val nm = getSystemService(NotificationManager::class.java) ?: return
+            val focusChannel = NotificationChannel(
+                CHANNEL_FOCUS,
+                getString(R.string.notification_channel_focus),
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = getString(R.string.notification_channel_focus_desc)
+                setShowBadge(false)
+            }
+            val alertsChannel = NotificationChannel(
+                CHANNEL_ALERTS,
+                getString(R.string.notification_channel_alerts),
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = getString(R.string.notification_channel_alerts_desc)
+            }
+            val reviewChannel = NotificationChannel(
+                CHANNEL_REVIEW,
+                getString(R.string.notification_channel_review),
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = getString(R.string.notification_channel_review_desc)
+            }
+            nm.createNotificationChannel(focusChannel)
+            nm.createNotificationChannel(alertsChannel)
+            nm.createNotificationChannel(reviewChannel)
+        }.onFailure { android.util.Log.e("TOPR", "Notification channel creation failed", it) }
     }
 
     companion object {

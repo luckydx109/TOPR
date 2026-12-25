@@ -35,34 +35,36 @@ class TasksWidgetProvider : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
-        val prefs = PreferencesStore(context)
-        when (intent.action) {
-            ACTION_SWITCH_TAB -> {
-                val widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
-                val tab = intent.getIntExtra(EXTRA_TAB, 0)
-                if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-                    prefs.setTasksWidgetTab(widgetId, tab)
-                    updateWidgets(context, AppWidgetManager.getInstance(context), intArrayOf(widgetId))
-                }
-            }
-
-            ACTION_TOGGLE_TASK -> {
-                val taskId = intent.getStringExtra(EXTRA_TASK_ID) ?: return
-                val pending = goAsync()
-                Thread {
-                    try {
-                        runCatching {
-                            HorizonDatabase(context).use { it.toggleTaskCompleted(taskId) }
-                            (context.applicationContext as? HorizonApp)?.repository?.reloadAll(triggerMirror = true)
-                        }
-                        refreshAll(context)
-                    } finally {
-                        runCatching { pending.finish() }
+        runCatching {
+            val prefs = PreferencesStore(context)
+            when (intent.action) {
+                ACTION_SWITCH_TAB -> {
+                    val widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+                    val tab = intent.getIntExtra(EXTRA_TAB, 0)
+                    if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+                        prefs.setTasksWidgetTab(widgetId, tab)
+                        updateWidgets(context, AppWidgetManager.getInstance(context), intArrayOf(widgetId))
                     }
-                }.start()
-            }
+                }
 
-            ACTION_REFRESH_ALL -> refreshAll(context)
+                ACTION_TOGGLE_TASK -> {
+                    val taskId = intent.getStringExtra(EXTRA_TASK_ID) ?: return
+                    val pending = goAsync()
+                    Thread {
+                        try {
+                            runCatching {
+                                HorizonDatabase(context).use { it.toggleTaskCompleted(taskId) }
+                                (context.applicationContext as? HorizonApp)?.repository?.reloadAll(triggerMirror = true)
+                            }
+                            refreshAll(context)
+                        } finally {
+                            runCatching { pending.finish() }
+                        }
+                    }.start()
+                }
+
+                ACTION_REFRESH_ALL -> refreshAll(context)
+            }
         }
     }
 

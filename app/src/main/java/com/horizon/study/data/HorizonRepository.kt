@@ -56,22 +56,25 @@ class HorizonRepository(private val context: Context) {
 
     init {
         scope.launch {
-            SampleDataSeeder.seedIfNeeded(db, prefs)
+            runCatching { SampleDataSeeder.seedIfNeeded(db, prefs) }
+                .onFailure { android.util.Log.e("TOPR", "Seeding failed", it) }
             reloadAll()
         }
     }
 
+    @Synchronized
     fun reloadAll(triggerMirror: Boolean = false) {
-        val countdowns = db.getAllCountdowns()
-        val subjects = db.getFullSyllabus()
-        val reviews = db.getAllReviews()
-        val sessions = db.getAllFocusSessions()
-        val tasks = db.getAllTasks()
-        val quickNotes = db.getAllQuickNotes()
-        val settings = prefs.loadSettings()
+        val countdowns = runCatching { db.getAllCountdowns() }.getOrDefault(_state.value.countdowns)
+        val subjects = runCatching { db.getFullSyllabus() }.getOrDefault(_state.value.subjects)
+        val reviews = runCatching { db.getAllReviews() }.getOrDefault(_state.value.reviews)
+        val sessions = runCatching { db.getAllFocusSessions() }.getOrDefault(_state.value.focusSessions)
+        val tasks = runCatching { db.getAllTasks() }.getOrDefault(_state.value.tasks)
+        val quickNotes = runCatching { db.getAllQuickNotes() }.getOrDefault(_state.value.quickNotes)
+        val settings = runCatching { prefs.loadSettings() }.getOrDefault(_state.value.settings)
         val todayKey = LocalDate.now().toString()
         val todayCount = sessions.count { it.dateKey == todayKey }
-        val timer = prefs.loadTimerSnapshot().copy(completedSessionsToday = todayCount)
+        val timer = runCatching { prefs.loadTimerSnapshot() }.getOrDefault(_state.value.timer)
+            .copy(completedSessionsToday = todayCount)
 
         val validDefaultId = settings.defaultWidgetCountdownId?.takeIf { id ->
             countdowns.any { it.id == id }
@@ -100,9 +103,9 @@ class HorizonRepository(private val context: Context) {
     }
 
     private fun refreshWidgets() {
-        CountdownWidgetProvider.refreshAll(appContext)
-        TasksWidgetProvider.refreshAll(appContext)
-        FocusWidgetProvider.refreshAll(appContext)
+        runCatching { CountdownWidgetProvider.refreshAll(appContext) }
+        runCatching { TasksWidgetProvider.refreshAll(appContext) }
+        runCatching { FocusWidgetProvider.refreshAll(appContext) }
     }
 
     // ---- Tasks / To-Do / Quick Notes (mirrored to TOPR/Tasks/ & live widget) ----
@@ -602,27 +605,34 @@ class HorizonRepository(private val context: Context) {
     }
 
     suspend fun loadBitmap(path: String, reqMaxPx: Int = 1024): Bitmap? = withContext(Dispatchers.IO) {
-        val cacheKey = "$path@$reqMaxPx"
-        bitmapCache.get(cacheKey)?.let { return@withContext it }
-        val file = File(path)
-        if (!file.exists()) return@withContext null
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(path, bounds)
-        var sample = 1
-        while (bounds.outWidth / sample > reqMaxPx || bounds.outHeight / sample > reqMaxPx) {
-            sample *= 2
-        }
-        val bmp = BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })
-        if (bmp != null) bitmapCache.put(cacheKey, bmp)
-        bmp
+        if (path.isBlank()) return@withContext null
+        val safeReqPx = reqMaxPx.coerceIn(32, 2048)
+        val cacheKey = "$path@$safeReqPx"
+        bitmapCache.get(cacheKey)?.let { if (!it.isRecycled) return@withContext it }
+        runCatching {
+            val file = File(path)
+            if (!file.exists() || file.length() <= 0L) return@runCatching null
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(path, bounds)
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
+            var sample = 1
+            while (bounds.outWidth / sample > safeReqPx || bounds.outHeight / sample > safeReqPx) {
+                sample *= 2
+            }
+            val bmp = BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })
+            if (bmp != null) bitmapCache.put(cacheKey, bmp)
+            bmp
+        }.getOrNull()
     }
 
     private fun pruneOrphanImages() {
-        val active = db.getAllImagePaths()
-        attachmentsDir.listFiles()?.forEach { file ->
-            if (file.absolutePath !in active) {
-                bitmapCache.evictAll()
-                runCatching { file.delete() }
+        runCatching {
+            val active = db.getAllImagePaths()
+            attachmentsDir.listFiles()?.forEach { file ->
+                if (file.absolutePath !in active) {
+                    bitmapCache.evictAll()
+                    runCatching { file.delete() }
+                }
             }
         }
     }
@@ -643,7 +653,7 @@ class HorizonRepository(private val context: Context) {
             current.copy(reviews = next)
         }
         scope.launch {
-            db.upsertReview(entry)
+            runCatching { db.upsertReview(entry) }
             scheduleStorageMirror(_state.value)
         }
     }
@@ -653,7 +663,9 @@ class HorizonRepository(private val context: Context) {
     fun persistTimer(snapshot: TimerSnapshot) {
         prefs.saveTimerSnapshot(snapshot)
         _state.update { it.copy(timer = snapshot) }
-        FocusWidgetProvider.refreshAll(appContext)
+        scope.launch {
+            runCatching { FocusWidgetProvider.refreshAll(appContext) }
+        }
     }
 
     fun recordFocusSession(mode: Int, durationMinutes: Int, label: String) {
@@ -667,29 +679,29 @@ class HorizonRepository(private val context: Context) {
             completedAtMs = System.currentTimeMillis()
         )
         scope.launch {
-            db.insertFocusSession(record)
+            runCatching { db.insertFocusSession(record) }
             reloadAll(triggerMirror = true)
         }
     }
 
     // ---- Settings ----
 
-    // Sliders fire many updates a second; refresh widgets once they settle.
+    // Sliders fire many updates a second; refresh widgets and alarms off the main thread once settled.
     private val settingsLock = Any()
-    private val uiHandler = android.os.Handler(android.os.Looper.getMainLooper())
-    private val afterSettings = Runnable {
-        refreshWidgets()
-        DailyReviewReminderReceiver.scheduleNext(appContext)
-    }
+    private var settingsRefreshJob: Job? = null
 
     fun updateSettings(transform: (AppSettings) -> AppSettings) {
         synchronized(settingsLock) {
-            val next = transform(_state.value.settings)
+            val next = runCatching { transform(_state.value.settings) }.getOrNull() ?: return
             prefs.saveSettings(next)
             _state.update { it.copy(settings = next) }
         }
-        uiHandler.removeCallbacks(afterSettings)
-        uiHandler.postDelayed(afterSettings, 400)
+        settingsRefreshJob?.cancel()
+        settingsRefreshJob = scope.launch {
+            delay(400L)
+            refreshWidgets()
+            DailyReviewReminderReceiver.scheduleNext(appContext)
+        }
     }
 
     // ---- Rust Aggregations ----
@@ -891,47 +903,110 @@ class HorizonRepository(private val context: Context) {
             if (!report.valid) return@withContext report
 
             runCatching {
+                // Parse entire backup before wiping existing data so malformed JSON cannot erase user data.
                 val root = JSONObject(rawJson)
-                db.clearAllData()
-
                 val countdowns = root.optJSONArray("countdowns") ?: JSONArray()
-                for (i in 0 until countdowns.length()) {
-                    val c = countdowns.getJSONObject(i)
-                    db.upsertCountdown(
-                        CountdownItem(
-                            id = c.optString("id", UUID.randomUUID().toString()),
-                            title = c.optString("title", "Countdown"),
-                            category = c.optString("category", "General"),
-                            startEpochMs = c.optLong("startEpochMs"),
-                            targetEpochMs = c.optLong("targetEpochMs"),
-                            accentIndex = c.optInt("accentIndex", 0),
-                            isPinnedToWidget = c.optBoolean("isPinnedToWidget", false),
-                            createdAtMs = c.optLong("createdAtMs", System.currentTimeMillis())
+                val subjects = root.optJSONArray("subjects") ?: JSONArray()
+                val reviews = root.optJSONArray("reviews") ?: JSONArray()
+                val sessions = root.optJSONArray("focusSessions") ?: JSONArray()
+                val tasksArr = root.optJSONArray("tasks") ?: JSONArray()
+                val quickNotesArr = root.optJSONArray("quickNotes") ?: JSONArray()
+
+                val parsedCountdowns = buildList {
+                    for (i in 0 until countdowns.length()) {
+                        val c = countdowns.optJSONObject(i) ?: continue
+                        add(
+                            CountdownItem(
+                                id = c.optString("id").ifBlank { UUID.randomUUID().toString() },
+                                title = c.optString("title", "Countdown").ifBlank { "Countdown" },
+                                category = c.optString("category", "General"),
+                                startEpochMs = c.optLong("startEpochMs"),
+                                targetEpochMs = c.optLong("targetEpochMs"),
+                                accentIndex = c.optInt("accentIndex", 0).coerceIn(0, 7),
+                                isPinnedToWidget = c.optBoolean("isPinnedToWidget", false),
+                                createdAtMs = c.optLong("createdAtMs", System.currentTimeMillis())
+                            )
                         )
-                    )
+                    }
+                }
+                val parsedReviews = buildList {
+                    for (i in 0 until reviews.length()) {
+                        val r = reviews.optJSONObject(i) ?: continue
+                        val dk = r.optString("dateKey")
+                        if (dk.isNotBlank()) {
+                            add(DailyReviewEntry(dk, r.optString("content"), r.optInt("mood", 0), r.optLong("updatedAtMs", System.currentTimeMillis())))
+                        }
+                    }
+                }
+                val parsedSessions = buildList {
+                    for (i in 0 until sessions.length()) {
+                        val f = sessions.optJSONObject(i) ?: continue
+                        add(
+                            FocusSessionRecord(
+                                id = f.optString("id").ifBlank { UUID.randomUUID().toString() },
+                                dateKey = f.optString("dateKey"),
+                                mode = f.optInt("mode", 0).coerceIn(0, 3),
+                                durationMinutes = f.optInt("durationMinutes", 0).coerceAtLeast(0),
+                                label = f.optString("label", "Focus Session"),
+                                completedAtMs = f.optLong("completedAtMs", System.currentTimeMillis())
+                            )
+                        )
+                    }
+                }
+                val parsedTasks = buildList {
+                    for (i in 0 until tasksArr.length()) {
+                        val t = tasksArr.optJSONObject(i) ?: continue
+                        add(
+                            TaskItem(
+                                id = t.optString("id").ifBlank { UUID.randomUUID().toString() },
+                                kind = if (t.optString("kind") == "todo") "todo" else "task",
+                                title = t.optString("title", "Task").ifBlank { "Task" },
+                                isCompleted = t.optBoolean("isCompleted", false),
+                                priority = t.optInt("priority", 1).coerceIn(0, 2),
+                                dueDateKey = t.optString("dueDateKey", ""),
+                                createdAtMs = t.optLong("createdAtMs", System.currentTimeMillis())
+                            )
+                        )
+                    }
+                }
+                val parsedNotes = buildList {
+                    for (i in 0 until quickNotesArr.length()) {
+                        val n = quickNotesArr.optJSONObject(i) ?: continue
+                        add(
+                            QuickNoteItem(
+                                id = n.optString("id").ifBlank { UUID.randomUUID().toString() },
+                                title = n.optString("title", ""),
+                                content = n.optString("content", ""),
+                                updatedAtMs = n.optLong("updatedAtMs", System.currentTimeMillis())
+                            )
+                        )
+                    }
                 }
 
-                val subjects = root.optJSONArray("subjects") ?: JSONArray()
+                db.clearAllData()
+
+                parsedCountdowns.forEach { db.upsertCountdown(it) }
+
                 for (i in 0 until subjects.length()) {
-                    val subj = subjects.getJSONObject(i)
-                    val sid = subj.optString("id", UUID.randomUUID().toString())
-                    db.upsertSubject(sid, subj.optString("name", "Subject"), subj.optInt("accentIndex", 0), subj.optBoolean("isCompleted", false), subj.optInt("orderIndex", i))
+                    val subj = subjects.optJSONObject(i) ?: continue
+                    val sid = subj.optString("id").ifBlank { UUID.randomUUID().toString() }
+                    db.upsertSubject(sid, subj.optString("name", "Subject"), subj.optInt("accentIndex", 0).coerceIn(0, 7), subj.optBoolean("isCompleted", false), subj.optInt("orderIndex", i))
                     val chapters = subj.optJSONArray("chapters") ?: JSONArray()
                     for (j in 0 until chapters.length()) {
-                        val ch = chapters.getJSONObject(j)
-                        val cid = ch.optString("id", UUID.randomUUID().toString())
+                        val ch = chapters.optJSONObject(j) ?: continue
+                        val cid = ch.optString("id").ifBlank { UUID.randomUUID().toString() }
                         db.upsertChapter(cid, sid, ch.optString("name", "Chapter"), ch.optBoolean("isCompleted", false), ch.optInt("orderIndex", j))
                         val topics = ch.optJSONArray("topics") ?: JSONArray()
                         for (k in 0 until topics.length()) {
-                            val tp = topics.getJSONObject(k)
-                            val tid = tp.optString("id", UUID.randomUUID().toString())
+                            val tp = topics.optJSONObject(k) ?: continue
+                            val tid = tp.optString("id").ifBlank { UUID.randomUUID().toString() }
                             db.upsertTopic(tid, cid, tp.optString("name", "Topic"), tp.optBoolean("isCompleted", false), tp.optInt("orderIndex", k))
                             val notes = tp.optJSONArray("notes") ?: JSONArray()
                             for (m in 0 until notes.length()) {
-                                val n = notes.getJSONObject(m)
+                                val n = notes.optJSONObject(m) ?: continue
                                 db.upsertAttachment(
                                     TopicAttachment(
-                                        id = n.optString("id", UUID.randomUUID().toString()),
+                                        id = n.optString("id").ifBlank { UUID.randomUUID().toString() },
                                         topicId = tid,
                                         type = "text",
                                         title = n.optString("title", "Note"),
@@ -943,15 +1018,15 @@ class HorizonRepository(private val context: Context) {
                             }
                             val subtopics = tp.optJSONArray("subtopics") ?: JSONArray()
                             for (p in 0 until subtopics.length()) {
-                                val st = subtopics.getJSONObject(p)
-                                val stId = st.optString("id", UUID.randomUUID().toString())
+                                val st = subtopics.optJSONObject(p) ?: continue
+                                val stId = st.optString("id").ifBlank { UUID.randomUUID().toString() }
                                 db.upsertSubtopic(stId, tid, st.optString("name", "Subtopic"), st.optBoolean("isCompleted", false), st.optInt("orderIndex", p))
                                 val stNotes = st.optJSONArray("notes") ?: JSONArray()
                                 for (q in 0 until stNotes.length()) {
-                                    val n = stNotes.getJSONObject(q)
+                                    val n = stNotes.optJSONObject(q) ?: continue
                                     db.upsertAttachment(
                                         TopicAttachment(
-                                            id = n.optString("id", UUID.randomUUID().toString()),
+                                            id = n.optString("id").ifBlank { UUID.randomUUID().toString() },
                                             topicId = stId,
                                             type = "text",
                                             title = n.optString("title", "Note"),
@@ -966,62 +1041,11 @@ class HorizonRepository(private val context: Context) {
                     }
                 }
 
-                val reviews = root.optJSONArray("reviews") ?: JSONArray()
-                for (i in 0 until reviews.length()) {
-                    val r = reviews.getJSONObject(i)
-                    db.upsertReview(
-                        DailyReviewEntry(
-                            dateKey = r.optString("dateKey"),
-                            content = r.optString("content"),
-                            mood = r.optInt("mood", 0),
-                            updatedAtMs = r.optLong("updatedAtMs", System.currentTimeMillis())
-                        )
-                    )
-                }
+                parsedReviews.forEach { db.upsertReview(it) }
+                parsedSessions.forEach { db.insertFocusSession(it) }
+                parsedTasks.forEach { db.upsertTask(it) }
+                parsedNotes.forEach { db.upsertQuickNote(it) }
 
-                val sessions = root.optJSONArray("focusSessions") ?: JSONArray()
-                for (i in 0 until sessions.length()) {
-                    val f = sessions.getJSONObject(i)
-                    db.insertFocusSession(
-                        FocusSessionRecord(
-                            id = f.optString("id", UUID.randomUUID().toString()),
-                            dateKey = f.optString("dateKey"),
-                            mode = f.optInt("mode", 0),
-                            durationMinutes = f.optInt("durationMinutes", 0),
-                            label = f.optString("label", "Focus Session"),
-                            completedAtMs = f.optLong("completedAtMs", System.currentTimeMillis())
-                        )
-                    )
-                }
-
-                val tasksArr = root.optJSONArray("tasks") ?: JSONArray()
-                for (i in 0 until tasksArr.length()) {
-                    val t = tasksArr.getJSONObject(i)
-                    db.upsertTask(
-                        TaskItem(
-                            id = t.optString("id", UUID.randomUUID().toString()),
-                            kind = if (t.optString("kind") == "todo") "todo" else "task",
-                            title = t.optString("title", "Task"),
-                            isCompleted = t.optBoolean("isCompleted", false),
-                            priority = t.optInt("priority", 1),
-                            dueDateKey = t.optString("dueDateKey", ""),
-                            createdAtMs = t.optLong("createdAtMs", System.currentTimeMillis())
-                        )
-                    )
-                }
-
-                val quickNotesArr = root.optJSONArray("quickNotes") ?: JSONArray()
-                for (i in 0 until quickNotesArr.length()) {
-                    val n = quickNotesArr.getJSONObject(i)
-                    db.upsertQuickNote(
-                        QuickNoteItem(
-                            id = n.optString("id", UUID.randomUUID().toString()),
-                            title = n.optString("title", ""),
-                            content = n.optString("content", ""),
-                            updatedAtMs = n.optLong("updatedAtMs", System.currentTimeMillis())
-                        )
-                    )
-                }
                 reloadAll(triggerMirror = syncAfter)
                 refreshWidgets()
                 report

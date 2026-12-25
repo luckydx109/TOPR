@@ -15,14 +15,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -475,15 +479,17 @@ fun TasksScreen(
         }
     }
 
-    if (showNoteSheet && editingNote != null) {
-        QuickNoteEditorSheet(
-            note = editingNote!!,
-            repository = repository,
-            onDismiss = {
-                showNoteSheet = false
-                editingNote = null
-            }
-        )
+    if (showNoteSheet) {
+        editingNote?.let { activeNote ->
+            QuickNoteEditorSheet(
+                note = activeNote,
+                repository = repository,
+                onDismiss = {
+                    showNoteSheet = false
+                    editingNote = null
+                }
+            )
+        }
     }
 }
 
@@ -530,10 +536,13 @@ private fun TaskRowCard(
                         text = pLabel + if (item.dueDateKey.isNotBlank()) " · ${item.dueDateKey}" else "",
                         color = if (item.priority == 2 && !item.isCompleted) Color(0xFFFF6B6B) else palette.textTertiary,
                         fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
+            Spacer(Modifier.width(4.dp))
             Icon(
                 imageVector = Icons.Rounded.SwapHoriz,
                 contentDescription = "Move between Task and To-Do",
@@ -600,7 +609,9 @@ private fun QuickNoteEditorSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .navigationBarsPadding()
                 .imePadding()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 28.dp)
         ) {
@@ -634,7 +645,11 @@ private fun QuickNoteEditorSheet(
             Spacer(Modifier.height(10.dp))
             Box(Modifier.fillMaxWidth().height(1.dp).background(palette.divider))
             Spacer(Modifier.height(12.dp))
-            Box(modifier = Modifier.fillMaxWidth().height(200.dp)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 200.dp, max = 380.dp)
+            ) {
                 if (content.isEmpty()) {
                     Text("Write a quick daily note — saves silently…", color = palette.textTertiary, fontSize = 14.5.sp)
                 }
@@ -643,7 +658,9 @@ private fun QuickNoteEditorSheet(
                     onValueChange = { content = it },
                     textStyle = TextStyle(color = palette.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium, lineHeight = 22.sp),
                     cursorBrush = SolidColor(palette.accent),
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 200.dp)
                 )
             }
         }

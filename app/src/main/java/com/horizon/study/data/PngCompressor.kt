@@ -27,14 +27,13 @@ object PngCompressor {
     private const val TARGET_MAX_BYTES = 650 * 1024
     private const val TARGET_SOFT_BYTES = 520 * 1024
 
-    fun compressToPngFile(srcFile: File, outFile: File): Boolean {
+    fun compressToPngFile(srcFile: File, outFile: File): Boolean = runCatching {
+        if (!srcFile.exists() || srcFile.length() <= 0L) return@runCatching false
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(srcFile.absolutePath, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
-            return runCatching {
-                srcFile.copyTo(outFile, overwrite = true)
-                true
-            }.getOrDefault(false)
+            srcFile.copyTo(outFile, overwrite = true)
+            return@runCatching true
         }
 
         // Safely downsample huge camera originals during decode to prevent OOM
@@ -47,7 +46,7 @@ object PngCompressor {
             inSampleSize = sampleSize
             inPreferredConfig = Bitmap.Config.ARGB_8888
         }
-        val decoded = BitmapFactory.decodeFile(srcFile.absolutePath, opts) ?: return false
+        val decoded = BitmapFactory.decodeFile(srcFile.absolutePath, opts) ?: return@runCatching false
 
         try {
             var bestBytes: ByteArray? = null
@@ -98,11 +97,11 @@ object PngCompressor {
                 fos.write(finalBytes)
                 fos.flush()
             }
-            return true
+            true
         } finally {
             decoded.recycle()
         }
-    }
+    }.getOrDefault(false)
 
     private fun scaleDownIfNeeded(src: Bitmap, maxDim: Int): Bitmap {
         val w = src.width
@@ -222,7 +221,7 @@ object PngCompressor {
 
         // Uniformly sample up to ~16,384 opaque pixels for ultra-fast adaptive median-cut
         val stride = max(1, ceil(sqrt(total.toDouble() / 16384.0)).toInt())
-        val sampleBuf = IntArray((total / stride) + 64)
+        val sampleBuf = IntArray(((total / (stride * stride)) + 1024).coerceAtMost(32_768))
         var sCount = 0
         var y = 0
         while (y < h) {

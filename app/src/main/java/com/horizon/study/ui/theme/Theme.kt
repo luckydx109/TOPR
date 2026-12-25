@@ -175,6 +175,129 @@ private val MINIMAL_FLAT_SHAPE = com.horizon.study.data.ShapeGlassStyle(
     borderWidthDp = 0.8f, cornerScale = 1.0f, tintMix = 0.0f, bounce = 0.0f, pressMorph = 0.0f, ripple = 0.0f
 )
 
+private fun derivePresetShapes(s: AppSettings): AppSettings {
+    val thick = s.glassThickness.coerceIn(0f, 1f)
+    val bend = s.lensBendStrength.coerceIn(0f, 1f)
+    val disp = s.chromaticDispersion.coerceIn(0f, 1f)
+    val mag = s.lensMagnification.coerceIn(0.95f, 1.25f)
+    val barOp = s.barOpacity.coerceIn(0.18f, 0.98f)
+    val cardOp = s.glassOpacity.coerceIn(0.08f, 0.96f)
+    val blur = s.blurRadiusDp.coerceIn(0f, 36f)
+    val cDepth = s.cardDepth3d.coerceIn(0f, 1f)
+    val bDepth = s.barDepth3d.coerceIn(0f, 1f)
+    val iLight = (0.30f + s.borderGlow.coerceIn(0f, 1.5f) * 0.56f).coerceIn(0f, 1.4f)
+    val bw = s.borderWidthDp.coerceIn(0.4f, 3.4f)
+    val cs = s.cornerScale.coerceIn(0.45f, 1.45f)
+    val oGlow = s.outerGlow.coerceIn(0f, 1f)
+    val bnc = s.bounceStrength.coerceIn(0f, 1f)
+    val pm = s.pressMorph.coerceIn(0f, 1f)
+
+    return s.copy(
+        selectorStyle = com.horizon.study.data.ShapeGlassStyle(
+            glassThickness = (thick * 1.06f).coerceIn(0f, 1f),
+            opacity = (barOp + 0.16f).coerceIn(0.24f, 0.96f),
+            blurDp = (blur * 0.55f).coerceIn(0f, 36f),
+            depth3d = (bDepth * 0.95f).coerceIn(0f, 1f),
+            innerLight = (iLight * 1.08f).coerceIn(0f, 1.4f),
+            outerGlow = (oGlow * 0.65f).coerceIn(0f, 1f),
+            bend = bend,
+            dispersion = disp,
+            magnification = (1f + (mag - 1f) * 1.1f).coerceIn(0.95f, 1.25f),
+            borderWidthDp = bw,
+            cornerScale = cs,
+            tintMix = 0.85f,
+            bounce = bnc,
+            pressMorph = (pm * 0.68f).coerceIn(0f, 1f),
+            ripple = 0.44f
+        ),
+        barStyle = com.horizon.study.data.ShapeGlassStyle(
+            glassThickness = thick,
+            opacity = barOp,
+            blurDp = blur,
+            depth3d = bDepth,
+            innerLight = iLight,
+            outerGlow = (oGlow * 0.55f).coerceIn(0f, 1f),
+            bend = bend,
+            dispersion = disp,
+            magnification = mag,
+            borderWidthDp = bw,
+            cornerScale = cs,
+            tintMix = 0.08f,
+            bounce = (bnc * 0.72f).coerceIn(0f, 1f),
+            pressMorph = (pm * 0.40f).coerceIn(0f, 1f),
+            ripple = 0.30f
+        ),
+        boxStyle = com.horizon.study.data.ShapeGlassStyle(
+            glassThickness = (thick * 0.98f).coerceIn(0f, 1f),
+            opacity = cardOp.coerceIn(0.18f, 0.96f),
+            blurDp = (blur * 0.68f).coerceIn(0f, 36f),
+            depth3d = cDepth,
+            innerLight = (iLight * 0.94f).coerceIn(0f, 1.4f),
+            outerGlow = (oGlow * 0.45f).coerceIn(0f, 1f),
+            bend = (bend * 0.82f).coerceIn(0f, 1f),
+            dispersion = (disp * 0.76f).coerceIn(0f, 1f),
+            magnification = (1f + (mag - 1f) * 0.65f).coerceIn(0.95f, 1.25f),
+            borderWidthDp = bw,
+            cornerScale = cs,
+            tintMix = 0.06f,
+            bounce = (bnc * 0.62f).coerceIn(0f, 1f),
+            pressMorph = (pm * 0.38f).coerceIn(0f, 1f),
+            ripple = 0.32f
+        ),
+        switchStyle = com.horizon.study.data.ShapeGlassStyle(
+            glassThickness = (thick * 1.04f).coerceIn(0f, 1f),
+            opacity = (cardOp + 0.14f).coerceIn(0.28f, 0.96f),
+            blurDp = (blur * 0.48f).coerceIn(0f, 36f),
+            depth3d = (bDepth * 1.02f).coerceIn(0f, 1f),
+            innerLight = (iLight * 1.06f).coerceIn(0f, 1.4f),
+            outerGlow = (oGlow * 0.65f).coerceIn(0f, 1f),
+            bend = (bend * 0.92f).coerceIn(0f, 1f),
+            dispersion = (disp * 0.88f).coerceIn(0f, 1f),
+            magnification = (1f + (mag - 1f) * 1.05f).coerceIn(0.95f, 1.25f),
+            borderWidthDp = bw,
+            cornerScale = cs,
+            tintMix = 0.75f,
+            bounce = bnc,
+            pressMorph = (pm * 0.76f).coerceIn(0f, 1f),
+            ripple = 0.46f
+        ),
+        controlStyle = com.horizon.study.data.ShapeGlassStyle(
+            glassThickness = (thick * 0.96f).coerceIn(0f, 1f),
+            opacity = (cardOp + 0.12f).coerceIn(0.26f, 0.96f),
+            blurDp = (blur * 0.48f).coerceIn(0f, 36f),
+            depth3d = cDepth.coerceAtLeast(bDepth * 0.85f).coerceIn(0f, 1f),
+            innerLight = iLight,
+            outerGlow = (oGlow * 0.55f).coerceIn(0f, 1f),
+            bend = (bend * 0.85f).coerceIn(0f, 1f),
+            dispersion = (disp * 0.80f).coerceIn(0f, 1f),
+            magnification = (1f + (mag - 1f) * 0.85f).coerceIn(0.95f, 1.25f),
+            borderWidthDp = bw,
+            cornerScale = cs,
+            tintMix = 0.14f,
+            bounce = (bnc * 0.92f).coerceIn(0f, 1f),
+            pressMorph = (pm * 0.65f).coerceIn(0f, 1f),
+            ripple = 0.44f
+        ),
+        widgetStyle = com.horizon.study.data.ShapeGlassStyle(
+            glassThickness = (thick * 1.04f).coerceIn(0f, 1f),
+            opacity = (barOp + 0.34f).coerceIn(0.54f, 0.95f),
+            blurDp = (blur * 0.60f).coerceIn(0f, 36f),
+            depth3d = bDepth,
+            innerLight = iLight,
+            outerGlow = (oGlow * 0.50f).coerceIn(0f, 1f),
+            bend = (bend * 0.90f).coerceIn(0f, 1f),
+            dispersion = (disp * 0.82f).coerceIn(0f, 1f),
+            magnification = mag,
+            borderWidthDp = (bw + 0.1f).coerceIn(0.4f, 3.4f),
+            cornerScale = cs,
+            tintMix = 0.08f,
+            bounce = 0f,
+            pressMorph = 0f,
+            ripple = 0f
+        )
+    )
+}
+
 private fun restoreClassicGlassBase(s: AppSettings): AppSettings = s.copy(
     ambientAnimsEnabled = true,
     sheenSweepEnabled = false,
@@ -349,7 +472,7 @@ fun applyGlassPreset(preset: GlassPreset, s: AppSettings): AppSettings = when (p
         widgetStyle = MINIMAL_FLAT_SHAPE.copy(opacity = 0.96f)
     )
 
-    GlassPreset.LOGO_GRAPHITE -> restoreClassicGlassBase(s).copy(
+    GlassPreset.LOGO_GRAPHITE -> derivePresetShapes(restoreClassicGlassBase(s).copy(
         themeMode = ThemeMode.DARK,
         glassPreset = preset,
         syncBarToAllUi = true,
@@ -399,9 +522,9 @@ fun applyGlassPreset(preset: GlassPreset, s: AppSettings): AppSettings = when (p
         animSpeed = 1.0f,
         outerGlow = 0.12f,
         barSeparationStyle = BarSeparationStyle.FROSTED_FLOAT
-    )
+    ))
 
-    GlassPreset.DEEP_OBSIDIAN -> restoreClassicGlassBase(s).copy(
+    GlassPreset.DEEP_OBSIDIAN -> derivePresetShapes(restoreClassicGlassBase(s).copy(
         themeMode = ThemeMode.DARK,
         glassPreset = preset,
         syncBarToAllUi = true,
@@ -434,9 +557,9 @@ fun applyGlassPreset(preset: GlassPreset, s: AppSettings): AppSettings = when (p
         liveBgIntensity = 0.58f,
         glassSheenSweep = 0.50f,
         outerGlow = 0.18f
-    )
+    ))
 
-    GlassPreset.EMERALD_CLEAR -> restoreClassicGlassBase(s).copy(
+    GlassPreset.EMERALD_CLEAR -> derivePresetShapes(restoreClassicGlassBase(s).copy(
         themeMode = ThemeMode.DARK,
         glassPreset = preset,
         syncBarToAllUi = true,
@@ -468,9 +591,9 @@ fun applyGlassPreset(preset: GlassPreset, s: AppSettings): AppSettings = when (p
         liveBgIntensity = 0.78f,
         glassSheenSweep = 0.52f,
         outerGlow = 0.22f
-    )
+    ))
 
-    GlassPreset.THICK_LENS -> restoreClassicGlassBase(s).copy(
+    GlassPreset.THICK_LENS -> derivePresetShapes(restoreClassicGlassBase(s).copy(
         themeMode = ThemeMode.DARK,
         glassPreset = preset,
         syncBarToAllUi = true,
@@ -503,9 +626,9 @@ fun applyGlassPreset(preset: GlassPreset, s: AppSettings): AppSettings = when (p
         liveBgIntensity = 0.74f,
         glassSheenSweep = 0.68f,
         outerGlow = 0.20f
-    )
+    ))
 
-    GlassPreset.NEBULA_INDIGO -> restoreClassicGlassBase(s).copy(
+    GlassPreset.NEBULA_INDIGO -> derivePresetShapes(restoreClassicGlassBase(s).copy(
         themeMode = ThemeMode.DARK,
         glassPreset = preset,
         syncBarToAllUi = true,
@@ -537,9 +660,9 @@ fun applyGlassPreset(preset: GlassPreset, s: AppSettings): AppSettings = when (p
         liveBgIntensity = 0.72f,
         glassSheenSweep = 0.56f,
         outerGlow = 0.24f
-    )
+    ))
 
-    GlassPreset.FROSTED_MIST -> restoreClassicGlassBase(s).copy(
+    GlassPreset.FROSTED_MIST -> derivePresetShapes(restoreClassicGlassBase(s).copy(
         themeMode = ThemeMode.LIGHT,
         glassPreset = preset,
         syncBarToAllUi = true,
@@ -571,9 +694,9 @@ fun applyGlassPreset(preset: GlassPreset, s: AppSettings): AppSettings = when (p
         liveBgIntensity = 0.62f,
         glassSheenSweep = 0.38f,
         outerGlow = 0.0f
-    )
+    ))
 
-    GlassPreset.IOS_DAYLIGHT -> restoreClassicGlassBase(s).copy(
+    GlassPreset.IOS_DAYLIGHT -> derivePresetShapes(restoreClassicGlassBase(s).copy(
         themeMode = ThemeMode.LIGHT,
         glassPreset = preset,
         syncBarToAllUi = true,
@@ -605,9 +728,9 @@ fun applyGlassPreset(preset: GlassPreset, s: AppSettings): AppSettings = when (p
         liveBgIntensity = 0.56f,
         glassSheenSweep = 0.40f,
         outerGlow = 0.0f
-    )
+    ))
 
-    GlassPreset.PEARL_SAGE -> restoreClassicGlassBase(s).copy(
+    GlassPreset.PEARL_SAGE -> derivePresetShapes(restoreClassicGlassBase(s).copy(
         themeMode = ThemeMode.LIGHT,
         glassPreset = preset,
         syncBarToAllUi = true,
@@ -639,9 +762,9 @@ fun applyGlassPreset(preset: GlassPreset, s: AppSettings): AppSettings = when (p
         liveBgIntensity = 0.58f,
         glassSheenSweep = 0.36f,
         outerGlow = 0.0f
-    )
+    ))
 
-    GlassPreset.WARM_SAND -> restoreClassicGlassBase(s).copy(
+    GlassPreset.WARM_SAND -> derivePresetShapes(restoreClassicGlassBase(s).copy(
         themeMode = ThemeMode.LIGHT,
         glassPreset = preset,
         syncBarToAllUi = true,
@@ -673,7 +796,7 @@ fun applyGlassPreset(preset: GlassPreset, s: AppSettings): AppSettings = when (p
         liveBgIntensity = 0.54f,
         glassSheenSweep = 0.34f,
         outerGlow = 0.0f
-    )
+    ))
 }
 
 @Immutable
@@ -910,7 +1033,7 @@ fun buildGlassPalette(
         borderHighlight = Color.White.copy(alpha = ((if (effDark) 0.30f else 0.90f) * (0.42f + glow * 0.46f)).coerceIn(0.08f, 0.94f)),
         borderRimGlow = rimBase.copy(alpha = ((if (effDark) 0.26f else 0.30f) * (0.38f + glow * 0.58f)).coerceIn(0.05f, 0.68f)),
         borderSubtle = if (cardIsDark) Color.White.copy(alpha = (0.08f + glow * 0.04f).coerceIn(0.04f, 0.20f)) else Color(0xFF091B15).copy(alpha = 0.10f),
-        borderWidthDp = settings.borderWidthDp.coerceIn(0.5f, 3.0f),
+        borderWidthDp = settings.borderWidthDp.coerceIn(0.4f, 3.4f),
         textPrimary = textPrimary,
         textSecondary = textSecondary,
         textTertiary = textTertiary,
@@ -930,7 +1053,7 @@ fun buildGlassPalette(
         glassOpacity = effCardOp,
         strongGlassOpacity = effStrongOp,
         borderGlow = glow,
-        cornerScale = settings.cornerScale.coerceIn(0.55f, 1.40f),
+        cornerScale = settings.cornerScale.coerceIn(0.45f, 1.45f),
         glassSheenAlpha = (0.11f * (0.4f + glow * 0.5f)).coerceIn(0.03f, 0.24f),
         glassSheenSweep = settings.glassSheenSweep.coerceIn(0f, 1f),
         densityScale = settings.densityScale.coerceIn(0.85f, 1.15f),
@@ -948,7 +1071,7 @@ fun buildGlassPalette(
         lensBendStrength = settings.lensBendStrength.coerceIn(0f, 1f),
         glassThickness = settings.glassThickness.coerceIn(0f, 1f),
         chromaticDispersion = settings.chromaticDispersion.coerceIn(0f, 1f),
-        lensMagnification = settings.lensMagnification.coerceIn(0.95f, 1.20f),
+        lensMagnification = settings.lensMagnification.coerceIn(0.95f, 1.25f),
         lensOnCardsBevel = settings.lensOnCardsBevel
     )
 }

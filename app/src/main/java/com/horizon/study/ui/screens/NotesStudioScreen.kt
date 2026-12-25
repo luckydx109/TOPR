@@ -805,31 +805,36 @@ fun NotesStudioScreen(
             // Doodle Pad trigger
             Row(
                 modifier = Modifier
-                    .height(36.dp)
+                    .heightIn(min = 36.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(palette.accentSoft)
                     .border(1.dp, palette.accent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
                     .clickable { showDoodlePad = true }
-                    .padding(horizontal = 10.dp),
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(Icons.Rounded.Brush, null, tint = palette.accent, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(5.dp))
-                Text("Doodle", color = palette.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("Doodle", color = palette.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             }
             // Insert ANY image type (PNG, JPG, WEBP, GIF, etc.)
+            val notesCtx = LocalContext.current
             Row(
                 modifier = Modifier
-                    .height(36.dp)
+                    .heightIn(min = 36.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(palette.accent)
-                    .clickable { imagePicker.launch("image/*") }
-                    .padding(horizontal = 10.dp),
+                    .clickable {
+                        runCatching { imagePicker.launch("image/*") }.onFailure {
+                            Toast.makeText(notesCtx, "Could not open image picker", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(Icons.Rounded.Image, null, tint = palette.onAccent, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(5.dp))
-                Text("Image", color = palette.onAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("Image", color = palette.onAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             }
         }
     }
@@ -975,6 +980,7 @@ private fun DoodlePadDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        val dlgCtx = LocalContext.current
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -985,8 +991,17 @@ private fun DoodlePadDialog(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 GlassIconButton(Icons.Rounded.Close, "Close", size = 38.dp, onClick = onDismiss)
-                Spacer(Modifier.width(10.dp))
-                Text("Doodle Pad", color = palette.textPrimary, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "Doodle Pad",
+                    color = palette.textPrimary,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(Modifier.width(4.dp))
                 GlassIconButton(Icons.AutoMirrored.Rounded.Undo, "Undo", size = 34.dp, onClick = {
                     if (strokes.isNotEmpty()) undone.add(strokes.removeAt(strokes.lastIndex))
                 })
@@ -996,32 +1011,47 @@ private fun DoodlePadDialog(
                 })
                 Spacer(Modifier.width(8.dp))
                 GlassPillButton(
-                    label = "Insert",
+                    label = "Save",
                     icon = Icons.Rounded.Check,
                     primary = true,
                     onClick = {
-                        val w = canvasSize.width.coerceAtLeast(600)
-                        val h = canvasSize.height.coerceAtLeast(600)
-                        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-                        val androidCanvas = android.graphics.Canvas(bmp)
-                        androidCanvas.drawColor(paperBg.toArgb())
-                        strokes.forEach { st ->
-                            if (st.points.size >= 2) {
-                                val p = AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply {
-                                    style = AndroidPaint.Style.STROKE
-                                    strokeCap = AndroidPaint.Cap.ROUND
-                                    strokeJoin = AndroidPaint.Join.ROUND
-                                    strokeWidth = st.widthPx
-                                    color = if (st.isEraser) paperBg.toArgb() else st.color.toArgb()
+                        val srcW = canvasSize.width.coerceAtLeast(1)
+                        val srcH = canvasSize.height.coerceAtLeast(1)
+                        val maxSide = maxOf(srcW, srcH)
+                        val scale = if (maxSide > 1600) 1600f / maxSide.toFloat() else if (maxSide < 400) 400f / maxSide.toFloat() else 1f
+                        val w = (srcW * scale).toInt().coerceIn(400, 1600)
+                        val h = (srcH * scale).toInt().coerceIn(400, 1600)
+                        val sx = w.toFloat() / srcW.toFloat()
+                        val sy = h.toFloat() / srcH.toFloat()
+                        val bmp = runCatching {
+                            Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { out ->
+                                val androidCanvas = android.graphics.Canvas(out)
+                                androidCanvas.drawColor(paperBg.toArgb())
+                                strokes.forEach { st ->
+                                    if (st.points.size >= 2) {
+                                        val p = AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply {
+                                            style = AndroidPaint.Style.STROKE
+                                            strokeCap = AndroidPaint.Cap.ROUND
+                                            strokeJoin = AndroidPaint.Join.ROUND
+                                            strokeWidth = (st.widthPx * ((sx + sy) * 0.5f)).coerceAtLeast(1f)
+                                            color = if (st.isEraser) paperBg.toArgb() else st.color.toArgb()
+                                        }
+                                        val path = AndroidPath().apply {
+                                            moveTo(st.points.first().x * sx, st.points.first().y * sy)
+                                            for (i in 1 until st.points.size) {
+                                                lineTo(st.points[i].x * sx, st.points[i].y * sy)
+                                            }
+                                        }
+                                        androidCanvas.drawPath(path, p)
+                                    }
                                 }
-                                val path = AndroidPath().apply {
-                                    moveTo(st.points.first().x, st.points.first().y)
-                                    for (i in 1 until st.points.size) lineTo(st.points[i].x, st.points[i].y)
-                                }
-                                androidCanvas.drawPath(path, p)
                             }
+                        }.getOrNull()
+                        if (bmp != null) {
+                            onSaveBitmap(bmp)
+                        } else {
+                            Toast.makeText(dlgCtx, "Could not save doodle (low memory)", Toast.LENGTH_SHORT).show()
                         }
-                        onSaveBitmap(bmp)
                     }
                 )
             }
@@ -1092,23 +1122,32 @@ private fun DoodlePadDialog(
 
             Spacer(Modifier.height(10.dp))
 
+            val inkScroll = rememberScrollState()
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                inkSwatches.forEach { c ->
-                    val active = !eraserOn && brushColor == c
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .background(c)
-                            .border(if (active) 2.5.dp else 1.dp, palette.accentBright, CircleShape)
-                            .clickable { eraserOn = false; brushColor = c }
-                    )
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .opticalHorizontalScrollEdges(inkScroll, edgeFadeDp = 16.dp)
+                        .horizontalScroll(inkScroll),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    inkSwatches.forEach { c ->
+                        val active = !eraserOn && brushColor == c
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .background(c)
+                                .border(if (active) 2.5.dp else 1.dp, palette.accentBright, CircleShape)
+                                .clickable { eraserOn = false; brushColor = c }
+                        )
+                    }
                 }
-                Spacer(Modifier.weight(1f))
                 ToolbarChip(Icons.Rounded.AutoFixHigh, "Eraser", eraserOn) { eraserOn = !eraserOn }
                 ToolbarChip(Icons.Rounded.DeleteOutline, "Clear", false) {
                     strokes.clear(); undone.clear()
@@ -1152,11 +1191,16 @@ private fun StudioImageViewerDialog(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var bitmap by remember(path) { mutableStateOf<Bitmap?>(null) }
+    var loadDone by remember(path) { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
+    var containerSize by remember { mutableStateOf(IntSize.Zero) }
 
-    LaunchedEffect(path) { bitmap = repository.loadBitmap(path, 2048) }
+    LaunchedEffect(path) {
+        bitmap = repository.loadBitmap(path, 2048)
+        loadDone = true
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -1166,16 +1210,28 @@ private fun StudioImageViewerDialog(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.94f))
+                .onSizeChanged { containerSize = it }
                 .pointerInput(Unit) {
                     detectTransformGestures { _, pan, zoom, _ ->
-                        scale = (scale * zoom).coerceIn(1f, 5f)
-                        offset = if (scale > 1f) offset + pan else Offset.Zero
+                        val nextScale = (scale * zoom).coerceIn(1f, 5f)
+                        scale = nextScale
+                        if (nextScale <= 1.01f) {
+                            offset = Offset.Zero
+                        } else {
+                            val maxX = containerSize.width * (nextScale - 1f) * 0.5f
+                            val maxY = containerSize.height * (nextScale - 1f) * 0.5f
+                            offset = Offset(
+                                (offset.x + pan.x).coerceIn(-maxX, maxX),
+                                (offset.y + pan.y).coerceIn(-maxY, maxY)
+                            )
+                        }
                     }
                 }
         ) {
-            bitmap?.let {
+            val loaded = bitmap
+            if (loaded != null && !loaded.isRecycled) {
                 Image(
-                    bitmap = it.asImageBitmap(),
+                    bitmap = loaded.asImageBitmap(),
                     contentDescription = title,
                     contentScale = ContentScale.Fit,
                     modifier = Modifier
@@ -1186,6 +1242,14 @@ private fun StudioImageViewerDialog(
                             translationX = offset.x
                             translationY = offset.y
                         }
+                )
+            } else if (loadDone) {
+                Text(
+                    text = "Image unavailable",
+                    color = Color.White.copy(alpha = 0.72f),
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.align(Alignment.Center)
                 )
             }
             Row(
@@ -1199,9 +1263,9 @@ private fun StudioImageViewerDialog(
                 Row(
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = if (saving) 0.10f else 0.18f))
+                        .background(Color.White.copy(alpha = if (saving || loaded == null) 0.10f else 0.18f))
                         .border(1.dp, Color.White.copy(alpha = 0.28f), CircleShape)
-                        .clickable(enabled = !saving) {
+                        .clickable(enabled = !saving && loaded != null) {
                             saving = true
                             scope.launch {
                                 val res = repository.exportImageToGallery(path, title)

@@ -60,30 +60,35 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         handleIntent(intent)
     }
 
     private fun handleIntent(intent: Intent?) {
         if (intent == null) return
-        if (intent.getBooleanExtra(DailyReviewReminderReceiver.EXTRA_OPEN_DAILY_REVIEW, false)) {
-            openReviewSignal = true
+        runCatching {
+            if (intent.getBooleanExtra(DailyReviewReminderReceiver.EXTRA_OPEN_DAILY_REVIEW, false)) {
+                openReviewSignal = true
+            }
+            val tab = intent.getIntExtra(FocusTimerService.EXTRA_OPEN_TAB, -1)
+            if (tab in 0..4) requestedTab = tab
+            val seg = intent.getIntExtra(TasksWidgetProvider.EXTRA_OPEN_TASKS_SEGMENT, -1)
+            if (seg in 0..2) requestedTasksSegment = seg
+            val focusMode = intent.getIntExtra(FocusWidgetProvider.EXTRA_OPEN_FOCUS_MODE, -1)
+            if (focusMode in 0..3) requestedFocusMode = focusMode
         }
-        val tab = intent.getIntExtra(FocusTimerService.EXTRA_OPEN_TAB, -1)
-        if (tab in 0..4) requestedTab = tab
-        val seg = intent.getIntExtra(TasksWidgetProvider.EXTRA_OPEN_TASKS_SEGMENT, -1)
-        if (seg in 0..2) requestedTasksSegment = seg
-        val focusMode = intent.getIntExtra(FocusWidgetProvider.EXTRA_OPEN_FOCUS_MODE, -1)
-        if (focusMode in 0..3) requestedFocusMode = focusMode
     }
 
     private fun requestNotificationPermissionIfNeeded() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val granted = ContextCompat.checkSelfPermission(
-                this,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED
-            if (!granted) {
-                notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val granted = ContextCompat.checkSelfPermission(
+                    this,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) == PackageManager.PERMISSION_GRANTED
+                if (!granted) {
+                    notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
             }
         }
     }

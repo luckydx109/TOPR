@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -284,7 +285,12 @@ fun GlassCard(
             }
             .border(specularBorder, shape)
     ) {
-        Column(modifier = Modifier.padding(padding), content = content)
+        Column(
+            modifier = Modifier
+                .padding(padding)
+                .padding(shapeSafeInset(bs, scale = 0.85f)),
+            content = content
+        )
     }
 }
 
@@ -412,13 +418,15 @@ fun GlassIconButton(
             .border(border, btnShape),
         contentAlignment = Alignment.Center
     ) {
+        val rimInset = shapeSafeInset(cs, scale = 0.60f)
+        val iconSize = (size - rimInset * 1.5f).coerceIn(size * 0.34f, size * 0.52f)
         if (use3d && depth > 0.06f) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = Color.Black.copy(alpha = if (accentFill || palette.isDark) 0.22f else 0.09f),
                 modifier = Modifier
-                    .size(size * 0.51f)
+                    .size(iconSize)
                     .offset(
                         x = (-lightDir.x * (0.22f + depth * 0.40f)).dp,
                         y = (-lightDir.y * (0.32f + depth * 0.55f)).dp
@@ -429,7 +437,7 @@ fun GlassIconButton(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = iconTint,
-            modifier = Modifier.size(size * 0.51f)
+            modifier = Modifier.size(iconSize)
         )
     }
 }
@@ -486,9 +494,11 @@ fun GlassPillButton(
         else -> Brush.linearGradient(listOf(palette.borderHighlight, palette.borderRimGlow))
     }
 
+    val pillInset = shapeSafeInset(cs, scale = 0.72f)
+    val fontScale = density.fontScale.coerceIn(1f, 1.4f)
     Box(
         modifier = modifier
-            .height(44.dp)
+            .heightIn(min = (44.dp + pillInset * 1.4f) * fontScale)
             .wateryPress(scaleDown = (0.985f - cs.bounce * 0.08f - cs.pressMorph * 0.04f).coerceIn(0.84f, 0.99f), onClick = onClick)
             .drawBehind {
                 if (size.width <= 1f) return@drawBehind
@@ -526,7 +536,10 @@ fun GlassPillButton(
         contentAlignment = Alignment.Center
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp),
+            modifier = Modifier.padding(
+                horizontal = 14.dp + pillInset,
+                vertical = 6.dp + pillInset * 0.65f
+            ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
@@ -553,18 +566,23 @@ fun GlassSegmentedControl(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    if (options.isEmpty()) return
     val palette = LocalGlassPalette.current
     val fx = com.horizon.study.ui.theme.LocalFx.current
     val barSt = fx.barStyle
     val selSt = fx.selectorStyle
     val density = LocalDensity.current
-    val trackRadDp = (21f * barSt.cornerScale.coerceIn(0.45f, 1.45f)).dp
-    val selRadDp = (17f * selSt.cornerScale.coerceIn(0.45f, 1.45f)).dp
+    val barInset = shapeSafeInset(barSt, scale = 0.65f)
+    val selInset = shapeSafeInset(selSt, scale = 0.50f)
+    val fontScale = density.fontScale.coerceIn(1f, 1.4f)
+    val outerPadding = 4.dp + barInset * 0.65f
+    val controlHeight = (42.dp + barInset * 0.85f + selInset * 0.9f) * fontScale
+    val trackRadDp = ((controlHeight.value * 0.5f) * barSt.cornerScale.coerceIn(0.45f, 1.45f)).dp
+    val selRadDp = (((controlHeight - outerPadding * 2).value * 0.5f).coerceAtLeast(8f) * selSt.cornerScale.coerceIn(0.45f, 1.45f)).dp
     val shape = remember(trackRadDp) { RoundedCornerShape(trackRadDp) }
     val selShape = remember(selRadDp) { RoundedCornerShape(selRadDp) }
     val trackRadPx = with(density) { trackRadDp.toPx() }
     val selRadPx = with(density) { selRadDp.toPx() }
-    val outerPadding = 4.dp
     val safeIndex = selectedIndex.coerceIn(0, (options.size - 1).coerceAtLeast(0))
     val barTint = lerp(if (palette.isDark) palette.barTintBase else palette.surfaceGlassSubtle, palette.accent, barSt.tintMix.coerceIn(0f, 1f) * 0.40f)
     val selTint = lerp(if (palette.isDark) palette.surfaceGlassStrong else Color.White, palette.accent, selSt.tintMix.coerceIn(0f, 1f) * 0.55f)
@@ -572,7 +590,7 @@ fun GlassSegmentedControl(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .height(42.dp)
+            .height(controlHeight)
             .drawBehind {
                 if (size.width <= 1f) return@drawBehind
                 drawShapeOuterGlow(trackRadPx, barSt.outerGlow, palette.accentBright)
@@ -727,7 +745,7 @@ fun GlassSegmentedControl(
                         fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 4.dp)
+                        modifier = Modifier.padding(horizontal = 4.dp + selInset * 0.5f)
                     )
                 }
             }
@@ -745,18 +763,19 @@ fun GlassProgressBar(
     val palette = LocalGlassPalette.current
     val motion = LocalMotionConfig.current
     val fill = tint ?: palette.accent
-    val clamped = progress.coerceIn(0f, 1f)
+    val clamped = if (progress.isFinite()) progress.coerceIn(0f, 1f) else 0f
     val animatedFill by animateFloatAsState(
         targetValue = clamped,
         animationSpec = motion.floatSpring(),
         label = "progress_bar_fill"
     )
-    val safeFill = animatedFill.coerceIn(0f, 1f)
+    val safeFill = if (animatedFill.isFinite()) animatedFill.coerceIn(0f, 1f) else 0f
+    val safeHeight = height.coerceAtLeast(3.dp)
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(height)
+            .height(safeHeight)
             .clip(RoundedCornerShape(999.dp))
             .background(if (palette.isDark) Color.White.copy(alpha = 0.14f) else Color(0xFF053325).copy(alpha = 0.11f))
     ) {
@@ -798,8 +817,12 @@ fun GlassBottomBar(
     val barSt = fx.barStyle
     val selSt = fx.selectorStyle
     val density = LocalDensity.current
-    val pillRadius = (32f * barSt.cornerScale.coerceIn(0.45f, 1.45f)).dp
-    val innerRadius = (26f * selSt.cornerScale.coerceIn(0.45f, 1.45f)).dp
+    val barInset = shapeSafeInset(barSt, scale = 0.72f)
+    val selInset = shapeSafeInset(selSt, scale = 0.45f)
+    val barHeight = opticalBottomBarHeightDp(barSt, selSt, density.fontScale)
+    val pillRadius = ((barHeight.value * 0.485f) * barSt.cornerScale.coerceIn(0.45f, 1.45f)).dp
+    val slotOuterPad = 5.dp + barInset * 0.55f
+    val innerRadius = (((barHeight - slotOuterPad * 2).value * 0.48f).coerceAtLeast(10f) * selSt.cornerScale.coerceIn(0.45f, 1.45f)).dp
     val pillShape = remember(pillRadius) { RoundedCornerShape(pillRadius) }
     val innerShape = remember(innerRadius) { RoundedCornerShape(innerRadius) }
     val pillRadiusPx = with(density) { pillRadius.toPx() }
@@ -821,7 +844,7 @@ fun GlassBottomBar(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(82.dp)
+                .height(barHeight + 18.dp)
                 .align(Alignment.BottomCenter)
                 .background(
                     Brush.verticalGradient(
@@ -854,7 +877,7 @@ fun GlassBottomBar(
                         )
                     }
                 }
-                .height(66.dp)
+                .height(barHeight)
                 .clip(pillShape)
                 .border(
                     width = borderWidth,
@@ -923,7 +946,7 @@ fun GlassBottomBar(
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(5.dp)
+                    .padding(slotOuterPad)
             ) {
                 val safeIndex = selectedIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0))
                 val slotWidth = maxWidth / items.size.coerceAtLeast(1)
@@ -943,8 +966,8 @@ fun GlassBottomBar(
                 val stretchExtra = (maxOf(leadX, tailX) - capsuleStart) * (0.35f + selSt.pressMorph * 0.85f)
                 val capsuleWidth = (slotWidth + stretchExtra).coerceAtLeast(slotWidth)
                 val capOffsetPx = Offset(
-                    with(density) { (5.dp + capsuleStart).toPx() },
-                    with(density) { 5.dp.toPx() }
+                    with(density) { (slotOuterPad + capsuleStart).toPx() },
+                    with(density) { slotOuterPad.toPx() }
                 )
                 val selFillBase = lerp(
                     if (palette.isDark) palette.surfaceGlassStrong else Color.White,
@@ -987,7 +1010,7 @@ fun GlassBottomBar(
                             edgeGlow = selSt.innerLight,
                             depth = selSt.depth3d,
                             tintColor = selFillBase.copy(alpha = (0.18f + selSt.opacity * 0.78f).coerceIn(0.14f, 0.98f)),
-                            isDark = true,
+                            isDark = palette.isDark,
                             modifier = Modifier.fillMaxSize()
                         )
                     } else {
@@ -1018,7 +1041,7 @@ fun GlassBottomBar(
                                         bend = selSt.bend,
                                         magnification = selSt.magnification,
                                         lightAngleDeg = palette.lightAngleDeg,
-                                        isDark = true,
+                                        isDark = palette.isDark,
                                         dispersion = selSt.dispersion,
                                         blurHint = selSt.blurDp / 36f,
                                         tintMix = selSt.tintMix,
@@ -1054,7 +1077,8 @@ fun GlassBottomBar(
                                 .fillMaxHeight()
                                 .clip(innerShape)
                                 .wateryPress(scaleDown = (0.985f - selSt.bounce * 0.11f - selSt.pressMorph * 0.05f).coerceIn(0.78f, 0.99f)) { onSelect(idx) }
-                                .liquidTouchRipple(strength = selSt.ripple, color = if (selected) Color.White else palette.accentBright),
+                                .liquidTouchRipple(strength = selSt.ripple, color = if (selected) Color.White else palette.accentBright)
+                                .padding(horizontal = 2.dp + selInset * 0.4f, vertical = selInset * 0.25f),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
@@ -1064,7 +1088,7 @@ fun GlassBottomBar(
                                 selected = selected,
                                 tint = tint
                             )
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(1.dp))
                             Text(
                                 text = item.label,
                                 color = tint,
@@ -1096,6 +1120,8 @@ fun GlassCheckButton(
     val checkInk = com.horizon.study.ui.theme.bestOnColor(activeColor)
     val radDp = (size * 0.5f * cs.cornerScale.coerceIn(0.45f, 1.45f)).coerceAtMost(size * 0.5f)
     val chkShape = if (cs.cornerScale >= 0.96f) CircleShape else RoundedCornerShape(radDp)
+    val checkBorderW = cs.borderWidthDp.coerceIn(0.6f, 2.8f).dp
+    val checkInnerPad = (checkBorderW * 0.55f + shapeSafeInset(cs, scale = 0.22f)).coerceAtMost(size * 0.16f)
     val bg by animateColorAsState(
         targetValue = if (checked) activeColor.copy(alpha = (0.45f + cs.opacity * 0.55f).coerceIn(0.32f, 1f)) else Color.Transparent,
         animationSpec = HorizonMotion.crisp(150),
@@ -1128,13 +1154,13 @@ fun GlassCheckButton(
                 .fillMaxSize()
                 .clip(chkShape)
                 .background(bg)
-                .border(cs.borderWidthDp.coerceIn(0.6f, 2.8f).dp, border, chkShape)
+                .border(checkBorderW, border, chkShape)
         )
         AnimatedCheckBurst(
             checked = checked,
             checkColor = checkInk,
             burstColor = activeColor,
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize().padding(checkInnerPad)
         )
     }
 }

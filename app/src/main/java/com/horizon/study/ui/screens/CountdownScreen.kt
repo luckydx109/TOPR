@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -301,6 +303,8 @@ fun CountdownScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 22.dp)
                     .padding(bottom = 28.dp)
             ) {
@@ -465,13 +469,24 @@ private fun HeroCountdownCard(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            val daysStr = b.days.toString()
+            val daysFontSize = when {
+                daysStr.length <= 3 -> 76.sp
+                daysStr.length == 4 -> 58.sp
+                else -> 44.sp
+            }
+            val daysLineHeight = when {
+                daysStr.length <= 3 -> 78.sp
+                daysStr.length == 4 -> 62.sp
+                else -> 48.sp
+            }
             RollingDigitText(
-                text = b.days.toString(),
+                text = daysStr,
                 color = palette.textPrimary,
-                fontSize = 76.sp,
+                fontSize = daysFontSize,
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = (-2.2).sp,
-                lineHeight = 78.sp
+                lineHeight = daysLineHeight
             )
             Text(
                 text = when {
@@ -517,14 +532,17 @@ private fun HeroCountdownCard(
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
             )
+            Spacer(Modifier.width(8.dp))
             Text(
                 text = "${(b.progressFraction * 100).toInt()}%",
                 color = readableAccent,
                 fontSize = 12.5.sp,
                 fontWeight = FontWeight.ExtraBold,
-                style = TextStyle(fontFeatureSettings = "tnum")
+                style = TextStyle(fontFeatureSettings = "tnum"),
+                maxLines = 1
             )
         }
         Spacer(Modifier.height(7.dp))
@@ -551,7 +569,9 @@ private fun HeroCountdownCard(
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.End,
+                modifier = Modifier.weight(1f)
             )
         }
     }
@@ -709,6 +729,7 @@ private fun CountdownEditorSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .navigationBarsPadding()
                 .imePadding()
                 .opticalVerticalEdges(
                     topFadeDp = 22.dp,
@@ -729,6 +750,8 @@ private fun CountdownEditorSheet(
                     color = palette.textPrimary,
                     fontSize = 20.sp,
                     fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
                 if (initial != null) {
@@ -855,7 +878,15 @@ private fun CountdownEditorSheet(
                 letterSpacing = 0.8.sp
             )
             Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            val swatchScroll = rememberScrollState()
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .opticalHorizontalScrollEdges(swatchScroll, edgeFadeDp = 16.dp)
+                    .horizontalScroll(swatchScroll),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 HorizonAccents.palette.forEachIndexed { idx, color ->
                     val selected = idx == accentIndex
                     Box(
@@ -891,6 +922,7 @@ private fun CountdownEditorSheet(
                         fontSize = 12.sp
                     )
                 }
+                Spacer(Modifier.width(12.dp))
                 com.horizon.study.ui.components.GlassLiquidSwitch(
                     checked = pinToWidget,
                     onCheckedChange = { pinToWidget = it }
@@ -966,12 +998,12 @@ private fun PickerChip(
     val palette = LocalGlassPalette.current
     Row(
         modifier = modifier
-            .height(46.dp)
+            .heightIn(min = 46.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(palette.surfaceGlassSubtle)
             .border(1.dp, palette.borderSubtle, RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(icon, contentDescription = null, tint = palette.accent, modifier = Modifier.size(16.dp))

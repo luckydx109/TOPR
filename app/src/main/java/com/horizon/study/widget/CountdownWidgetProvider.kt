@@ -249,17 +249,17 @@ class CountdownWidgetProvider : AppWidgetProvider() {
         }
 
         private fun scheduleNextRollover(context: Context, triggerAtEpochMs: Long) {
-            val am = context.getSystemService(AlarmManager::class.java) ?: return
-            val intent = Intent(context, CountdownWidgetProvider::class.java).apply {
-                action = ACTION_TICK_ROLLOVER
-            }
-            val pi = PendingIntent.getBroadcast(
-                context,
-                ROLLOVER_REQ_CODE,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
             runCatching {
+                val am = context.getSystemService(AlarmManager::class.java) ?: return
+                val intent = Intent(context, CountdownWidgetProvider::class.java).apply {
+                    action = ACTION_TICK_ROLLOVER
+                }
+                val pi = PendingIntent.getBroadcast(
+                    context,
+                    ROLLOVER_REQ_CODE,
+                    intent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
                 val canExact = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     am.canScheduleExactAlarms()
                 } else true

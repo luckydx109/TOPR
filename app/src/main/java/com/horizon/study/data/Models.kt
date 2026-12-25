@@ -412,3 +412,44 @@ data class HorizonUiState(
     val timer: TimerSnapshot = TimerSnapshot(),
     val isLoaded: Boolean = false
 )
+
+/** Ensures NaN or Infinite floats never leak into Compose layout or AGSL shaders. */
+fun Float.safeFinite(default: Float, min: Float, max: Float): Float =
+    if (isFinite()) coerceIn(min, max) else default.coerceIn(min, max)
+
+fun ShapeGlassStyle.sanitized(): ShapeGlassStyle = copy(
+    glassThickness = glassThickness.safeFinite(0.5f, 0f, 1f),
+    opacity = opacity.safeFinite(0.5f, 0.08f, 0.98f),
+    blurDp = blurDp.safeFinite(0f, 0f, 36f),
+    depth3d = depth3d.safeFinite(0.5f, 0f, 1f),
+    innerLight = innerLight.safeFinite(0.5f, 0f, 1.4f),
+    outerGlow = outerGlow.safeFinite(0f, 0f, 1f),
+    bend = bend.safeFinite(0.3f, 0f, 1f),
+    dispersion = dispersion.safeFinite(0.2f, 0f, 1f),
+    magnification = magnification.safeFinite(1.04f, 0.95f, 1.25f),
+    borderWidthDp = borderWidthDp.safeFinite(1.1f, 0.4f, 3.4f),
+    cornerScale = cornerScale.safeFinite(1.0f, 0.45f, 1.45f),
+    tintMix = tintMix.safeFinite(0.12f, 0f, 1f),
+    bounce = bounce.safeFinite(0.5f, 0f, 1f),
+    pressMorph = pressMorph.safeFinite(0.3f, 0f, 1f),
+    ripple = ripple.safeFinite(0.3f, 0f, 1f)
+)
+
+/** Master glass controls must reach every shape style, because the UI draws from these styles. */
+fun AppSettings.applyGlassToShapes(edit: (ShapeGlassStyle) -> ShapeGlassStyle): AppSettings = copy(
+    selectorStyle = edit(selectorStyle).sanitized(),
+    barStyle = edit(barStyle).sanitized(),
+    boxStyle = edit(boxStyle).sanitized(),
+    switchStyle = edit(switchStyle).sanitized(),
+    controlStyle = edit(controlStyle).sanitized(),
+    widgetStyle = edit(widgetStyle).sanitized()
+)
+
+/** Updates interactive (non-widget) shape styles while preserving widgets' zero-motion profile. */
+fun AppSettings.applyMotionToShapes(edit: (ShapeGlassStyle) -> ShapeGlassStyle): AppSettings = copy(
+    selectorStyle = edit(selectorStyle).sanitized(),
+    barStyle = edit(barStyle).sanitized(),
+    boxStyle = edit(boxStyle).sanitized(),
+    switchStyle = edit(switchStyle).sanitized(),
+    controlStyle = edit(controlStyle).sanitized()
+)

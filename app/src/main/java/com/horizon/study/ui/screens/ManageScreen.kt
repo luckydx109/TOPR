@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -132,8 +133,10 @@ fun ManageScreen(
     }
     val weeklyMax = remember(weeklyBars) { (weeklyBars.maxOfOrNull { it.second } ?: 0).coerceAtLeast(30) }
     val reminderTimeLabel = remember(state.settings.dailyReminderHour, state.settings.dailyReminderMinute) {
-        LocalTime.of(state.settings.dailyReminderHour, state.settings.dailyReminderMinute)
-            .format(DateTimeFormatter.ofPattern("h:mm a"))
+        LocalTime.of(
+            state.settings.dailyReminderHour.coerceIn(0, 23),
+            state.settings.dailyReminderMinute.coerceIn(0, 59)
+        ).format(DateTimeFormatter.ofPattern("h:mm a"))
     }
     val pinnedCountdown = remember(state.countdowns, state.settings.defaultWidgetCountdownId) {
         state.countdowns.firstOrNull { it.id == state.settings.defaultWidgetCountdownId }
@@ -224,7 +227,9 @@ fun ManageScreen(
                     text = "${state.settings.glassPreset.label} · ${state.settings.tabTransitionStyle.label}",
                     color = palette.textTertiary,
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -264,7 +269,7 @@ fun ManageScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(54.dp),
+                    .heightIn(min = 58.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.Bottom
             ) {
@@ -368,7 +373,9 @@ fun ManageScreen(
                             text = preset.label,
                             color = if (selected) palette.accentText else palette.textPrimary,
                             fontSize = 11.5.sp,
-                            fontWeight = FontWeight.ExtraBold
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -395,13 +402,17 @@ fun ManageScreen(
                         text = "Appearance Studio",
                         color = palette.textPrimary,
                         fontSize = 15.sp,
-                        fontWeight = FontWeight.ExtraBold
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = "Templates · Lens · Live Bg · Motion",
                         color = palette.textTertiary,
                         fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 Icon(
@@ -446,7 +457,11 @@ fun ManageScreen(
                     icon = Icons.Rounded.FolderOpen,
                     primary = !isStorageLinked,
                     modifier = Modifier.weight(1f),
-                    onClick = { folderPickerLauncher.launch(null) }
+                    onClick = {
+                        runCatching { folderPickerLauncher.launch(null) }.onFailure {
+                            Toast.makeText(context, "Could not open folder picker", Toast.LENGTH_SHORT).show()
+                        }
+                    }
                 )
                 if (isStorageLinked) {
                     GlassPillButton(
@@ -528,9 +543,23 @@ fun ManageScreen(
                 Icon(Icons.Rounded.NotificationsActive, null, tint = palette.accentText, modifier = Modifier.size(19.dp))
                 Spacer(Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Nightly review", color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    Text(reminderTimeLabel, color = palette.textTertiary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Nightly review",
+                        color = palette.textPrimary,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        reminderTimeLabel,
+                        color = palette.textTertiary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
                 }
+                Spacer(Modifier.width(12.dp))
                 com.horizon.study.ui.components.GlassLiquidSwitch(
                     checked = state.settings.dailyReminderEnabled,
                     onCheckedChange = { enabled ->
@@ -550,13 +579,17 @@ fun ManageScreen(
                     color = palette.textPrimary,
                     fontSize = 14.5.sp,
                     fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
+                Spacer(Modifier.width(8.dp))
                 Text(
                     text = state.settings.widgetThemeMode.label,
                     color = palette.accentText,
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.ExtraBold
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1
                 )
             }
             Spacer(Modifier.height(10.dp))
@@ -610,19 +643,27 @@ fun ManageScreen(
             SectionHeader("DATA & ABOUT")
             Spacer(Modifier.height(6.dp))
             SettingsActionRow(Icons.Rounded.Upload, "Export JSON") {
-                exportLauncher.launch("topr-backup-${LocalDate.now()}.json")
+                runCatching { exportLauncher.launch("topr-backup-${LocalDate.now()}.json") }.onFailure {
+                    Toast.makeText(context, "Could not open file saver", Toast.LENGTH_SHORT).show()
+                }
             }
             HorizontalDivider(color = palette.divider)
             SettingsActionRow(Icons.Rounded.Download, "Import JSON") {
-                importLauncher.launch(arrayOf("application/json", "*/*"))
+                runCatching { importLauncher.launch(arrayOf("application/json", "*/*")) }.onFailure {
+                    Toast.makeText(context, "Could not open file picker", Toast.LENGTH_SHORT).show()
+                }
             }
             HorizontalDivider(color = palette.divider)
             SettingsActionRow(Icons.Rounded.Share, "Share Summary") {
-                val send = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_TEXT, repository.buildMarkdownSummary())
+                runCatching {
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, repository.buildMarkdownSummary())
+                    }
+                    context.startActivity(Intent.createChooser(send, "Share Summary"))
+                }.onFailure {
+                    Toast.makeText(context, "No share app available", Toast.LENGTH_SHORT).show()
                 }
-                context.startActivity(Intent.createChooser(send, "Share Summary"))
             }
             HorizontalDivider(color = palette.divider)
             SettingsActionRow(Icons.Rounded.Refresh, "Reset Progress") {
@@ -653,18 +694,28 @@ fun ManageScreen(
                 )
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("TOPR v2.7.0", color = palette.textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(
+                        "TOPR v2.8.0",
+                        color = palette.textPrimary,
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                     Text(
                         text = "Made by luckyXdevelopers",
                         color = palette.accentText,
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.ExtraBold
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "MIT / Apache-2.0 · ${HorizonCore.engineVersion()}",
+                        text = "MIT / Apache-2.0",
                         color = palette.textTertiary,
                         fontSize = 10.5.sp,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
                     )
                 }
             }
@@ -688,13 +739,22 @@ fun ManageScreen(
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Daily Review", color = palette.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                        Text(
+                            "Daily Review",
+                            color = palette.textPrimary,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
                         Spacer(Modifier.width(8.dp))
                         Text(
                             text = LocalDate.now().format(DateTimeFormatter.ofPattern("d MMM")),
                             color = palette.accentText,
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.ExtraBold
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1
                         )
                     }
                     Text(
@@ -814,9 +874,27 @@ private fun SectionHeader(title: String) {
 @Composable
 private fun SnapshotStat(value: String, label: String, modifier: Modifier = Modifier) {
     val palette = LocalGlassPalette.current
-    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, color = palette.textPrimary, fontSize = 16.5.sp, fontWeight = FontWeight.ExtraBold, style = TextStyle(fontFeatureSettings = "tnum"), maxLines = 1)
-        Text(label, color = palette.textTertiary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+    Column(
+        modifier = modifier.padding(horizontal = 3.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            value,
+            color = palette.textPrimary,
+            fontSize = 16.5.sp,
+            fontWeight = FontWeight.ExtraBold,
+            style = TextStyle(fontFeatureSettings = "tnum"),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            label,
+            color = palette.textTertiary,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -824,7 +902,16 @@ private fun SnapshotStat(value: String, label: String, modifier: Modifier = Modi
 private fun SettingsToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     val palette = LocalGlassPalette.current
     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        Text(
+            label,
+            color = palette.textPrimary,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(Modifier.width(12.dp))
         com.horizon.study.ui.components.GlassLiquidSwitch(
             checked = checked,
             onCheckedChange = onChange
@@ -850,7 +937,15 @@ private fun SettingsActionRow(icon: ImageVector, title: String, tint: Color? = n
             tint = tint ?: palette.accent
         )
         Spacer(Modifier.width(12.dp))
-        Text(title, color = fg, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        Text(
+            title,
+            color = fg,
+            fontSize = 14.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = palette.textTertiary, modifier = Modifier.size(18.dp))
     }
 }

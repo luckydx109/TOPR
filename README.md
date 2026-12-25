@@ -8,13 +8,13 @@
 
 *Made by **luckyXdevelopers***
 
-[![Download APK](https://img.shields.io/badge/Download%20APK-v2.7.0%20(Release)-2F7D63?style=for-the-badge&logo=android&logoColor=white)](https://github.com/luckydx109/TOPR/raw/main/releases/TOPR-v2.7.0-release.apk)
+[![Download APK](https://img.shields.io/badge/Download%20APK-v2.8.0%20(Release)-2F7D63?style=for-the-badge&logo=android&logoColor=white)](https://github.com/luckydx109/TOPR/raw/main/releases/TOPR-v2.8.0-release.apk)
 [![License: MIT / Apache-2.0](https://img.shields.io/badge/License-MIT%20%7C%20Apache--2.0-05553C?style=for-the-badge)](LICENSE-MIT)
 [![Platform](https://img.shields.io/badge/Android-8.0%2B%20(API%2026–35)-0B7A54?style=for-the-badge&logo=android&logoColor=white)](https://github.com/luckydx109/TOPR/releases)
 
 <br/>
 
-**[⬇️ Direct Download — TOPR-v2.7.0-release.apk](https://github.com/luckydx109/TOPR/raw/main/releases/TOPR-v2.7.0-release.apk)**  
+**[⬇️ Direct Download — TOPR-v2.8.0-release.apk](https://github.com/luckydx109/TOPR/raw/main/releases/TOPR-v2.8.0-release.apk)**  
 *(Fast direct install for Android 8.0+ · `arm64-v8a`, `armeabi-v7a`, `x86_64` · 16 KB page aligned)*
 
 <br/>
@@ -31,7 +31,12 @@
 
 ## Key Features
 
-- **New `Default` & Ultra-Light `Minimal` Templates, 15 Shape Controls & Battery Fixes** *(New in v2.7.0)* —
+- **Glass Auto-Inset, Stability Hardening, UI Alignment & Live Studio Sync** *(New in v2.8.0)* —
+  - **Auto-adjusting glass thickness:** Increasing glass thickness or border width on any shape, card, button, switch, segmented control, progress bar, bottom nav pill, or home widget now automatically scales inner padding, icon size, and track height so text, symbols, and bars never spill past glass boundaries.
+  - **App-wide crash & freeze hardening:** Guarded all SharedPreferences reads/writes, JNI calls (with full JVM fallbacks), AGSL shaders (NaN/Infinity safe), foreground timer service transitions (`startForeground` safety), SQLite transactions, bitmap/PNG compression, SAF streaming I/O, backup validation before clearing data, and widget/notification/picker `PendingIntent` & launcher calls.
+  - **Synced Appearance Studio & presets:** All 11 templates derive their 6 shape styles from each preset's own tuned parameters; master Lens/Depth/Motion sliders and Quick Intensity presets propagate cleanly to shapes; HSV sliders stay synced with swatches, resets, and presets; added a live progress bar inside the Shapes preview card.
+  - **Clean responsive alignment:** Adaptive countdown & focus dial sizing, safe bottom navigation insets across sheets & Daily Review, scrollable swatch rows, ellipsis/padding protection for narrow screens and large system fonts, and responsive `TimePicker` / `Doodle Pad` / Image Viewer dialogs.
+- **New `Default` & Ultra-Light `Minimal` Templates, 15 Shape Controls & Battery Fixes** *(v2.7.0)* —
   - New signature **`Default`** template (`#090B14 → #000000` OLED midnight slate with deep sapphire `#133E6A` glass, tuned optical lens & scroll edges, zero idle background animations) ships out of the box and sits right alongside **`Minimal`**, **`Logo`**, **`Obsidian`**, **`Crystal`**, **`Lens`**, **`Nebula`**, **`Frost`**, **`Daylight`**, **`Pearl`**, and **`Sand`**.
   - New **`Minimal`** template turns **OFF** all liquid glass effects, shaders, blurs, live backgrounds, ambient orbs, light rays, scroll edge warps, bounce, morph, and touch ripples for maximum battery life and cool thermals.
   - Upgraded all 6 shape categories (`Selector`, `Bars`, `Boxes`, `Switches`, `Controls`, `Widgets`) with **15 direct bar-grade controls** (zero muffled blending), progressive **`Touch Ripple` / `Outer Glow` / `Bounce`** curves (`0% = off/soft · 50% = medium · 100% = harsh`), and smart `backdropLayer` / capsule shader skipping to eliminate idle GPU drain.

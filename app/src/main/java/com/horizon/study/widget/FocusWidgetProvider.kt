@@ -33,15 +33,17 @@ class FocusWidgetProvider : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
-        when (intent.action) {
-            ACTION_SWITCH_MODE -> {
-                val mode = intent.getIntExtra(EXTRA_MODE, HorizonCore.MODE_STANDARD)
-                switchModeFromWidget(context, mode)
-            }
+        runCatching {
+            when (intent.action) {
+                ACTION_SWITCH_MODE -> {
+                    val mode = intent.getIntExtra(EXTRA_MODE, HorizonCore.MODE_STANDARD)
+                    switchModeFromWidget(context, mode)
+                }
 
-            ACTION_TIMER_TOGGLE -> toggleTimerFromWidget(context)
-            ACTION_TIMER_RESET -> resetTimerFromWidget(context)
-            ACTION_REFRESH_ALL -> refreshAll(context)
+                ACTION_TIMER_TOGGLE -> toggleTimerFromWidget(context)
+                ACTION_TIMER_RESET -> resetTimerFromWidget(context)
+                ACTION_REFRESH_ALL -> refreshAll(context)
+            }
         }
     }
 
@@ -108,11 +110,11 @@ class FocusWidgetProvider : AppWidgetProvider() {
             repo.persistTimer(next)
         } else {
             prefs.saveTimerSnapshot(next)
+            refreshAll(context)
         }
         if (next.isRunning) {
             FocusTimerService.sync(context)
         }
-        refreshAll(context)
     }
 
     private fun resetTimerFromWidget(context: Context) {

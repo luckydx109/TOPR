@@ -200,6 +200,9 @@ half4 main(float2 coord) {
 }
 """
 
+private fun Float.finiteOr(default: Float, min: Float, max: Float): Float =
+    if (isFinite()) coerceIn(min, max) else default.coerceIn(min, max)
+
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 private fun buildLiquidScrollEffect(
     shader: RuntimeShader,
@@ -217,17 +220,17 @@ private fun buildLiquidScrollEffect(
     fade: Float
 ): RenderEffect? = runCatching {
     shader.apply {
-        setFloatUniform("uSize", widthPx.coerceAtLeast(2f), heightPx.coerceAtLeast(2f))
-        setFloatUniform("uTopPx", topPx.coerceAtLeast(1f))
-        setFloatUniform("uBotPx", botPx.coerceAtLeast(1f))
-        setFloatUniform("uTopActive", topActive.coerceIn(0f, 1f))
-        setFloatUniform("uBotActive", botActive.coerceIn(0f, 1f))
-        setFloatUniform("uDirection", direction.coerceIn(-1f, 1f))
-        setFloatUniform("uBend", bend.coerceIn(0f, 1f))
-        setFloatUniform("uMorph", morph.coerceIn(0f, 1f))
-        setFloatUniform("uDepth", depth.coerceIn(0f, 1f))
-        setFloatUniform("uBlurPx", blurPx.coerceIn(0f, 14f))
-        setFloatUniform("uFade", fade.coerceIn(0f, 1f))
+        setFloatUniform("uSize", widthPx.finiteOr(2f, 2f, 16384f), heightPx.finiteOr(2f, 2f, 16384f))
+        setFloatUniform("uTopPx", topPx.finiteOr(1f, 1f, 4096f))
+        setFloatUniform("uBotPx", botPx.finiteOr(1f, 1f, 4096f))
+        setFloatUniform("uTopActive", topActive.finiteOr(0f, 0f, 1f))
+        setFloatUniform("uBotActive", botActive.finiteOr(0f, 0f, 1f))
+        setFloatUniform("uDirection", direction.finiteOr(0f, -1f, 1f))
+        setFloatUniform("uBend", bend.finiteOr(0f, 0f, 1f))
+        setFloatUniform("uMorph", morph.finiteOr(0f, 0f, 1f))
+        setFloatUniform("uDepth", depth.finiteOr(0f, 0f, 1f))
+        setFloatUniform("uBlurPx", blurPx.finiteOr(0f, 0f, 14f))
+        setFloatUniform("uFade", fade.finiteOr(0f, 0f, 1f))
     }
     RenderEffect.createRuntimeShaderEffect(shader, "content")
 }.getOrNull()
@@ -248,16 +251,16 @@ private fun buildHorizontalLiquidEffect(
     fade: Float
 ): RenderEffect? = runCatching {
     shader.apply {
-        setFloatUniform("uSize", widthPx.coerceAtLeast(2f), heightPx.coerceAtLeast(2f))
-        setFloatUniform("uEdgePx", edgePx.coerceAtLeast(1f))
-        setFloatUniform("uLeftActive", leftActive.coerceIn(0f, 1f))
-        setFloatUniform("uRightActive", rightActive.coerceIn(0f, 1f))
-        setFloatUniform("uDirection", direction.coerceIn(-1f, 1f))
-        setFloatUniform("uBend", bend.coerceIn(0f, 1f))
-        setFloatUniform("uMorph", morph.coerceIn(0f, 1f))
-        setFloatUniform("uDepth", depth.coerceIn(0f, 1f))
-        setFloatUniform("uBlurPx", blurPx.coerceIn(0f, 12f))
-        setFloatUniform("uFade", fade.coerceIn(0f, 1f))
+        setFloatUniform("uSize", widthPx.finiteOr(2f, 2f, 16384f), heightPx.finiteOr(2f, 2f, 16384f))
+        setFloatUniform("uEdgePx", edgePx.finiteOr(1f, 1f, 4096f))
+        setFloatUniform("uLeftActive", leftActive.finiteOr(0f, 0f, 1f))
+        setFloatUniform("uRightActive", rightActive.finiteOr(0f, 0f, 1f))
+        setFloatUniform("uDirection", direction.finiteOr(0f, -1f, 1f))
+        setFloatUniform("uBend", bend.finiteOr(0f, 0f, 1f))
+        setFloatUniform("uMorph", morph.finiteOr(0f, 0f, 1f))
+        setFloatUniform("uDepth", depth.finiteOr(0f, 0f, 1f))
+        setFloatUniform("uBlurPx", blurPx.finiteOr(0f, 0f, 12f))
+        setFloatUniform("uFade", fade.finiteOr(0f, 0f, 1f))
     }
     RenderEffect.createRuntimeShaderEffect(shader, "content")
 }.getOrNull()
@@ -597,7 +600,8 @@ fun Modifier.opticalSectionBarShapeMask(
     val sidePx = with(density) { sideMarginDp.toPx() }.coerceAtLeast(0f)
     val barHPx = with(density) { barHeightDp.toPx() }.coerceAtLeast(4f)
     val bottomGapPx = with(density) { (navBarBottomDp + bottomMarginDp).toPx() }.coerceAtLeast(0f)
-    val rawRadiusDp = (32f * cornerScale.coerceIn(0.65f, 1.30f)).dp
+    val safeCornerScale = if (cornerScale.isFinite()) cornerScale.coerceIn(0.45f, 1.45f) else 1f
+    val rawRadiusDp = (32f * safeCornerScale).dp
     val rawRadiusPx = with(density) { rawRadiusDp.toPx() }.coerceAtLeast(0f)
 
     this

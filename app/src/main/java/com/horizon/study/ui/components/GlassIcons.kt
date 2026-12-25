@@ -50,8 +50,8 @@ fun Modifier.wateryPress(
         label = "watery_press_scale"
     )
     val base = this.graphicsLayer {
-        scaleX = scale + (1f - scale) * morph * 1.5f
-        scaleY = scale
+        scaleX = (scale + (1f - scale) * morph * 0.65f).coerceIn(0.82f, 1.03f)
+        scaleY = scale.coerceIn(0.80f, 1.02f)
     }
     if (onClick != null) {
         base.clickable(
@@ -192,7 +192,8 @@ fun Glass3DIconBadge(
             palette.isDark -> Color(0xFFECF6F2)
             else -> coreTint
         }
-        val iconSize = size * 0.51f
+        val rimInset = shapeSafeInset(cs, scale = 0.62f)
+        val iconSize = (size - rimInset * 1.6f).coerceIn(size * 0.34f, size * 0.52f)
         if (use3d && depth > 0.06f) {
             Icon(
                 imageVector = icon,

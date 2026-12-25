@@ -189,19 +189,30 @@ private fun buildOpticalLensRenderEffect(
     if (!lensEnabled) return@runCatching blurEffect
 
     shader.apply {
-        setFloatUniform("uSize", widthPx.coerceAtLeast(2f), heightPx.coerceAtLeast(2f))
-        setFloatUniform("uCornerRadius", cornerRadiusPx.coerceAtLeast(1f))
-        val minDim = minOf(widthPx, heightPx).coerceAtLeast(2f)
-        val bezel = (minDim * (0.15f + thickness.coerceIn(0f, 1f) * 0.44f)).coerceAtLeast(6f)
+        val safeW = if (widthPx.isFinite()) widthPx.coerceAtLeast(2f) else 2f
+        val safeH = if (heightPx.isFinite()) heightPx.coerceAtLeast(2f) else 2f
+        val safeCorner = if (cornerRadiusPx.isFinite()) cornerRadiusPx.coerceAtLeast(1f) else 1f
+        val safeThick = if (thickness.isFinite()) thickness.coerceIn(0f, 1f) else 0.5f
+        val safeBend = if (bendStrength.isFinite()) bendStrength.coerceIn(0f, 1f) else 0.4f
+        val safeDisp = if (dispersion.isFinite()) dispersion.coerceIn(0f, 1f) else 0.2f
+        val safeMag = if (magnification.isFinite()) magnification.coerceIn(0.95f, 1.25f) else 1.04f
+        val safeAngle = if (lightAngleDeg.isFinite()) lightAngleDeg else 234f
+        val safeGlow = if (edgeGlow.isFinite()) edgeGlow.coerceIn(0f, 1.5f) else 0.5f
+        val safeDepth = if (depth.isFinite()) depth.coerceIn(0f, 1f) else 0.5f
+
+        setFloatUniform("uSize", safeW, safeH)
+        setFloatUniform("uCornerRadius", safeCorner)
+        val minDim = minOf(safeW, safeH).coerceAtLeast(2f)
+        val bezel = (minDim * (0.15f + safeThick * 0.44f)).coerceAtLeast(6f)
         setFloatUniform("uBezelWidth", bezel)
-        val bendPx = (bendStrength.coerceIn(0f, 1f) * (10f + thickness * 28f) * (minDim / 150f).coerceIn(0.65f, 1.45f))
+        val bendPx = (safeBend * (10f + safeThick * 28f) * (minDim / 150f).coerceIn(0.65f, 1.45f))
         setFloatUniform("uBendPx", bendPx)
-        val dispPx = dispersion.coerceIn(0f, 1f) * (3.0f + bendStrength * 7.0f)
+        val dispPx = safeDisp * (3.0f + safeBend * 7.0f)
         setFloatUniform("uDispPx", dispPx)
-        setFloatUniform("uMagnification", magnification.coerceIn(0.95f, 1.20f))
-        setFloatUniform("uLightAngle", (lightAngleDeg * PI / 180.0).toFloat())
-        setFloatUniform("uEdgeGlow", edgeGlow.coerceIn(0f, 1.5f))
-        setFloatUniform("uDepth", depth.coerceIn(0f, 1f))
+        setFloatUniform("uMagnification", safeMag)
+        setFloatUniform("uLightAngle", (safeAngle * PI / 180.0).toFloat())
+        setFloatUniform("uEdgeGlow", safeGlow)
+        setFloatUniform("uDepth", safeDepth)
         setFloatUniform("uTintColor", tintColor.red, tintColor.green, tintColor.blue, tintColor.alpha)
     }
 
@@ -249,8 +260,9 @@ fun OpticalBackdropSurface(
                     .graphicsLayer {
                         val w = size.width
                         val h = size.height
-                        if (w < 2f || h < 2f) return@graphicsLayer
+                        if (!w.isFinite() || !h.isFinite() || w < 2f || h < 2f) return@graphicsLayer
                         clip = true
+                        val safeBlur = if (blurPx.isFinite()) blurPx.coerceIn(0f, 60f) else 0f
                         renderEffect = when {
                             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && shaderInstance != null -> {
                                 buildOpticalLensRenderEffect(
@@ -258,7 +270,7 @@ fun OpticalBackdropSurface(
                                     widthPx = w,
                                     heightPx = h,
                                     cornerRadiusPx = cornerRadiusPx,
-                                    blurPx = blurPx,
+                                    blurPx = safeBlur,
                                     lensEnabled = lensEnabled,
                                     thickness = thickness,
                                     bendStrength = bendStrength,
@@ -271,9 +283,9 @@ fun OpticalBackdropSurface(
                                 )?.asComposeRenderEffect()
                             }
 
-                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && blurPx > 0.7f -> {
+                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && safeBlur > 0.7f -> {
                                 runCatching {
-                                    RenderEffect.createBlurEffect(blurPx, blurPx, Shader.TileMode.CLAMP)
+                                    RenderEffect.createBlurEffect(safeBlur, safeBlur, Shader.TileMode.CLAMP)
                                         .asComposeRenderEffect()
                                 }.getOrNull()
                             }
@@ -284,8 +296,10 @@ fun OpticalBackdropSurface(
                     .drawBehind {
                         val bw = backdropLayer.size.width
                         val bh = backdropLayer.size.height
+                        val ox = if (offsetInBackdrop.x.isFinite()) offsetInBackdrop.x else 0f
+                        val oy = if (offsetInBackdrop.y.isFinite()) offsetInBackdrop.y else 0f
                         if (bw > 0 && bh > 0) {
-                            translate(left = -offsetInBackdrop.x, top = -offsetInBackdrop.y) {
+                            translate(left = -ox, top = -oy) {
                                 drawLayer(backdropLayer)
                             }
                         } else {

@@ -297,17 +297,16 @@ object ToprStorageManager {
         val notesDir = ensureDir(cr, treeUri, ownerDocId, "notes") ?: return
         val activeFiles = mutableSetOf<String>()
 
+        val existingFiles = listChildren(cr, treeUri, notesDir.docId)
         attachments.forEach { att ->
             if (att.isImage && att.imagePath.isNotBlank()) {
                 val src = File(att.imagePath)
-                if (src.exists()) {
+                if (src.exists() && src.length() > 0L) {
                     val fname = sanitizeName("${if (att.isDoodle) "doodle" else "img"}_${att.id.take(8)}.png")
                     activeFiles.add(fname)
-                    val alreadyThere = listChildren(cr, treeUri, notesDir.docId).any { !it.isDir && it.name == fname }
+                    val alreadyThere = existingFiles.any { !it.isDir && it.name == fname }
                     if (!alreadyThere) {
-                        runCatching {
-                            writeFile(cr, treeUri, notesDir.docId, fname, "image/png", src.readBytes())
-                        }
+                        writeFileFromFile(cr, treeUri, notesDir.docId, fname, "image/png", src)
                     }
                 }
             } else {
@@ -328,6 +327,28 @@ object ToprStorageManager {
         listChildren(cr, treeUri, notesDir.docId).forEach { child ->
             if (!child.isDir && child.name !in activeFiles) deleteDocSafe(cr, child.uri)
         }
+    }
+
+    private fun writeFileFromFile(
+        cr: ContentResolver,
+        treeUri: Uri,
+        parentDocId: String,
+        fileName: String,
+        mimeType: String,
+        src: File
+    ): Boolean {
+        val safe = sanitizeName(fileName)
+        val existing = listChildren(cr, treeUri, parentDocId).firstOrNull { !it.isDir && it.name == safe }
+        val targetUri = existing?.uri ?: runCatching {
+            val parentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, parentDocId)
+            DocumentsContract.createDocument(cr, parentUri, mimeType, safe)
+        }.getOrNull() ?: return false
+        return runCatching {
+            cr.openOutputStream(targetUri, "wt")?.use { out ->
+                src.inputStream().use { inp -> inp.copyTo(out) }
+            }
+            true
+        }.getOrDefault(false)
     }
 
     suspend fun readBackupJsonFromTree(context: Context, treeUri: Uri): String? =
@@ -359,7 +380,7 @@ object ToprStorageManager {
         val syllabusDir = listChildren(cr, treeUri, rootDocId).firstOrNull { it.isDir && it.name == "Syllabus" }
             ?: return@withContext 0
 
-        val subjects = db.getFullSyllabus()
+        val subjects = runCatching { db.getFullSyllabus() }.getOrDefault(emptyList())
         var restored = 0
 
         fun restoreIntoOwner(ownerId: String, ownerDocId: String) {
@@ -367,24 +388,43 @@ object ToprStorageManager {
                 ?: return
             listChildren(cr, treeUri, notesDir.docId).forEach { child ->
                 if (!child.isDir && (child.name.endsWith(".png", true) || child.name.endsWith(".jpg", true) || child.name.endsWith(".jpeg", true) || child.name.endsWith(".webp", true))) {
-                    val bytes = runCatching {
-                        cr.openInputStream(child.uri)?.use { it.readBytes() }
-                    }.getOrNull() ?: return@forEach
                     val out = File(attachmentsDir, "restored_${UUID.randomUUID()}.png")
-                    out.writeBytes(bytes)
+                    val copied = runCatching {
+                        cr.openInputStream(child.uri)?.use { inp ->
+                            out.outputStream().use { dest ->
+                                val buf = ByteArray(8192)
+                                var total = 0L
+                                val maxBytes = 25L * 1024L * 1024L
+                                while (true) {
+                                    val n = inp.read(buf)
+                                    if (n <= 0) break
+                                    total += n
+                                    if (total > maxBytes) error("Image too large")
+                                    dest.write(buf, 0, n)
+                                }
+                            }
+                            true
+                        } ?: false
+                    }.getOrDefault(false)
+                    if (!copied || !out.exists() || out.length() <= 0L) {
+                        runCatching { out.delete() }
+                        return@forEach
+                    }
                     val isDoodle = child.name.startsWith("doodle_")
-                    db.upsertAttachment(
-                        TopicAttachment(
-                            id = UUID.randomUUID().toString(),
-                            topicId = ownerId,
-                            type = if (isDoodle) "doodle" else "image",
-                            title = if (isDoodle) "Sketch" else "Image",
-                            textContent = "",
-                            imagePath = out.absolutePath,
-                            createdAtMs = System.currentTimeMillis()
+                    runCatching {
+                        db.upsertAttachment(
+                            TopicAttachment(
+                                id = UUID.randomUUID().toString(),
+                                topicId = ownerId,
+                                type = if (isDoodle) "doodle" else "image",
+                                title = if (isDoodle) "Sketch" else "Image",
+                                textContent = "",
+                                imagePath = out.absolutePath,
+                                createdAtMs = System.currentTimeMillis()
+                            )
                         )
-                    )
-                    restored++
+                        restored++
+                    }
                 }
             }
         }

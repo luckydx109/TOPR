@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -230,7 +231,11 @@ fun SyllabusScreen(
                     contentDescription = "Connect TOPR folder",
                     size = 38.dp,
                     tint = palette.accentText,
-                    onClick = { folderPicker.launch(null) }
+                    onClick = {
+                        runCatching { folderPicker.launch(null) }.onFailure {
+                            android.widget.Toast.makeText(context, "Could not open folder picker", android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    }
                 )
                 Spacer(Modifier.width(10.dp))
             }
@@ -252,9 +257,9 @@ fun SyllabusScreen(
                 onClick = {
                     dialogState = when (depth) {
                         0 -> ExplorerDialogState(ExplorerDialogMode.ADD_SUBJECT, heading = "Add Subject")
-                        1 -> ExplorerDialogState(ExplorerDialogMode.ADD_CHAPTER, parentId = selectedSubject!!.id, heading = "Add Chapter")
-                        2 -> ExplorerDialogState(ExplorerDialogMode.ADD_TOPIC, parentId = selectedChapter!!.id, heading = "Add Topic")
-                        else -> ExplorerDialogState(ExplorerDialogMode.ADD_SUBTOPIC, parentId = selectedTopic!!.id, heading = "Add Subtopic")
+                        1 -> selectedSubject?.let { ExplorerDialogState(ExplorerDialogMode.ADD_CHAPTER, parentId = it.id, heading = "Add Chapter") }
+                        2 -> selectedChapter?.let { ExplorerDialogState(ExplorerDialogMode.ADD_TOPIC, parentId = it.id, heading = "Add Topic") }
+                        else -> selectedTopic?.let { ExplorerDialogState(ExplorerDialogMode.ADD_SUBTOPIC, parentId = it.id, heading = "Add Subtopic") }
                     }
                 }
             )
@@ -415,7 +420,9 @@ fun SyllabusScreen(
                         if (chapters.isEmpty()) {
                             item {
                                 EmptyExplorerCard("No chapters", "Tap + to add a chapter.") {
-                                    dialogState = ExplorerDialogState(ExplorerDialogMode.ADD_CHAPTER, parentId = selectedSubject!!.id, heading = "Add Chapter")
+                                    selectedSubject?.let {
+                                        dialogState = ExplorerDialogState(ExplorerDialogMode.ADD_CHAPTER, parentId = it.id, heading = "Add Chapter")
+                                    }
                                 }
                             }
                         }
@@ -446,7 +453,9 @@ fun SyllabusScreen(
                         if (topics.isEmpty()) {
                             item {
                                 EmptyExplorerCard("No topics", "Tap + to add a topic.") {
-                                    dialogState = ExplorerDialogState(ExplorerDialogMode.ADD_TOPIC, parentId = selectedChapter!!.id, heading = "Add Topic")
+                                    selectedChapter?.let {
+                                        dialogState = ExplorerDialogState(ExplorerDialogMode.ADD_TOPIC, parentId = it.id, heading = "Add Topic")
+                                    }
                                 }
                             }
                         }
@@ -563,19 +572,24 @@ fun SyllabusScreen(
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
-                    when (ds.mode) {
-                        ExplorerDialogMode.ADD_SUBJECT -> repository.addSubject(text, subjects.size % HorizonAccents.palette.size)
-                        ExplorerDialogMode.ADD_CHAPTER -> repository.addChapter(ds.parentId, text)
-                        ExplorerDialogMode.ADD_TOPIC -> repository.addTopic(ds.parentId, text)
-                        ExplorerDialogMode.ADD_SUBTOPIC -> repository.addSubtopic(ds.parentId, text)
-                        ExplorerDialogMode.RENAME_SUBJECT -> repository.renameSubject(ds.targetId, text)
-                        ExplorerDialogMode.RENAME_CHAPTER -> repository.renameChapter(ds.targetId, text)
-                        ExplorerDialogMode.RENAME_TOPIC -> repository.renameTopic(ds.targetId, text)
-                        ExplorerDialogMode.RENAME_SUBTOPIC -> repository.renameSubtopic(ds.targetId, text)
+                val trimmed = text.trim()
+                TextButton(
+                    enabled = trimmed.isNotEmpty(),
+                    onClick = {
+                        if (trimmed.isEmpty()) return@TextButton
+                        when (ds.mode) {
+                            ExplorerDialogMode.ADD_SUBJECT -> repository.addSubject(trimmed, subjects.size % HorizonAccents.palette.size)
+                            ExplorerDialogMode.ADD_CHAPTER -> repository.addChapter(ds.parentId, trimmed)
+                            ExplorerDialogMode.ADD_TOPIC -> repository.addTopic(ds.parentId, trimmed)
+                            ExplorerDialogMode.ADD_SUBTOPIC -> repository.addSubtopic(ds.parentId, trimmed)
+                            ExplorerDialogMode.RENAME_SUBJECT -> repository.renameSubject(ds.targetId, trimmed)
+                            ExplorerDialogMode.RENAME_CHAPTER -> repository.renameChapter(ds.targetId, trimmed)
+                            ExplorerDialogMode.RENAME_TOPIC -> repository.renameTopic(ds.targetId, trimmed)
+                            ExplorerDialogMode.RENAME_SUBTOPIC -> repository.renameSubtopic(ds.targetId, trimmed)
+                        }
+                        dialogState = null
                     }
-                    dialogState = null
-                }) { Text("Save", fontWeight = FontWeight.Bold) }
+                ) { Text("Save", fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
                 TextButton(onClick = { dialogState = null }) { Text("Cancel") }
@@ -679,12 +693,12 @@ private fun ExplorerRowCard(
                 Spacer(Modifier.width(6.dp))
                 Row(
                     modifier = Modifier
-                        .height(32.dp)
+                        .heightIn(min = 32.dp)
                         .clip(RoundedCornerShape(999.dp))
                         .background(palette.accentSoft)
                         .border(1.dp, palette.accent.copy(alpha = 0.35f), RoundedCornerShape(999.dp))
                         .clickable(onClick = onNotesClick)
-                        .padding(horizontal = 10.dp),
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(Icons.Rounded.EditNote, null, tint = palette.accentText, modifier = Modifier.size(16.dp))
@@ -693,7 +707,8 @@ private fun ExplorerRowCard(
                         text = "Notes",
                         color = palette.accentText,
                         fontSize = 11.5.sp,
-                        fontWeight = FontWeight.ExtraBold
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1
                     )
                 }
             }

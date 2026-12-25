@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -81,17 +82,23 @@ import com.horizon.study.ui.components.OpticalScrollViewport
 import com.horizon.study.ui.components.OrbitHaloRing
 import com.horizon.study.ui.components.RollingDigitText
 import com.horizon.study.ui.components.bottomEdgeStrength
+import com.horizon.study.ui.components.drawOpticalGlassBevel
 import com.horizon.study.ui.components.drawOuterOnlyShadow
+import com.horizon.study.ui.components.drawShapeOuterGlow
+import com.horizon.study.ui.components.liquidTouchRipple
+import com.horizon.study.ui.components.shapeSafeInset
 import com.horizon.study.ui.components.staggeredEntrance
 import com.horizon.study.ui.components.topEdgeStrength
 import com.horizon.study.ui.components.wateryPress
 import com.horizon.study.ui.theme.HorizonMotion
+import com.horizon.study.ui.theme.LocalFx
 import com.horizon.study.ui.theme.LocalGlassPalette
 import com.horizon.study.ui.theme.bestOnColor
 import com.horizon.study.ui.theme.ensureReadable
 import com.horizon.study.widget.FocusWidgetProvider
 import kotlinx.coroutines.delay
 import java.time.LocalDate
+import java.util.Locale
 
 @Composable
 fun FocusScreen(
@@ -192,7 +199,10 @@ fun FocusScreen(
             repository.persistTimer(timer.copy(isRunning = false, accumulatedMs = elapsed, startedAtMs = 0L))
             FocusTimerService.stop(context)
         } else {
-            repository.persistTimer(timer.copy(isRunning = true, startedAtMs = t))
+            val safeTarget = if (timer.mode != HorizonCore.MODE_STOPWATCH && timer.targetDurationMs <= 0L) {
+                focusMinFor(timer.mode).coerceAtLeast(1) * 60_000L
+            } else timer.targetDurationMs
+            repository.persistTimer(timer.copy(isRunning = true, targetDurationMs = safeTarget, startedAtMs = t))
             FocusTimerService.sync(context)
         }
         nowMs = t
@@ -295,7 +305,9 @@ fun FocusScreen(
                     text = phaseText.lowercase().replaceFirstChar { it.uppercase() },
                     color = palette.textTertiary,
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
             GlassIconButton(
@@ -339,11 +351,13 @@ fun FocusScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
         // Main Liquid Glass Dial with Orbit Halo & Rolling Clock Digits
+        val controlStyle = LocalFx.current.controlStyle
+        val playSafeInset = shapeSafeInset(controlStyle, scale = 0.55f)
         GlassCard(
             cornerRadius = 34.dp,
             strong = true,
             sheenSweep = timer.isRunning,
-            padding = PaddingValues(24.dp),
+            padding = PaddingValues(20.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .staggeredEntrance(0, "focus_dial")
@@ -352,67 +366,85 @@ fun FocusScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Box(
-                    modifier = Modifier.size(248.dp),
+                BoxWithConstraints(
+                    modifier = Modifier.fillMaxWidth(),
                     contentAlignment = Alignment.Center
                 ) {
-                    OrbitHaloRing(isRunning = timer.isRunning, ringColor = ringColor)
+                    val dialSize = minOf(248.dp, maxWidth)
+                    val timeFontSp = when {
+                        formattedTime.length > 5 && dialSize < 220.dp -> 32.sp
+                        formattedTime.length > 5 -> 40.sp
+                        dialSize < 220.dp -> 44.sp
+                        else -> 54.sp
+                    }
+                    Box(
+                        modifier = Modifier.size(dialSize),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        OrbitHaloRing(isRunning = timer.isRunning, ringColor = ringColor)
 
-                    val trackColor = if (palette.isDark) Color.White.copy(alpha = 0.10f)
-                    else Color(0xFF0F172A).copy(alpha = 0.08f)
+                        val trackColor = if (palette.isDark) Color.White.copy(alpha = 0.10f)
+                        else Color(0xFF0F172A).copy(alpha = 0.08f)
 
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        if (size.width <= 4f) return@Canvas
-                        val strokePx = 11.dp.toPx()
-                        drawArc(
-                            color = trackColor,
-                            startAngle = 0f,
-                            sweepAngle = 360f,
-                            useCenter = false,
-                            style = Stroke(width = strokePx, cap = StrokeCap.Round)
-                        )
-                        val sweep = (readout.progressFraction * 360f).coerceIn(0f, 360f)
-                        if (sweep > 0.5f) {
+                        Canvas(modifier = Modifier.fillMaxSize().padding(8.dp)) {
+                            if (size.width <= 4f) return@Canvas
+                            val strokePx = 11.dp.toPx()
                             drawArc(
-                                brush = Brush.sweepGradient(
-                                    listOf(ringColor.copy(alpha = 0.55f), ringColor, ringColor.copy(alpha = 0.92f))
-                                ),
-                                startAngle = -90f,
-                                sweepAngle = sweep,
+                                color = trackColor,
+                                startAngle = 0f,
+                                sweepAngle = 360f,
                                 useCenter = false,
                                 style = Stroke(width = strokePx, cap = StrokeCap.Round)
                             )
+                            val sweep = (readout.progressFraction * 360f).coerceIn(0f, 360f)
+                            if (sweep > 0.5f) {
+                                drawArc(
+                                    brush = Brush.sweepGradient(
+                                        listOf(ringColor.copy(alpha = 0.55f), ringColor, ringColor.copy(alpha = 0.92f))
+                                    ),
+                                    startAngle = -90f,
+                                    sweepAngle = sweep,
+                                    useCenter = false,
+                                    style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                                )
+                            }
                         }
-                    }
 
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = phaseText,
-                            color = ringTextColor,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 1.4.sp
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        RollingDigitText(
-                            text = formattedTime,
-                            color = palette.textPrimary,
-                            fontSize = if (formattedTime.length > 5) 40.sp else 54.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = (-1.2).sp
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = when {
-                                timer.isRunning -> "Running"
-                                readout.displayMs == 0L && timer.mode != HorizonCore.MODE_STOPWATCH -> "Done"
-                                timer.accumulatedMs > 0L -> "Paused"
-                                else -> "Ready"
-                            },
-                            color = palette.textTertiary,
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.padding(horizontal = 24.dp)
+                        ) {
+                            Text(
+                                text = phaseText,
+                                color = ringTextColor,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 1.4.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            RollingDigitText(
+                                text = formattedTime,
+                                color = palette.textPrimary,
+                                fontSize = timeFontSp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = (-1.2).sp
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = when {
+                                    timer.isRunning -> "Running"
+                                    readout.displayMs == 0L && timer.mode != HorizonCore.MODE_STOPWATCH -> "Done"
+                                    timer.accumulatedMs > 0L -> "Paused"
+                                    else -> "Ready"
+                                },
+                                color = palette.textTertiary,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                        }
                     }
                 }
 
@@ -420,7 +452,8 @@ fun FocusScreen(
 
                 // Symmetrical 3-button glass control bar
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(22.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     GlassIconButton(
@@ -430,15 +463,22 @@ fun FocusScreen(
                         onClick = { resetTimer() }
                     )
 
+                    val playSize = (74.dp + playSafeInset).coerceIn(74.dp, 82.dp)
                     Box(
                         modifier = Modifier
-                            .size(74.dp)
-                            .wateryPress(scaleDown = 0.88f, onClick = { toggleStartPause() })
+                            .size(playSize)
+                            .wateryPress(
+                                scaleDown = 0.88f,
+                                onClick = { toggleStartPause() }
+                            )
                             .drawBehind {
-                                if (palette.iconGlow3d && palette.iconDepth3d > 0.05f && size.width > 1f) {
+                                if (size.width <= 1f || size.height <= 1f) return@drawBehind
+                                val rPx = size.minDimension / 2f
+                                drawShapeOuterGlow(rPx, controlStyle.outerGlow, ringColor)
+                                if (palette.iconGlow3d && controlStyle.depth3d > 0.04f) {
                                     drawOuterOnlyShadow(
-                                        cornerRadiusPx = size.minDimension / 2f,
-                                        elevationDp = 4f + palette.iconDepth3d * 8f,
+                                        cornerRadiusPx = rPx,
+                                        elevationDp = 4f + controlStyle.depth3d * 8f,
                                         lightAngleDeg = palette.lightAngleDeg,
                                         alphaStrength = if (palette.isDark) 0.95f else 0.48f
                                     )
@@ -454,8 +494,25 @@ fun FocusScreen(
                                     )
                                 )
                             )
+                            .drawBehind {
+                                if (size.width <= 1f || size.height <= 1f) return@drawBehind
+                                drawOpticalGlassBevel(
+                                    cornerRadiusPx = size.minDimension / 2f,
+                                    thickness = controlStyle.glassThickness,
+                                    innerLight = controlStyle.innerLight,
+                                    bend = controlStyle.bend,
+                                    magnification = controlStyle.magnification,
+                                    lightAngleDeg = palette.lightAngleDeg,
+                                    isDark = false,
+                                    dispersion = controlStyle.dispersion,
+                                    blurHint = controlStyle.blurDp / 36f,
+                                    tintMix = controlStyle.tintMix,
+                                    accentColor = ringColor
+                                )
+                            }
+                            .liquidTouchRipple(controlStyle.ripple, Color.White)
                             .border(
-                                palette.borderWidthDp.coerceIn(0.8f, 1.5f).dp,
+                                controlStyle.borderWidthDp.coerceIn(0.6f, 3.0f).dp,
                                 Brush.verticalGradient(
                                     listOf(Color.White.copy(alpha = 0.50f), ringColor.copy(alpha = 0.28f))
                                 ),
@@ -475,7 +532,7 @@ fun FocusScreen(
                                 imageVector = if (running) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                                 contentDescription = if (running) "Pause" else "Start",
                                 tint = bestOnColor(ringColor),
-                                modifier = Modifier.size(36.dp)
+                                modifier = Modifier.size((36.dp - playSafeInset * 0.45f).coerceIn(26.dp, 36.dp))
                             )
                         }
                     }
@@ -621,6 +678,8 @@ private fun DurationStepperRow(
             color = palette.textPrimary,
             fontSize = 14.5.sp,
             fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
         GlassIconButton(
@@ -636,7 +695,8 @@ private fun DurationStepperRow(
             fontWeight = FontWeight.ExtraBold,
             style = TextStyle(fontFeatureSettings = "tnum"),
             modifier = Modifier.width(56.dp),
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            maxLines = 1
         )
         GlassIconButton(
             icon = Icons.Rounded.Add,
@@ -650,20 +710,26 @@ private fun DurationStepperRow(
 @Composable
 private fun MiniStat(value: String, label: String, modifier: Modifier = Modifier) {
     val palette = LocalGlassPalette.current
-    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(
+        modifier = modifier.padding(horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
         Text(
             text = value,
             color = palette.textPrimary,
             fontSize = 16.sp,
             fontWeight = FontWeight.ExtraBold,
             style = TextStyle(fontFeatureSettings = "tnum"),
-            maxLines = 1
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
         Text(
             text = label,
             color = palette.textTertiary,
             fontSize = 11.sp,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -673,6 +739,6 @@ private fun formatTimerMs(ms: Long, showHoursIfZero: Boolean): String {
     val h = totalSec / 3600L
     val m = (totalSec % 3600L) / 60L
     val s = totalSec % 60L
-    return if (h > 0 || showHoursIfZero) String.format("%d:%02d:%02d", h, m, s)
-    else String.format("%02d:%02d", m, s)
+    return if (h > 0 || showHoursIfZero) String.format(Locale.US, "%d:%02d:%02d", h, m, s)
+    else String.format(Locale.US, "%02d:%02d", m, s)
 }

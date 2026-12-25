@@ -12,10 +12,10 @@ class WidgetBootReceiver : BroadcastReceiver() {
             Intent.ACTION_MY_PACKAGE_REPLACED,
             Intent.ACTION_TIME_CHANGED,
             Intent.ACTION_TIMEZONE_CHANGED -> {
-                CountdownWidgetProvider.refreshAll(context)
-                TasksWidgetProvider.refreshAll(context)
-                FocusWidgetProvider.refreshAll(context)
-                DailyReviewReminderReceiver.scheduleNext(context)
+                runCatching { CountdownWidgetProvider.refreshAll(context) }
+                runCatching { TasksWidgetProvider.refreshAll(context) }
+                runCatching { FocusWidgetProvider.refreshAll(context) }
+                runCatching { DailyReviewReminderReceiver.scheduleNext(context) }
             }
         }
     }

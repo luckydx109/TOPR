@@ -41,20 +41,20 @@ class FocusTimerService : Service() {
             return START_NOT_STICKY
         }
 
-        val app = application as HorizonApp
-        val repo = app.repository
-        val snap = repo.prefs.loadTimerSnapshot()
-        if (!snap.isRunning) {
-            stopForegroundCompat()
+        val app = (application as? HorizonApp) ?: run {
             stopSelf()
             return START_NOT_STICKY
         }
-
+        val repo = app.repository
+        val snap = runCatching { repo.prefs.loadTimerSnapshot() }.getOrNull()
         val notif = buildOngoingNotification(
-            phase = snap.phase,
-            mode = snap.mode,
-            displayMs = computeDisplayMs(snap.mode, snap.isRunning, snap.targetDurationMs, snap.accumulatedMs, snap.startedAtMs)
+            phase = snap?.phase ?: HorizonCore.PHASE_FOCUS,
+            mode = snap?.mode ?: HorizonCore.MODE_STANDARD,
+            displayMs = if (snap != null) {
+                computeDisplayMs(snap.mode, snap.isRunning, snap.targetDurationMs, snap.accumulatedMs, snap.startedAtMs)
+            } else 0L
         )
+        // Always satisfy startForeground() on Android 8+ if launched via startForegroundService.
         val fgStarted = runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
@@ -62,7 +62,8 @@ class FocusTimerService : Service() {
                 startForeground(NOTIF_ID, notif)
             }
         }.isSuccess
-        if (!fgStarted) {
+        if (!fgStarted || snap == null || !snap.isRunning) {
+            stopForegroundCompat()
             stopSelf()
             return START_NOT_STICKY
         }
@@ -71,8 +72,8 @@ class FocusTimerService : Service() {
         tickJob = serviceScope.launch {
             val nm = getSystemService(NotificationManager::class.java)
             while (isActive) {
-                val current = repo.prefs.loadTimerSnapshot()
-                if (!current.isRunning) {
+                val current = runCatching { repo.prefs.loadTimerSnapshot() }.getOrNull()
+                if (current == null || !current.isRunning) {
                     stopForegroundCompat()
                     stopSelf()
                     break
@@ -90,40 +91,46 @@ class FocusTimerService : Service() {
                 }
 
                 if (readout.isCompleted && current.mode != HorizonCore.MODE_STOPWATCH) {
-                    val settings = repo.prefs.loadSettings()
-                    val focusMin = if (current.mode == HorizonCore.MODE_CUSTOM) settings.customFocusMin else settings.stdFocusMin
-                    val shortMin = if (current.mode == HorizonCore.MODE_CUSTOM) settings.customShortBreakMin else settings.stdShortBreakMin
-                    val longMin = if (current.mode == HorizonCore.MODE_CUSTOM) settings.customLongBreakMin else settings.stdLongBreakMin
+                    runCatching {
+                        val settings = repo.prefs.loadSettings()
+                        val focusMin = if (current.mode == HorizonCore.MODE_CUSTOM) settings.customFocusMin else settings.stdFocusMin
+                        val shortMin = if (current.mode == HorizonCore.MODE_CUSTOM) settings.customShortBreakMin else settings.stdShortBreakMin
+                        val longMin = if (current.mode == HorizonCore.MODE_CUSTOM) settings.customLongBreakMin else settings.stdLongBreakMin
 
-                    val step = HorizonCore.advanceTimerPhase(
-                        mode = current.mode,
-                        currentPhase = current.phase,
-                        currentCycle = current.cycle,
-                        focusMin = focusMin,
-                        shortBreakMin = shortMin,
-                        longBreakMin = longMin,
-                        cyclesBeforeLong = settings.cyclesBeforeLong
-                    )
-                    if (step.completedFocusSession) {
-                        val loggedMin = (current.targetDurationMs / 60_000L).toInt().coerceAtLeast(1)
-                        repo.recordFocusSession(current.mode, loggedMin, current.activeLabel)
-                    }
+                        val step = HorizonCore.advanceTimerPhase(
+                            mode = current.mode,
+                            currentPhase = current.phase,
+                            currentCycle = current.cycle,
+                            focusMin = focusMin,
+                            shortBreakMin = shortMin,
+                            longBreakMin = longMin,
+                            cyclesBeforeLong = settings.cyclesBeforeLong
+                        )
+                        if (step.completedFocusSession) {
+                            val loggedMin = (current.targetDurationMs.coerceAtLeast(60_000L) / 60_000L).toInt().coerceAtLeast(1)
+                            repo.recordFocusSession(current.mode, loggedMin, current.activeLabel)
+                        }
 
-                    val autoRun = settings.autoStartBreaks && step.nextPhase != HorizonCore.PHASE_FOCUS
-                    val nextSnap = current.copy(
-                        phase = step.nextPhase,
-                        cycle = step.nextCycle,
-                        targetDurationMs = step.durationMs,
-                        accumulatedMs = 0L,
-                        startedAtMs = if (autoRun) System.currentTimeMillis() else 0L,
-                        isRunning = autoRun
-                    )
-                    repo.persistTimer(nextSnap)
-                    fireCompletionAlert(settings.enableHaptics, settings.enableSound, current.phase)
-                    if (!autoRun) {
+                        val autoRun = settings.autoStartBreaks && step.nextPhase != HorizonCore.PHASE_FOCUS
+                        val nextSnap = current.copy(
+                            phase = step.nextPhase,
+                            cycle = step.nextCycle,
+                            targetDurationMs = step.durationMs.coerceAtLeast(60_000L),
+                            accumulatedMs = 0L,
+                            startedAtMs = if (autoRun) System.currentTimeMillis() else 0L,
+                            isRunning = autoRun
+                        )
+                        repo.persistTimer(nextSnap)
+                        fireCompletionAlert(settings.enableHaptics, settings.enableSound, current.phase)
+                        if (!autoRun) {
+                            stopForegroundCompat()
+                            stopSelf()
+                            return@launch
+                        }
+                    }.onFailure {
                         stopForegroundCompat()
                         stopSelf()
-                        break
+                        return@launch
                     }
                 }
                 delay(1_000L)
@@ -165,8 +172,8 @@ class FocusTimerService : Service() {
         val hh = totalSec / 3600
         val mm = (totalSec % 3600) / 60
         val ss = totalSec % 60
-        val formatted = if (hh > 0) String.format("%d:%02d:%02d", hh, mm, ss)
-        else String.format("%02d:%02d", mm, ss)
+        val formatted = if (hh > 0) String.format(java.util.Locale.US, "%d:%02d:%02d", hh, mm, ss)
+        else String.format(java.util.Locale.US, "%02d:%02d", mm, ss)
 
         return NotificationCompat.Builder(this, HorizonApp.CHANNEL_FOCUS)
             .setSmallIcon(R.drawable.ic_notif_horizon)
@@ -203,11 +210,11 @@ class FocusTimerService : Service() {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra(EXTRA_OPEN_TAB, 3)
         }
-        val pi = PendingIntent.getActivity(
-            this, 10, openIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
         runCatching {
+            val pi = PendingIntent.getActivity(
+                this, 10, openIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
             val nm = getSystemService(NotificationManager::class.java)
             nm?.notify(
                 ALERT_NOTIF_ID,
@@ -241,6 +248,8 @@ class FocusTimerService : Service() {
 
         fun sync(context: Context) {
             runCatching {
+                val snap = (context.applicationContext as? HorizonApp)?.repository?.prefs?.loadTimerSnapshot()
+                if (snap != null && !snap.isRunning) return
                 val intent = Intent(context, FocusTimerService::class.java).setAction(ACTION_SYNC)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     context.startForegroundService(intent)
@@ -253,7 +262,7 @@ class FocusTimerService : Service() {
         fun stop(context: Context) {
             runCatching {
                 val intent = Intent(context, FocusTimerService::class.java).setAction(ACTION_STOP)
-                context.startService(intent)
+                context.stopService(intent)
             }
         }
     }

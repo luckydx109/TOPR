@@ -9,8 +9,8 @@ class HorizonDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, nul
 
     override fun onConfigure(db: SQLiteDatabase) {
         super.onConfigure(db)
-        db.setForeignKeyConstraintsEnabled(true)
-        db.enableWriteAheadLogging()
+        runCatching { db.setForeignKeyConstraintsEnabled(true) }
+        runCatching { db.enableWriteAheadLogging() }
     }
 
     override fun onCreate(db: SQLiteDatabase) {
@@ -711,16 +711,23 @@ class HorizonDatabase(context: Context) : SQLiteOpenHelper(context, DB_NAME, nul
     }
 
     fun toggleTaskCompleted(id: String): Boolean {
+        val db = writableDatabase
         var next = false
-        readableDatabase.rawQuery("SELECT is_completed FROM tasks WHERE id = ?", arrayOf(id)).use { c ->
-            if (c.moveToFirst()) next = c.getInt(0) == 0
+        db.beginTransaction()
+        try {
+            db.rawQuery("SELECT is_completed FROM tasks WHERE id = ?", arrayOf(id)).use { c ->
+                if (c.moveToFirst()) next = c.getInt(0) == 0
+            }
+            db.update(
+                "tasks",
+                ContentValues().apply { put("is_completed", if (next) 1 else 0) },
+                "id = ?",
+                arrayOf(id)
+            )
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
         }
-        writableDatabase.update(
-            "tasks",
-            ContentValues().apply { put("is_completed", if (next) 1 else 0) },
-            "id = ?",
-            arrayOf(id)
-        )
         return next
     }
 

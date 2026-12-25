@@ -23,12 +23,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -55,6 +57,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -76,11 +79,13 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.horizon.study.data.AppSettings
@@ -94,11 +99,14 @@ import com.horizon.study.data.ShapeCategory
 import com.horizon.study.data.ShapeGlassStyle
 import com.horizon.study.data.TabTransitionStyle
 import com.horizon.study.data.ThemeMode
+import com.horizon.study.data.applyGlassToShapes
+import com.horizon.study.data.applyMotionToShapes
 import com.horizon.study.ui.components.Glass3DIconBadge
 import com.horizon.study.ui.components.GlassCard
 import com.horizon.study.ui.components.GlassIconButton
 import com.horizon.study.ui.components.GlassLiquidSwitch
 import com.horizon.study.ui.components.GlassPillButton
+import com.horizon.study.ui.components.GlassProgressBar
 import com.horizon.study.ui.components.GlassSegmentedControl
 import com.horizon.study.ui.components.LiveAnimatedBackground
 import com.horizon.study.ui.components.OpticalBackdropSurface
@@ -114,6 +122,7 @@ import com.horizon.study.ui.theme.LocalGlassPalette
 import com.horizon.study.ui.theme.LocalMotionConfig
 import com.horizon.study.ui.theme.applyGlassPreset
 import com.horizon.study.ui.theme.presetPreviewColors
+import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -184,13 +193,17 @@ fun AppearanceStudioScreen(
                     color = palette.textPrimary,
                     fontSize = 21.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = (-0.4).sp
+                    letterSpacing = (-0.4).sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = "${settings.glassPreset.label} · ${if (settings.liveBgEnabled) settings.liveBgStyle.label else "Static"} · ${settings.tabTransitionStyle.label}",
                     color = palette.textTertiary,
                     fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
             GlassIconButton(
@@ -234,7 +247,8 @@ fun AppearanceStudioScreen(
                         text = label,
                         color = if (sel) palette.onAccent else palette.textSecondary,
                         fontSize = 11.sp,
-                        fontWeight = FontWeight.ExtraBold
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1
                     )
                 }
             }
@@ -243,7 +257,8 @@ fun AppearanceStudioScreen(
                 text = "${visiblePresets.size} themes",
                 color = palette.textTertiary,
                 fontSize = 11.sp,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                maxLines = 1
             )
         }
 
@@ -386,29 +401,46 @@ fun AppearanceStudioScreen(
                                             .weight(1f)
                                             .clip(RoundedCornerShape(12.dp))
                                             .wateryPress(scaleDown = 0.90f) {
+                                                val bend = (0.22f + k * 0.74f).coerceIn(0f, 1f)
+                                                val thick = (0.26f + k * 0.66f).coerceIn(0f, 1f)
+                                                val disp = (k * 0.68f).coerceIn(0f, 1f)
+                                                val bDepth = (0.30f + k * 0.66f).coerceIn(0f, 1f)
+                                                val cDepth = (0.25f + k * 0.62f).coerceIn(0f, 1f)
+                                                val glow = (0.35f + k * 0.95f).coerceIn(0f, 1.5f)
+                                                val iLight = (0.30f + glow * 0.56f).coerceIn(0f, 1.4f)
                                                 repository.updateSettings { s ->
                                                     s.copy(
                                                         lensEnabled = true,
-                                                        lensBendStrength = (0.22f + k * 0.74f).coerceIn(0f, 1f),
-                                                        glassThickness = (0.26f + k * 0.66f).coerceIn(0f, 1f),
-                                                        chromaticDispersion = (k * 0.68f).coerceIn(0f, 1f),
-                                                        barDepth3d = (0.30f + k * 0.66f).coerceIn(0f, 1f),
-                                                        cardDepth3d = (0.25f + k * 0.62f).coerceIn(0f, 1f),
-                                                        borderGlow = (0.35f + k * 0.95f).coerceIn(0f, 1.5f),
+                                                        lensBendStrength = bend,
+                                                        glassThickness = thick,
+                                                        chromaticDispersion = disp,
+                                                        barDepth3d = bDepth,
+                                                        cardDepth3d = cDepth,
+                                                        borderGlow = glow,
                                                         glassSheenSweep = (0.18f + k * 0.68f).coerceIn(0f, 1f)
-                                                    )
+                                                    ).applyGlassToShapes { st ->
+                                                        st.copy(
+                                                            glassThickness = thick,
+                                                            bend = bend,
+                                                            dispersion = disp,
+                                                            depth3d = bDepth,
+                                                            innerLight = iLight
+                                                        )
+                                                    }
                                                 }
                                             }
                                             .background(palette.surfaceGlassSubtle)
                                             .border(1.dp, palette.borderSubtle, RoundedCornerShape(12.dp))
-                                            .padding(vertical = 8.dp),
+                                            .padding(horizontal = 4.dp, vertical = 8.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
                                             text = label,
                                             color = palette.textPrimary,
                                             fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.ExtraBold
+                                            fontWeight = FontWeight.ExtraBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 }
@@ -438,7 +470,11 @@ fun AppearanceStudioScreen(
                             Spacer(Modifier.height(8.dp))
                             StudioSwitchRow(
                                 title = "Glass Lens Refraction",
-                                subtitle = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) "AGSL bending active" else "Soft rim mode (API < 33)",
+                                subtitle = when {
+                                    !settings.lensEnabled -> "Off"
+                                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> "Refraction active"
+                                    else -> "Soft rim mode (Android 12 and below)"
+                                },
                                 checked = settings.lensEnabled,
                                 onToggle = { on -> repository.updateSettings { it.copy(lensEnabled = on) } }
                             )
@@ -448,14 +484,22 @@ fun AppearanceStudioScreen(
                                 value = settings.lensBendStrength,
                                 range = 0f..1f,
                                 enabled = settings.lensEnabled,
-                                onChange = { v -> repository.updateSettings { it.copy(lensBendStrength = v) } }
+                                onChange = { v ->
+                                    repository.updateSettings { s ->
+                                        s.copy(lensBendStrength = v).applyGlassToShapes { it.copy(bend = v) }
+                                    }
+                                }
                             )
                             StudioSliderRow(
                                 label = "Glass Thickness",
                                 valueText = "${(settings.glassThickness * 100).roundToInt()}%",
                                 value = settings.glassThickness,
                                 range = 0f..1f,
-                                onChange = { v -> repository.updateSettings { it.copy(glassThickness = v) } }
+                                onChange = { v ->
+                                    repository.updateSettings { s ->
+                                        s.copy(glassThickness = v).applyGlassToShapes { it.copy(glassThickness = v) }
+                                    }
+                                }
                             )
                             StudioSliderRow(
                                 label = "Prism Dispersion",
@@ -463,15 +507,23 @@ fun AppearanceStudioScreen(
                                 value = settings.chromaticDispersion,
                                 range = 0f..1f,
                                 enabled = settings.lensEnabled,
-                                onChange = { v -> repository.updateSettings { it.copy(chromaticDispersion = v) } }
+                                onChange = { v ->
+                                    repository.updateSettings { s ->
+                                        s.copy(chromaticDispersion = v).applyGlassToShapes { it.copy(dispersion = v) }
+                                    }
+                                }
                             )
                             StudioSliderRow(
                                 label = "Magnification",
-                                valueText = String.format("%.2fx", settings.lensMagnification),
+                                valueText = String.format(Locale.US, "%.2fx", settings.lensMagnification),
                                 value = settings.lensMagnification,
-                                range = 0.95f..1.20f,
+                                range = 0.95f..1.25f,
                                 enabled = settings.lensEnabled,
-                                onChange = { v -> repository.updateSettings { it.copy(lensMagnification = v) } }
+                                onChange = { v ->
+                                    repository.updateSettings { s ->
+                                        s.copy(lensMagnification = v).applyGlassToShapes { it.copy(magnification = v) }
+                                    }
+                                }
                             )
                             HorizontalDivider(color = palette.divider, modifier = Modifier.padding(vertical = 6.dp))
                             StudioSwitchRow(
@@ -491,7 +543,19 @@ fun AppearanceStudioScreen(
                                 valueText = "${(settings.barOpacity * 100).roundToInt()}%",
                                 value = settings.barOpacity,
                                 range = 0.18f..0.98f,
-                                onChange = { v -> repository.updateSettings { it.copy(barOpacity = v) } }
+                                onChange = { v ->
+                                    repository.updateSettings { s ->
+                                        if (s.syncBarToAllUi) {
+                                            s.copy(barOpacity = v).applyGlassToShapes { it.copy(opacity = v) }
+                                        } else {
+                                            s.copy(
+                                                barOpacity = v,
+                                                barStyle = s.barStyle.copy(opacity = v),
+                                                selectorStyle = s.selectorStyle.copy(opacity = (v + 0.14f).coerceIn(0.18f, 0.98f))
+                                            )
+                                        }
+                                    }
+                                }
                             )
                             if (!settings.syncBarToAllUi) {
                                 StudioSliderRow(
@@ -499,7 +563,16 @@ fun AppearanceStudioScreen(
                                     valueText = "${(settings.glassOpacity * 100).roundToInt()}%",
                                     value = settings.glassOpacity,
                                     range = 0.08f..0.96f,
-                                    onChange = { v -> repository.updateSettings { it.copy(glassOpacity = v) } }
+                                    onChange = { v ->
+                                        repository.updateSettings { s ->
+                                            s.copy(
+                                                glassOpacity = v,
+                                                boxStyle = s.boxStyle.copy(opacity = v),
+                                                controlStyle = s.controlStyle.copy(opacity = (v + 0.08f).coerceIn(0.08f, 0.98f)),
+                                                switchStyle = s.switchStyle.copy(opacity = (v + 0.10f).coerceIn(0.08f, 0.98f))
+                                            )
+                                        }
+                                    }
                                 )
                                 StudioSliderRow(
                                     label = "Strong Card Opacity",
@@ -514,7 +587,12 @@ fun AppearanceStudioScreen(
                                 valueText = "${settings.blurRadiusDp.roundToInt()} dp",
                                 value = settings.blurRadiusDp,
                                 range = 0f..60f,
-                                onChange = { v -> repository.updateSettings { it.copy(blurRadiusDp = v) } }
+                                onChange = { v ->
+                                    val shapeBlur = v.coerceIn(0f, 36f)
+                                    repository.updateSettings { s ->
+                                        s.copy(blurRadiusDp = v).applyGlassToShapes { it.copy(blurDp = shapeBlur) }
+                                    }
+                                }
                             )
                         }
 
@@ -774,11 +852,13 @@ fun AppearanceStudioScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "LIVE PREVIEW · TAP BOX OR CONTROLS",
+                                    text = "LIVE PREVIEW · TAP CONTROLS",
                                     color = palette.textTertiary,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    letterSpacing = 0.7.sp
+                                    letterSpacing = 0.7.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                             Spacer(Modifier.height(10.dp))
@@ -788,6 +868,16 @@ fun AppearanceStudioScreen(
                                 onSelect = { previewSegIdx = it }
                             )
                             Spacer(Modifier.height(12.dp))
+                            val previewProgress = when (previewSegIdx) {
+                                0 -> 0.35f
+                                1 -> 0.68f
+                                else -> 0.92f
+                            }
+                            GlassProgressBar(
+                                progress = previewProgress,
+                                height = 7.dp
+                            )
+                            Spacer(Modifier.height(12.dp))
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -795,7 +885,8 @@ fun AppearanceStudioScreen(
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier.weight(1f)
                                 ) {
                                     GlassLiquidSwitch(
                                         checked = previewSwitchOn,
@@ -805,9 +896,12 @@ fun AppearanceStudioScreen(
                                         text = if (previewSwitchOn) "Glass On" else "Glass Off",
                                         color = palette.textSecondary,
                                         fontSize = 12.sp,
-                                        fontWeight = FontWeight.ExtraBold
+                                        fontWeight = FontWeight.ExtraBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
+                                Spacer(Modifier.width(8.dp))
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -854,13 +948,15 @@ fun AppearanceStudioScreen(
                                             }
                                             .background(palette.surfaceGlassSubtle)
                                             .border(1.dp, palette.borderSubtle, RoundedCornerShape(12.dp))
-                                            .padding(vertical = 8.dp)
+                                            .padding(horizontal = 4.dp, vertical = 8.dp)
                                     ) {
                                         Text(
                                             text = label,
                                             color = palette.textPrimary,
                                             fontSize = 11.sp,
-                                            fontWeight = FontWeight.ExtraBold
+                                            fontWeight = FontWeight.ExtraBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 }
@@ -903,7 +999,7 @@ fun AppearanceStudioScreen(
                             )
                             StudioSliderRow(
                                 label = "Border Thickness",
-                                valueText = String.format("%.1f dp", curShape.borderWidthDp),
+                                valueText = String.format(Locale.US, "%.1f dp", curShape.borderWidthDp),
                                 value = curShape.borderWidthDp,
                                 range = 0.4f..3.4f,
                                 onChange = { v -> applyShape { it.copy(borderWidthDp = v) } }
@@ -929,7 +1025,7 @@ fun AppearanceStudioScreen(
                                 onChange = { v -> applyShape { it.copy(innerLight = v) } }
                             )
                             StudioSliderRow(
-                                label = "Outer Glow (0=Off → 100%=Strong)",
+                                label = "Outer Glow",
                                 valueText = "${(curShape.outerGlow * 100).roundToInt()}%",
                                 value = curShape.outerGlow,
                                 range = 0f..1f,
@@ -951,7 +1047,7 @@ fun AppearanceStudioScreen(
                             )
                             StudioSliderRow(
                                 label = "Magnification",
-                                valueText = String.format("%.2fx", curShape.magnification),
+                                valueText = String.format(Locale.US, "%.2fx", curShape.magnification),
                                 value = curShape.magnification,
                                 range = 0.95f..1.25f,
                                 onChange = { v -> applyShape { it.copy(magnification = v) } }
@@ -999,7 +1095,7 @@ fun AppearanceStudioScreen(
                         ) {
                             if (shapeCategory != ShapeCategory.ALL) {
                                 GlassPillButton(
-                                    label = "Reset ${shapeCategory.label}",
+                                    label = "Reset",
                                     icon = Icons.Rounded.Refresh,
                                     modifier = Modifier.weight(1f),
                                     onClick = {
@@ -1019,7 +1115,7 @@ fun AppearanceStudioScreen(
                                 )
                             }
                             GlassPillButton(
-                                label = "Reset All Shapes",
+                                label = "Reset All",
                                 icon = Icons.Rounded.Refresh,
                                 modifier = Modifier.weight(1f),
                                 onClick = {
@@ -1055,14 +1151,41 @@ fun AppearanceStudioScreen(
                                 valueText = "${(settings.barDepth3d * 100).roundToInt()}%",
                                 value = settings.barDepth3d,
                                 range = 0f..1f,
-                                onChange = { v -> repository.updateSettings { it.copy(barDepth3d = v) } }
+                                onChange = { v ->
+                                    repository.updateSettings { s ->
+                                        if (s.syncBarToAllUi) {
+                                            s.copy(barDepth3d = v, cardDepth3d = v, iconDepth3d = v)
+                                                .applyGlassToShapes { it.copy(depth3d = v) }
+                                        } else {
+                                            s.copy(
+                                                barDepth3d = v,
+                                                barStyle = s.barStyle.copy(depth3d = v),
+                                                selectorStyle = s.selectorStyle.copy(depth3d = v)
+                                            )
+                                        }
+                                    }
+                                }
                             )
                             StudioSliderRow(
                                 label = if (settings.syncBarToAllUi) "Unified Rim Glow" else "Rim Glow",
                                 valueText = "${(settings.borderGlow * 100).roundToInt()}%",
                                 value = settings.borderGlow,
                                 range = 0f..1.5f,
-                                onChange = { v -> repository.updateSettings { it.copy(borderGlow = v) } }
+                                onChange = { v ->
+                                    val iLight = (0.30f + v * 0.56f).coerceIn(0f, 1.4f)
+                                    repository.updateSettings { s ->
+                                        if (s.syncBarToAllUi) {
+                                            s.copy(borderGlow = v, iconGlowStrength = v)
+                                                .applyGlassToShapes { it.copy(innerLight = iLight) }
+                                        } else {
+                                            s.copy(
+                                                borderGlow = v,
+                                                barStyle = s.barStyle.copy(innerLight = iLight),
+                                                selectorStyle = s.selectorStyle.copy(innerLight = iLight)
+                                            )
+                                        }
+                                    }
+                                }
                             )
                             if (!settings.syncBarToAllUi) {
                                 HorizontalDivider(color = palette.divider, modifier = Modifier.padding(vertical = 6.dp))
@@ -1071,7 +1194,16 @@ fun AppearanceStudioScreen(
                                     valueText = "${(settings.cardDepth3d * 100).roundToInt()}%",
                                     value = settings.cardDepth3d,
                                     range = 0f..1f,
-                                    onChange = { v -> repository.updateSettings { it.copy(cardDepth3d = v) } }
+                                    onChange = { v ->
+                                        repository.updateSettings { s ->
+                                            s.copy(
+                                                cardDepth3d = v,
+                                                boxStyle = s.boxStyle.copy(depth3d = v),
+                                                controlStyle = s.controlStyle.copy(depth3d = v),
+                                                switchStyle = s.switchStyle.copy(depth3d = v)
+                                            )
+                                        }
+                                    }
                                 )
                                 StudioSliderRow(
                                     label = "Icon 3D Depth",
@@ -1079,7 +1211,14 @@ fun AppearanceStudioScreen(
                                     value = settings.iconDepth3d,
                                     range = 0f..1f,
                                     enabled = settings.iconGlow3d,
-                                    onChange = { v -> repository.updateSettings { it.copy(iconDepth3d = v) } }
+                                    onChange = { v ->
+                                        repository.updateSettings { s ->
+                                            s.copy(
+                                                iconDepth3d = v,
+                                                controlStyle = s.controlStyle.copy(depth3d = v)
+                                            )
+                                        }
+                                    }
                                 )
                                 StudioSliderRow(
                                     label = "Icon Edge Light",
@@ -1117,13 +1256,19 @@ fun AppearanceStudioScreen(
                                 onChange = { v -> repository.updateSettings { it.copy(glassSheenSweep = v) } }
                             )
                             StudioSliderRow("Outer Soft Glow", "${(settings.outerGlow * 100).roundToInt()}%", settings.outerGlow, 0f..1f) { v ->
-                                repository.updateSettings { it.copy(outerGlow = v) }
+                                repository.updateSettings { s ->
+                                    s.copy(outerGlow = v).applyGlassToShapes { it.copy(outerGlow = v) }
+                                }
                             }
-                            StudioSliderRow("Corner Roundness", "${(settings.cornerScale * 100).roundToInt()}%", settings.cornerScale, 0.55f..1.40f) { v ->
-                                repository.updateSettings { it.copy(cornerScale = v) }
+                            StudioSliderRow("Corner Roundness", "${(settings.cornerScale * 100).roundToInt()}%", settings.cornerScale, 0.45f..1.45f) { v ->
+                                repository.updateSettings { s ->
+                                    s.copy(cornerScale = v).applyGlassToShapes { it.copy(cornerScale = v) }
+                                }
                             }
-                            StudioSliderRow("Border Thickness", String.format("%.1f dp", settings.borderWidthDp), settings.borderWidthDp, 0.5f..2.6f) { v ->
-                                repository.updateSettings { it.copy(borderWidthDp = v) }
+                            StudioSliderRow("Border Thickness", String.format(Locale.US, "%.1f dp", settings.borderWidthDp), settings.borderWidthDp, 0.4f..3.4f) { v ->
+                                repository.updateSettings { s ->
+                                    s.copy(borderWidthDp = v).applyGlassToShapes { it.copy(borderWidthDp = v) }
+                                }
                             }
                         }
                     }
@@ -1329,14 +1474,20 @@ fun AppearanceStudioScreen(
                                     valueText = "${(settings.bounceStrength * 100).roundToInt()}%",
                                     value = settings.bounceStrength,
                                     range = 0.05f..1.0f,
-                                    onChange = { v -> repository.updateSettings { it.copy(bounceStrength = v) } }
+                                    onChange = { v ->
+                                        repository.updateSettings { s ->
+                                            s.copy(bounceStrength = v).applyMotionToShapes { it.copy(bounce = v) }
+                                        }
+                                    }
                                 )
                             }
                             StudioSliderRow("UI Speed", "${(settings.animSpeed * 100).roundToInt()}%", settings.animSpeed, 0.5f..2.0f) { v ->
                                 repository.updateSettings { it.copy(animSpeed = v) }
                             }
                             StudioSliderRow("Liquid Press Morph", "${(settings.pressMorph * 100).roundToInt()}%", settings.pressMorph, 0f..1f) { v ->
-                                repository.updateSettings { it.copy(pressMorph = v) }
+                                repository.updateSettings { s ->
+                                    s.copy(pressMorph = v).applyMotionToShapes { it.copy(pressMorph = v) }
+                                }
                             }
                             StudioSliderRow("Spacing Density", "${(settings.densityScale * 100).roundToInt()}%", settings.densityScale, 0.85f..1.15f) { v ->
                                 repository.updateSettings { it.copy(densityScale = v) }
@@ -1391,6 +1542,8 @@ private fun LiveOpticalLensPreview(
     val blurPx = with(density) { palette.blurRadiusDp.dp.toPx() }
 
     var rootOrigin by remember { mutableStateOf(Offset.Zero) }
+    var containerSize by remember { mutableStateOf(IntSize.Zero) }
+    var lensSize by remember { mutableStateOf(IntSize.Zero) }
     var lensOrigin by remember { mutableStateOf(Offset.Zero) }
     var dragOffset by remember { mutableStateOf(Offset.Zero) }
 
@@ -1401,6 +1554,7 @@ private fun LiveOpticalLensPreview(
     Box(
         modifier = modifier
             .height(144.dp)
+            .onSizeChanged { containerSize = it }
             .drawBehind {
                 if (size.width <= 1f || size.height <= 1f) return@drawBehind
                 drawOuterOnlyShadow(
@@ -1473,8 +1627,9 @@ private fun LiveOpticalLensPreview(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("TOPR · LIVE", color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold)
-                Text("08:45:12", color = palette.accentText, fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold)
+                Text("TOPR · LIVE", color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.width(8.dp))
+                Text("08:45:12", color = palette.accentText, fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
             }
             Row(
                 modifier = Modifier
@@ -1483,15 +1638,18 @@ private fun LiveOpticalLensPreview(
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(if (palette.isDark) "DARK GLASS" else "LIGHT GLASS", color = palette.textSecondary, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
-                Text(if (palette.liveBgEnabled) palette.liveBgStyle.label.uppercase() else "STATIC", color = palette.accentText, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                Text(if (palette.isDark) "DARK GLASS" else "LIGHT GLASS", color = palette.textSecondary, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                Text(if (palette.liveBgEnabled) palette.liveBgStyle.label.uppercase() else "STATIC", color = palette.accentText, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
             }
             Box(
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .size(width = 214.dp, height = 25.dp)
+                    .padding(horizontal = 16.dp)
+                    .wrapContentWidth()
+                    .heightIn(min = 25.dp)
                     .clip(RoundedCornerShape(999.dp))
-                    .background(palette.accent.copy(alpha = 0.78f)),
+                    .background(palette.accent.copy(alpha = 0.78f))
+                    .padding(horizontal = 14.dp, vertical = 4.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -1499,7 +1657,9 @@ private fun LiveOpticalLensPreview(
                     color = palette.onAccent,
                     fontSize = 10.5.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 0.9.sp
+                    letterSpacing = 0.9.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -1519,14 +1679,17 @@ private fun LiveOpticalLensPreview(
                 }
                 .width(228.dp)
                 .height(58.dp)
+                .onSizeChanged { lensSize = it }
                 .onGloballyPositioned { coords -> lensOrigin = coords.positionInRoot() }
-                .pointerInput(Unit) {
+                .pointerInput(containerSize, lensSize) {
                     detectDragGestures(
                         onDrag = { change, amount ->
                             change.consume()
+                            val maxX = ((containerSize.width - lensSize.width) * 0.5f).coerceAtLeast(0f)
+                            val maxY = ((containerSize.height - lensSize.height) * 0.5f).coerceAtLeast(0f)
                             dragOffset = Offset(
-                                (dragOffset.x + amount.x).coerceIn(-110f, 110f),
-                                (dragOffset.y + amount.y).coerceIn(-62f, 62f)
+                                (dragOffset.x + amount.x).coerceIn(-maxX, maxX),
+                                (dragOffset.y + amount.y).coerceIn(-maxY, maxY)
                             )
                         }
                     )
@@ -1604,6 +1767,8 @@ private fun ColorSwatchRow(
             color = palette.textSecondary,
             fontSize = 12.sp,
             fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.width(50.dp)
         )
         val swatchScroll = rememberScrollState()
@@ -1636,6 +1801,7 @@ private fun ColorSwatchRow(
             color = palette.accentText,
             fontSize = 11.sp,
             fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
             modifier = Modifier
                 .wateryPress(scaleDown = 0.90f, onClick = onReset)
                 .padding(horizontal = 4.dp, vertical = 2.dp)
@@ -1663,6 +1829,21 @@ private fun HslColorSliders(
         val arr = FloatArray(3)
         android.graphics.Color.colorToHSV(color.toArgb(), arr)
         mutableFloatStateOf(arr[2])
+    }
+
+    LaunchedEffect(slotKey, color.toArgb()) {
+        val targetArgb = color.toArgb()
+        val currentArgb = android.graphics.Color.HSVToColor(floatArrayOf(h, s, v))
+        val dr = kotlin.math.abs(android.graphics.Color.red(targetArgb) - android.graphics.Color.red(currentArgb))
+        val dg = kotlin.math.abs(android.graphics.Color.green(targetArgb) - android.graphics.Color.green(currentArgb))
+        val db = kotlin.math.abs(android.graphics.Color.blue(targetArgb) - android.graphics.Color.blue(currentArgb))
+        if (dr > 2 || dg > 2 || db > 2) {
+            val arr = FloatArray(3)
+            android.graphics.Color.colorToHSV(targetArgb, arr)
+            if (arr[1] > 0.02f) h = arr[0]
+            s = arr[1]
+            v = arr[2].coerceAtLeast(0.02f)
+        }
     }
 
     Column {
@@ -1737,13 +1918,18 @@ private fun StudioSliderRow(
                 text = label,
                 color = palette.textSecondary.copy(alpha = labelAlpha),
                 fontSize = 12.sp,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
             )
+            Spacer(Modifier.width(8.dp))
             Text(
                 text = valueText,
                 color = palette.accentText.copy(alpha = labelAlpha),
                 fontSize = 11.5.sp,
-                fontWeight = FontWeight.ExtraBold
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1
             )
         }
         Slider(
@@ -1776,9 +1962,24 @@ private fun StudioSwitchRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(title, color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold)
-            Text(subtitle, color = palette.textTertiary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                title,
+                color = palette.textPrimary,
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                subtitle,
+                color = palette.textTertiary,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
         }
+        Spacer(Modifier.width(12.dp))
         com.horizon.study.ui.components.GlassLiquidSwitch(
             checked = checked,
             onCheckedChange = onToggle
@@ -1811,8 +2012,22 @@ private fun StudioCheckRow(
         )
         Spacer(Modifier.width(4.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(title, color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold)
-            Text(subtitle, color = palette.textTertiary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                title,
+                color = palette.textPrimary,
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                subtitle,
+                color = palette.textTertiary,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
