@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 16" width="1200" height="16" role="presentation">
+  <defs>
+    <linearGradient id="divGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#133E6A" stop-opacity="0"/>
+      <stop offset="22%" stop-color="#32ADE6" stop-opacity="0.45"/>
+      <stop offset="50%" stop-color="#30D158" stop-opacity="0.88"/>
+      <stop offset="78%" stop-color="#2F7D63" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#133E6A" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="dotGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#E6FFF4" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#30D158" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect x="40" y="7" width="1120" height="2" rx="1" fill="url(#divGrad)"/>
+  <circle cx="600" cy="8" r="6" fill="url(#dotGlow)"/>
+  <circle cx="600" cy="8" r="2.2" fill="#E6FFF4"/>
+</svg>

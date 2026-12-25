@@ -1,119 +1,240 @@
 <div align="center">
 
-<img src="assets/logo.png" width="112" alt="TOPR Logo" style="border-radius: 26px;" />
+<img src="assets/banner.svg" alt="TOPR — Your calm, all-in-one study companion" width="100%" />
 
-# TOPR
+<br/><br/>
 
-**Precision Student Productivity · Emerald Liquid Glass UI · Native Rust Core**
+<img src="assets/logo.png" width="86" alt="TOPR App Icon" />
 
-*Made by **luckyXdevelopers***
+### **Plan smarter. Stay focused. Keep everything in one calm app.**
 
-[![Download APK](https://img.shields.io/badge/Download%20APK-v2.8.0%20(Release)-2F7D63?style=for-the-badge&logo=android&logoColor=white)](https://github.com/luckydx109/TOPR/raw/main/releases/TOPR-v2.8.0-release.apk)
-[![License: MIT / Apache-2.0](https://img.shields.io/badge/License-MIT%20%7C%20Apache--2.0-05553C?style=for-the-badge)](LICENSE-MIT)
-[![Platform](https://img.shields.io/badge/Android-8.0%2B%20(API%2026–35)-0B7A54?style=for-the-badge&logo=android&logoColor=white)](https://github.com/luckydx109/TOPR/releases)
+<p>
+  <a href="https://github.com/luckydx109/TOPR/raw/main/releases/TOPR-v2.8.0-release.apk">
+    <img src="https://img.shields.io/badge/⬇_Download_APK-v2.8.0-2F7D63?style=for-the-badge&logo=android&logoColor=white" alt="Download APK v2.8.0" />
+  </a>
+  <a href="https://github.com/luckydx109/TOPR/releases">
+    <img src="https://img.shields.io/badge/Android-8.0%2B-133E6A?style=for-the-badge&logo=android&logoColor=white" alt="Android 8.0+" />
+  </a>
+  <img src="https://img.shields.io/badge/100%25-Free_%26_Offline-05553C?style=for-the-badge" alt="Free & Offline" />
+  <img src="https://img.shields.io/badge/No_Ads-No_Login-0E2846?style=for-the-badge" alt="No Ads, No Login" />
+</p>
+
+<sub>`5.1 MB` · Works offline · No account needed · Direct install for Android phones</sub>
 
 <br/>
 
-**[⬇️ Direct Download — TOPR-v2.8.0-release.apk](https://github.com/luckydx109/TOPR/raw/main/releases/TOPR-v2.8.0-release.apk)**  
-*(Fast direct install for Android 8.0+ · `arm64-v8a`, `armeabi-v7a`, `x86_64` · 16 KB page aligned)*
-
-<br/>
-
-<img src="assets/TOPR%20Study%20Planner%20Showcase.png" alt="TOPR App Preview Screens" width="100%" />
+**[📱 Screenshots](#inside-the-app)** &nbsp;•&nbsp; **[✨ Features](#features)** &nbsp;•&nbsp; **[🚀 How to Use](#how-to-use)** &nbsp;•&nbsp; **[🆕 What's New](#whats-new)** &nbsp;•&nbsp; **[📚 More Details](#more-details)**
 
 </div>
 
----
+<br/>
 
-## Why TOPR?
+<img src="assets/divider.svg" width="100%" alt="" />
 
-**TOPR** is a fast, clutter-free, open-source productivity companion designed for **every student** — school exams, university finals, competitive prep, coding contests, research deadlines, or personal goals. Built with a **native Rust calculation engine**, **Apple iOS-inspired soft bold rounded typography (Nunito, SIL OFL 1.1)**, **creative per-tab choreography**, **11 presets (Default + Minimal + 5 Dark + 4 Light)**, **WCAG Auto Contrast Lock**, and a **real light-bending optical glass Jetpack Compose UI**.
+<a id="inside-the-app"></a>
+<h2 align="center">📱 Inside the App</h2>
 
-## Key Features
+<div align="center">
 
-- **Glass Auto-Inset, Stability Hardening, UI Alignment & Live Studio Sync** *(New in v2.8.0)* —
-  - **Auto-adjusting glass thickness:** Increasing glass thickness or border width on any shape, card, button, switch, segmented control, progress bar, bottom nav pill, or home widget now automatically scales inner padding, icon size, and track height so text, symbols, and bars never spill past glass boundaries.
-  - **App-wide crash & freeze hardening:** Guarded all SharedPreferences reads/writes, JNI calls (with full JVM fallbacks), AGSL shaders (NaN/Infinity safe), foreground timer service transitions (`startForeground` safety), SQLite transactions, bitmap/PNG compression, SAF streaming I/O, backup validation before clearing data, and widget/notification/picker `PendingIntent` & launcher calls.
-  - **Synced Appearance Studio & presets:** All 11 templates derive their 6 shape styles from each preset's own tuned parameters; master Lens/Depth/Motion sliders and Quick Intensity presets propagate cleanly to shapes; HSV sliders stay synced with swatches, resets, and presets; added a live progress bar inside the Shapes preview card.
-  - **Clean responsive alignment:** Adaptive countdown & focus dial sizing, safe bottom navigation insets across sheets & Daily Review, scrollable swatch rows, ellipsis/padding protection for narrow screens and large system fonts, and responsive `TimePicker` / `Doodle Pad` / Image Viewer dialogs.
-- **New `Default` & Ultra-Light `Minimal` Templates, 15 Shape Controls & Battery Fixes** *(v2.7.0)* —
-  - New signature **`Default`** template (`#090B14 → #000000` OLED midnight slate with deep sapphire `#133E6A` glass, tuned optical lens & scroll edges, zero idle background animations) ships out of the box and sits right alongside **`Minimal`**, **`Logo`**, **`Obsidian`**, **`Crystal`**, **`Lens`**, **`Nebula`**, **`Frost`**, **`Daylight`**, **`Pearl`**, and **`Sand`**.
-  - New **`Minimal`** template turns **OFF** all liquid glass effects, shaders, blurs, live backgrounds, ambient orbs, light rays, scroll edge warps, bounce, morph, and touch ripples for maximum battery life and cool thermals.
-  - Upgraded all 6 shape categories (`Selector`, `Bars`, `Boxes`, `Switches`, `Controls`, `Widgets`) with **15 direct bar-grade controls** (zero muffled blending), progressive **`Touch Ripple` / `Outer Glow` / `Bounce`** curves (`0% = off/soft · 50% = medium · 100% = harsh`), and smart `backdropLayer` / capsule shader skipping to eliminate idle GPU drain.
-  - Added **`Ambient Idle Animations`** battery toggle in **Appearance Studio → Motion**.
-- **Unified Shape Materials Studio, 3D Liquid Switch & Refracting Selector** *(v2.6.0)* —
-  - New **`Shapes`** tab in **Appearance Studio** groups every UI element into **common categories** (`All`, `Selector`, `Bars`, `Boxes`, `Switches`, `Controls`, `Widgets`) so you can customize **all shapes together** in one sweep or tune each category individually.
-  - Per-category controls for **Thickness**, **Opacity / Heavy**, **3D Depth**, **Inner Light**, **Light Bend** *(real optical bevel & subtle prism edge dispersion — zero waves)*, **Magnification**, **Bounce**, and feathered **Touch Ripple**, plus **`Clear / Thick / Liquid / Heavy`** presets and a live interactive preview.
-  - Moving **`Selector`** pill inside both the floating bottom section bar and every segmented control (Focus, Tasks, Manage) now renders its own thick-glass optical bevel, bounce elasticity, touch ripple, and live AGSL lens bending/magnification (Android 13+) — edited separately from background **`Bars`**.
-  - App-wide bespoke 3D **`GlassLiquidSwitch`** replaces every toggle switch with an elastic droplet thumb, optical glass rim, and tap ripple. **`Boxes`** and all 3 home screen **`Widgets`** default to thicker, heavier sculpted glass.
-- **Dynamic Pill-Shaped Bar Mask, PNG-8 Compression, Image Download & Light Ray Toggle** *(v2.5.0)* —
-  - Content now flows directly **behind** the floating bottom section bar so the AGSL thick-glass lens bends real UI pixels *aar-paar*, while a live `cornerScale`-synced pill mask (`opticalSectionBarShapeMask`) strictly erases everything below or outside its exact curved lower rim.
-  - Notes image uploads automatically compress from **MB → KB** via a pure-Kotlin adaptive **PNG-8** encoder (`PngCompressor.kt`, **always `.png` — never JPEG**), with a one-tap **`Download`** button inside the full-screen image viewer (`Pictures/TOPR/`) and auto-expanding Notes editor height so every line of text stays visible.
-  - Added a battery-saving **`Shining Light Ray`** on/off toggle (`sheenSweepEnabled`, default `false` — stops idle `rememberInfiniteTransition`) inside **Appearance Studio** (`Depth` & `Motion` tabs).
-- **Scroll & Slide Liquid Glass Controls** *(v2.4.0)* —
-  - Dedicated **`Scroll & Slide Liquid Glass`** card inside **Appearance Studio** (100% independent of bottom Section Bar settings) with **`Off / Soft / Liquid / Deep`** presets plus sliders for **Direction (Inward ↔ Outward)**, **Intensity**, **Bend Amount**, **Morph / Arch**, **Depth Roll**, **Soft Blur**, **Size / Reach (`18–96 dp`)**, **Alpha Fade**, and a **Horizontal Strips** toggle.
-- **Seamless Inward Liquid-Glass Scroll Edges** *(v2.3.0)* —
-  - Single-pass AGSL shaders (`LIQUID_SCROLL_WARP_AGSL` + `HORIZONTAL_LIQUID_AGSL`, Android 13+) with **zero tint, zero grey smudge, and zero seam lines**, plus clean **`Waves`** & scroll-light removal and transparent edge-to-edge navigation bar.
-- **Pinned Headers & Strict Section Bar Boundary** *(v2.2.0)* —
-  - All section headers (`Dates`, `Tasks`, `Syllabus`, `Focus`, `Manage`, `Daily Review`, `Appearance Studio`) stay pinned cleanly at the top while pages scroll underneath.
-  - Strict bottom scroll boundary locked to the floating section bar's lower rim, unclipped 3D glass badges across `Manage`, and crisp white icons on saturated iOS accents (`#0A84FF` Blue, Emerald, Indigo, etc.).
-- **Creative Liquid Animations** —
-  - **Unique Per-Tab Transitions** (`Unique`, `Morph`, `3D Fold`, `Slide`), **Elastic Mercury Bottom Bar & Segmented Pills**, **Staggered Card Cascade**, **Odometer Rolling Digit Flips**, **Path-Drawn Checkmark + 8-Ray Spark Burst**, **Focus Orbit Halo Comet**, **Hero Glass Sheen Sweep**, and **Living Empty-State Orbs**.
-- **Soft Bold iOS Typography & Auto Contrast Lock** — Bundled static **Nunito** weights (`500–800`), concise low-clutter labels, symmetrical `20.dp` grid alignment, and automatic luminance checking (`onAccent`, `accentText`, `resolveWidgetDark`).
-- **9 Dark & Light Glass Templates + Expanded Studio** —
-  - **5 Dark Templates** (`Logo`, `Obsidian`, `Crystal`, `Lens`, `Nebula`) + **4 Light Templates** (`Frost`, `Daylight`, `Pearl`, `Sand`) with **`All / Dark / Light`** filter and live visual swatch cards.
-  - **Quick Intensity Boost** (`Subtle / Balanced / Pro / Ultra`), **4 Soft Live Backgrounds** (`Aurora`, `Mesh`, `Bokeh`, `Silk`), **AGSL Thick-Glass Lens Shader (Android 13+)**, **Spacing Density**, **Keep Screen On**, separated **Haptics / Sound** toggles, and a **7-Day Focus Bar Chart** in Manage.
-- **Precision Countdowns** — Set exact start and target date/time for any milestone. Displays bold remaining **days** above live ticking **HRS : MIN : SEC** with rolling digits and elapsed progress.
-- **Unified Tasks · To-Do · Daily Notes Hub** — One clean workspace combining **Tasks** (with priority cycle indicator), **To-Do**, and **Daily Quick Notes** (with silent auto-save). Quick-swap items between `Task ↔ To-Do`, collapse/clear completed items, and stay organized without clutter.
-- **3 Resizable Glass-Synced Home Screen Widgets** —
-  - Live **`glassTint`** syncs your section bar's glass gradient, border thickness, corners, and depth onto all 3 widgets with luminance-matched text polarity (`resolveWidgetDark`), safe Binder IPC bitmap sizing, closed DB handles, and async `goAsync()` widget task toggles.
-  - **`TOPR Countdown`** — Compact, standard, and large layouts with native `Chronometer` ticking and Rust rollover alarms.
-  - **`TOPR Tasks & Notes`** — Switch live between **`Tasks | To-Do | Notes`** tabs right on the home screen and tick/complete items directly.
-  - **`TOPR Focus Timer`** — Switch between **Standard Pomodoro (`Std`)**, **Infinite Pomodoro (`Inf`)**, and **Stopwatch (`Watch`)** live with **Start / Pause / Reset** controls. Tap **`Custom`** to open Custom setup.
-- **Syllabus Explorer + Optional Subtopics** — Navigate smoothly with breadcrumbs:
-  `Subject › Chapter › Topic › Subtopic (optional)`  
-  Completion checkboxes roll up automatically across nested levels in Rust.
-- **Unified Notes Studio** — One clean **`Notes`** button on any Topic or Subtopic opens a rich distraction-free editor featuring:
-  - **Bold, Italic, Underline, Text Color, Font Size, Alignment, Bullet / Numbered / Checklist**
-  - **Undo / Redo** & multi-page notes with silent auto-save (zero `"Save?"` popups)
-  - Built-in **Doodle Pad** (brush colors, size slider, eraser, undo/redo, light/dark dot-grid paper, saves PNG straight into the note)
-  - **Insert Any Image** (`image/*` — PNG, JPG, WEBP, GIF, etc.) with pinch-to-zoom preview
-- **Focus Timer** — Four modes: **Standard Pomodoro**, **Infinite Pomodoro**, **Custom Pomodoro**, and **Stopwatch** (with laps & session logging), running accurately in the background via a foreground notification service synced live with the **`TOPR Focus Timer`** widget.
-- **Calendar Daily Review + 10 PM Reminder** — Anchored at the bottom of **Manage**. Auto-saves silently across **Day · Week · Month · Year** views with focus activity heatmaps, plus an automatic nightly **10:00 PM `"Review your day"`** notification (customizable time & toggle).
-- **Live Mobile Storage Backup (`TOPR/`)** — Connect any real `TOPR/` folder via Android's Storage Access Framework so every folder, task, note, image, doodle, review, and backup mirrors live:
-  ```text
-  TOPR/
-  ├── Countdowns/countdowns.json
-  ├── Tasks/
-  │   ├── tasks.json
-  │   └── quick_notes.json
-  ├── Focus/sessions.json
-  ├── DailyReview/
-  │   ├── reviews.json
-  │   └── YYYY-MM-DD.txt
-  ├── Syllabus/<Subject>/<Chapter>/<Topic>/
-  │   ├── notes/ (<note>.txt, <image/doodle>.png)
-  │   └── <OptionalSubtopic>/notes/
-  └── backup/topr_backup.json
-  ```
-  - **App Uninstall / Clear Data:** Never deletes your `TOPR/` folder. Reinstall anytime and tap **Restore from TOPR Folder**.
-  - **Reset Progress:** Resets completion checkmarks to `0%` in both app and `TOPR/` storage while keeping all syllabus folders, notes, and images safe.
-  - **Clear All Permanently:** Wipes both in-app data and all mirrored `TOPR/` storage folders (double confirmation required).
+<table>
+  <tr>
+    <td align="center" width="20%">
+      <img src="assets/screenshots/01-countdown.jpg" width="156" alt="TOPR Dates and Countdown screen" /><br/>
+      <b>⏳ Dates</b><br/>
+      <sub>Live exam countdown</sub>
+    </td>
+    <td align="center" width="20%">
+      <img src="assets/screenshots/02-tasks.jpg" width="156" alt="TOPR Tasks To-Do and Notes screen" /><br/>
+      <b>✅ Tasks</b><br/>
+      <sub>Tasks, To-Do & Notes</sub>
+    </td>
+    <td align="center" width="20%">
+      <img src="assets/screenshots/03-syllabus.jpg" width="156" alt="TOPR Syllabus Tracker screen" /><br/>
+      <b>📚 Syllabus</b><br/>
+      <sub>Track every chapter</sub>
+    </td>
+    <td align="center" width="20%">
+      <img src="assets/screenshots/04-focus.jpg" width="156" alt="TOPR Focus Timer screen" /><br/>
+      <b>🎯 Focus</b><br/>
+      <sub>Pomodoro & stopwatch</sub>
+    </td>
+    <td align="center" width="20%">
+      <img src="assets/screenshots/05-manage.jpg" width="156" alt="TOPR Manage and Daily Review screen" /><br/>
+      <b>⚙️ Manage</b><br/>
+      <sub>Backup, themes & review</sub>
+    </td>
+  </tr>
+</table>
 
----
+<details>
+<summary><b>🎨 See the Emerald Theme Showcase</b></summary>
+<br/>
+<img src="assets/TOPR%20Study%20Planner%20Showcase.png" alt="TOPR Emerald Theme Showcase" width="100%" />
+</details>
 
-## Architecture
+</div>
 
-| Layer | Technology | Responsibility |
-| --- | --- | --- |
-| **Native Core** | **Rust** (`rust_core/` → `libhorizon_core.so`) | Exact countdown math, Pomodoro/Stopwatch state machine, recursive syllabus progress (incl. optional subtopics), civil calendar grid & streaks, backup JSON validation |
-| **UI & OS** | **Kotlin + Jetpack Compose + Material 3** | Liquid glass components, Notes Studio + Doodle Pad, Foreground Service, Resizable AppWidget, SAF Live Folder Mirroring, 10 PM Daily Reminder |
-| **Storage** | **SQLite (WAL) + SAF Mirror** | Offline-first local speed + persistent user-owned `TOPR/` backup folder |
+<br/>
 
-## Building from Source
+<img src="assets/divider.svg" width="100%" alt="" />
+
+<a id="features"></a>
+<h2 align="center">✨ Features</h2>
+
+<div align="center">
+
+<table>
+  <tr>
+    <td width="50%">⏳ <b>Live Countdowns</b><br/><sub>Days, hours, minutes, seconds & progress bar.</sub></td>
+    <td width="50%">✅ <b>Tasks · To-Do · Notes</b><br/><sub>One clean hub with quick swap & silent auto-save.</sub></td>
+  </tr>
+  <tr>
+    <td>📚 <b>Syllabus Tracker</b><br/><sub>Subject › Chapter › Topic › optional Subtopic.</sub></td>
+    <td>📝 <b>Rich Notes & Doodle Pad</b><br/><sub>Format text, draw sketches & insert compressed images.</sub></td>
+  </tr>
+  <tr>
+    <td>🎯 <b>4 Focus Timer Modes</b><br/><sub>Standard, Infinite, Custom Pomodoro & Stopwatch.</sub></td>
+    <td>📓 <b>Daily Review + 10 PM Reminder</b><br/><sub>Day / Week / Month / Year journal & activity heatmap.</sub></td>
+  </tr>
+  <tr>
+    <td>📲 <b>3 Home Screen Widgets</b><br/><sub>Live Countdown, Tasks & Notes, and Focus Timer.</sub></td>
+    <td>🎨 <b>11 Liquid Glass Themes</b><br/><sub>Dark, Light, Minimal & full Appearance Studio.</sub></td>
+  </tr>
+  <tr>
+    <td>💾 <b>Safe Folder Backup</b><br/><sub>Auto-mirrors everything to your own <code>TOPR/</code> folder.</sub></td>
+    <td>🔒 <b>Private & Offline</b><br/><sub>Zero sign-up, zero ads, zero tracking, zero cloud lock-in.</sub></td>
+  </tr>
+</table>
+
+</div>
+
+<br/>
+
+<img src="assets/divider.svg" width="100%" alt="" />
+
+<a id="how-to-use"></a>
+<h2 align="center">🚀 How to Use</h2>
+
+<div align="center">
+
+| Step | Action | What You Do |
+| :---: | :--- | :--- |
+| **1** | **⬇️ Install** | Download **[TOPR-v2.8.0-release.apk](https://github.com/luckydx109/TOPR/raw/main/releases/TOPR-v2.8.0-release.apk)** and open it on your Android phone. |
+| **2** | **⏳ Set a Goal** | Open **Dates**, tap **`+`**, and pick your exam, project, or target date. |
+| **3** | **📚 Add Syllabus** | Go to **Syllabus** to add subjects, chapters, topics, notes, doodles, or images. |
+| **4** | **🎯 Study Daily** | Use **Focus** for timed study sessions and **Tasks** for your daily checklist. |
+| **5** | **📲 Pin & Backup** | Add home screen widgets and connect a **`TOPR/`** folder in **Manage** to keep data safe. |
+
+</div>
+
+> [!NOTE]
+> First time installing an APK? Allow **Install unknown apps** for your browser or file manager when Android asks.
+
+> [!TIP]
+> **Updating from an older version?** If Android says *"package conflicts with an existing package"*, open your old TOPR app first, run **Manage → Sync** (or **Export JSON**), uninstall the old app, install **v2.8.0**, then restore from your **`TOPR/`** folder or JSON backup.
+
+<br/>
+
+<img src="assets/divider.svg" width="100%" alt="" />
+
+<a id="whats-new"></a>
+<h2 align="center">🆕 What's New</h2>
+
+<div align="center">
+
+**Release `v2.8.0`** — **[⬇️ Download Now](https://github.com/luckydx109/TOPR/raw/main/releases/TOPR-v2.8.0-release.apk)**
+
+</div>
+
+- 🛡️ **Rock-solid stability** — Smarter error guards across storage, timers, widgets, pickers, and shaders so the app stays smooth without crashes or freezes.
+- 🧊 **Auto-adjusting thick glass** — Text, icons, switches, progress bars, and widgets automatically resize their inner spacing when you increase glass thickness.
+- 📐 **Cleaner alignment everywhere** — Responsive countdown & focus dial sizing, safe bottom insets, scrollable color swatches, and crisp layouts on smaller screens.
+- 🎨 **Synced Appearance Studio** — Every preset updates all 6 shape categories cleanly, master sliders stay in sync, and HSV sliders update live with swatches & resets.
+
+<br/>
+
+<img src="assets/divider.svg" width="100%" alt="" />
+
+<a id="more-details"></a>
+<h2 align="center">📚 More Details</h2>
+
+<details>
+<summary><b>🎨 Themes, Appearance Studio & Home Widgets</b></summary>
+
+<br/>
+
+- **11 Built-in Templates:** `Default` *(Sapphire OLED)*, `Minimal` *(zero-animation battery saver)*, `Logo` *(Signature Emerald)*, `Obsidian`, `Crystal`, `Lens`, `Nebula`, `Frost`, `Daylight`, `Pearl`, and `Sand`.
+- **Appearance Studio Tabs:** `Lens` · `Shapes` · `Depth` · `Colors` · `Motion`
+  - **6 Shape Categories:** `Selector`, `Bars`, `Boxes`, `Switches`, `Controls`, `Widgets` — tune all together or individually across 15 controls (thickness, opacity, blur, 3D depth, bend, dispersion, magnification, glow, border, corners, bounce, press morph, touch ripple).
+  - **Independent Scroll Glass:** Separate inward/outward liquid scroll edges (`Off`, `Soft`, `Liquid`, `Deep`).
+  - **Battery Savers:** `Minimal` preset, `Shining Light Ray` toggle, and `Ambient Idle Animations` toggle.
+  - **WCAG Auto Contrast Lock:** Keeps text crisp on any custom background color.
+- **3 Resizable Home Screen Widgets:**
+  - `TOPR Countdown` — Live ticking timer with rollover alarms.
+  - `TOPR Tasks & Notes` — Switch `Tasks | To-Do | Notes` and tick items directly from the home screen.
+  - `TOPR Focus Timer` — Live `Std`, `Inf`, and `Watch` controls synced with the background timer notification.
+
+</details>
+
+<details>
+<summary><b>📂 Local Backup Folder Structure</b></summary>
+
+<br/>
+
+Connect any folder via **Manage → Connect Folder** (Android Storage Access Framework). Uninstalling the app **never** deletes this folder.
+
+```text
+TOPR/
+├── Countdowns/countdowns.json
+├── Tasks/
+│   ├── tasks.json
+│   └── quick_notes.json
+├── Focus/sessions.json
+├── DailyReview/
+│   ├── reviews.json
+│   └── YYYY-MM-DD.txt
+├── Syllabus/<Subject>/<Chapter>/<Topic>/
+│   ├── notes/ (<note>.txt, <image/doodle>.png)
+│   └── <OptionalSubtopic>/notes/
+└── backup/topr_backup.json
+```
+
+- **Reset Progress:** Resets completion checkmarks to `0%` while keeping all folders, notes, and images.
+- **Clear All Permanently:** Wipes both in-app data and the mirrored `TOPR/` folder (requires double confirmation).
+- **Portable Images:** Notes images automatically compress from **MB → KB** as lossless/PNG-8 `.png` files, with one-tap **Download** to `Pictures/TOPR/`.
+
+</details>
+
+<details>
+<summary><b>⚙️ Architecture & Data Flow</b></summary>
+
+<br/>
+
+| Layer | Stack | Responsibility |
+| :--- | :--- | :--- |
+| **Native Core** | **Rust** (`rust_core/` → `libhorizon_core.so`) | Countdown math, timer state machine, recursive syllabus rollups, calendar grids, streaks, backup validation *(with JVM fallbacks)* |
+| **UI & Android** | **Kotlin · Jetpack Compose · Material 3** | Optical glass shaders (AGSL on Android 13+), Notes Studio, Doodle Pad, Foreground Service, AppWidgets, SAF Live Mirror |
+| **Typography** | **Nunito** (SIL OFL 1.1) | Bundled static weights (`500–800`) for consistent crisp rendering across API 26–35 |
+| **Storage** | **SQLite (WAL) + SAF Mirror** | Offline-first local storage + user-owned `TOPR/` folder mirror & JSON export/import |
+
+```mermaid
+flowchart LR
+    UI["Compose UI + Widgets"] --> Repo["HorizonRepository"]
+    Repo --> Core["Rust Core (JNI + JVM Fallback)"]
+    Repo --> DB["SQLite (WAL)"]
+    Repo --> Prefs["PreferencesStore"]
+    Repo --> SAF["TOPR/ SAF Backup Folder"]
+```
+
+</details>
+
+<details>
+<summary><b>🛠️ Build from Source</b></summary>
+
+<br/>
 
 ```bash
-# 1. Run Rust tests & cross-compile native .so libraries
+# 1. Run core tests & cross-compile native libraries
 cargo test --manifest-path rust_core/Cargo.toml
 ./scripts/build_rust.sh
 
@@ -121,18 +242,69 @@ cargo test --manifest-path rust_core/Cargo.toml
 gradle :app:assembleRelease
 ```
 
-APK output: `app/build/outputs/apk/release/app-release.apk`
+Output APK: `app/build/outputs/apk/release/app-release.apk`
 
-## License
+- **Min SDK:** `26` (Android 8.0) · **Target / Compile SDK:** `35` (Android 15)
+- **ABIs:** `arm64-v8a`, `armeabi-v7a`, `x86_64` (`16 KB` page aligned)
 
-Dual-licensed under either of:
-- **MIT License** ([LICENSE-MIT](LICENSE-MIT))
-- **Apache License, Version 2.0** ([LICENSE-APACHE](LICENSE-APACHE))
+</details>
 
-at your option.
+<details>
+<summary><b>🔐 Compatibility & Permissions</b></summary>
 
----
+<br/>
+
+| Item | Details |
+| :--- | :--- |
+| **OS Support** | Android 8.0 – 15 (`API 26–35`) |
+| **Architectures** | `arm64-v8a`, `armeabi-v7a`, `x86_64` (`16 KB` page aligned) |
+| **Network Access** | None required — 100% offline |
+| **Notifications** | Used for live focus timer controls and optional nightly review reminder |
+| **Foreground Service** | Keeps the focus timer running accurately in the background |
+| **Storage Access** | Only the folder you manually pick via Android's folder picker (`SAF`) |
+
+</details>
+
+<details>
+<summary><b>📜 Version History</b></summary>
+
+<br/>
+
+| Version | Highlights |
+| :---: | :--- |
+| **`v2.8.0`** | Auto-adjusting glass thickness insets, stability hardening across core/storage/services/UI, synced Appearance Studio & presets, responsive layouts |
+| **`v2.7.0`** | Signature `Default` & zero-animation `Minimal` templates, 15 direct shape controls, progressive ripple/glow/bounce curves, battery fixes |
+| **`v2.6.0`** | Unified `Shapes` studio tab, 3D `GlassLiquidSwitch`, refracting bottom bar & segmented selector pill |
+| **`v2.5.0`** | Dynamic pill-shaped bar refraction mask, adaptive PNG-8 image compression, gallery download, `Shining Light Ray` toggle |
+| **`v2.4.0`** | Independent `Scroll & Slide Liquid Glass` controls (`Off / Soft / Liquid / Deep`, inward ↔ outward) |
+| **`v2.3.0`** | Stain-free AGSL liquid scroll edge shaders & edge-to-edge transparent navigation bar |
+| **`v2.2.0`** | Pinned headers, strict bottom bar scroll boundary, crisp white accent icons |
+
+</details>
+
+<br/>
 
 <div align="center">
-  <sub>Made with precision by <strong>luckyXdevelopers</strong></sub>
+
+<p>
+  <a href="https://github.com/luckydx109/TOPR/stargazers">
+    <img src="https://img.shields.io/github/stars/luckydx109/TOPR?style=flat-square&color=2F7D63&label=Stars" alt="GitHub Stars" />
+  </a>
+  <a href="https://github.com/luckydx109/TOPR/releases/latest">
+    <img src="https://img.shields.io/github/v/release/luckydx109/TOPR?style=flat-square&color=133E6A&label=Latest" alt="Latest Release" />
+  </a>
+  <a href="https://github.com/luckydx109/TOPR/issues">
+    <img src="https://img.shields.io/github/issues/luckydx109/TOPR?style=flat-square&color=32ADE6&label=Issues" alt="Issues" />
+  </a>
+  <a href="LICENSE-MIT">
+    <img src="https://img.shields.io/badge/License-MIT%20%7C%20Apache--2.0-05553C?style=flat-square" alt="License" />
+  </a>
+</p>
+
+<sub>Dual-licensed under <a href="LICENSE-MIT">MIT</a> or <a href="LICENSE-APACHE">Apache-2.0</a>, at your option.</sub>
+
+<br/><br/>
+
+<img src="assets/footer.svg" width="100%" alt="Made by luckyXdevelopers — Plan, Focus, Track, Achieve" />
+
 </div>
